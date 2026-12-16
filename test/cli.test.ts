@@ -1,0 +1,118 @@
+import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
+import { createTask } from "../src/state";
+import { tmp, writeTree } from "./helpers";
+
+const CLI = join(import.meta.dir, "../src/cli.ts");
+
+function run(args: string[], cwd: string, home: string) {
+	const proc = Bun.spawnSync(["bun", CLI, ...args], {
+		cwd,
+		env: { ...process.env, FACTORY_HOME: home },
+	});
+	return {
+		code: proc.exitCode,
+		out: proc.stdout.toString(),
+		err: proc.stderr.toString(),
+	};
+}
+
+function project(config = "max_failed_reviews: 10\n") {
+	const root = join(tmp(), "demo");
+	writeTree(root, { ".factory/config.yaml": config });
+	return root;
+}
+
+const task = (
+	branch: string,
+	step: string,
+	status = "active",
+	failed_reviews = 0,
+	name = "demo",
+) => ({
+	project: name,
+	project_root: `/src/${name}`,
+	branch,
+	request: `demande ${branch}`,
+	preset: "default",
+	progress: { step, status, failed_reviews } as never,
+});
+
+describe("factory status", () => {
+	test("sans tâche, le dit dans un document Markdown avec en-tête", () => {
+		const r = run(["status"], project(), tmp());
+		expect(r.code).toBe(0);
+		expect(r.out).toBe(
+			"---\nproject: demo\npreset: default\ntasks: 0\n---\n# Tâches de demo\n\nAucune tâche en cours.\n",
+		);
+	});
+
+	test("liste les tâches en cours du projet avec leur étape et leurs échecs de review", () => {
+		const home = tmp();
+		createTask(
+			home,
+			task("feat/a", "build", "active", 3),
+			new Date("2026-12-16T10:00:00Z"),
+		);
+		createTask(
+			home,
+			task("feat/b", "build", "blocked", 10),
+			new Date("2026-12-16T11:00:00Z"),
+		);
+		createTask(
+			home,
+			task("feat/c", "pr", "done"),
+			new Date("2026-12-16T12:00:00Z"),
+		);
+		createTask(home, task("feat/d", "spec", "active", 0, "autre"));
+		const r = run(["status"], project(), home);
+		expect(r.code).toBe(0);
+		expect(r.out).toContain("tasks: 2\n");
+		expect(r.out).toContain(
+			[
+				"| Branche | Étape | État | Reviews en échec | Demande |",
+				"| --- | --- | --- | --- | --- |",
+				"| feat/b | build | bloquée : le développeur décide s'il continue | 10/10 | demande feat/b |",
+				"| feat/a | build | en cours | 3/10 | demande feat/a |",
+			].join("\n"),
+		);
+	});
+
+	test("hors d'un projet, liste les tâches de tous les projets", () => {
+		const home = tmp();
+		createTask(home, task("feat/a", "build"));
+		createTask(home, task("feat/d", "spec", "active", 0, "autre"));
+		const r = run(["status"], tmp(), home);
+		expect(r.code).toBe(0);
+		expect(r.out).toContain("project: null\n");
+		expect(r.out).toContain("| Projet | Branche |");
+		expect(r.out).toContain("| autre | feat/d | spec |");
+	});
+
+	test("une config invalide donne une erreur lisible et le code 1", () => {
+		const r = run(["status"], project("inconnue: 1\n"), tmp());
+		expect(r.code).toBe(1);
+		expect(r.err).toContain("clé inconnue : inconnue");
+	});
+});
+
+describe("factory", () => {
+	test("--version affiche la version", () => {
+		expect(run(["--version"], tmp(), tmp()).out.trim()).toMatch(
+			/^\d+\.\d+\.\d+$/,
+		);
+	});
+
+	test("une commande inconnue affiche l'aide et le code 2", () => {
+		const r = run(["inconnue"], tmp(), tmp());
+		expect(r.code).toBe(2);
+		expect(r.err).toContain("commande inconnue : inconnue");
+		expect(r.err).toContain("factory status");
+	});
+
+	test("une commande prévue mais pas encore livrée le dit", () => {
+		const r = run(["step"], project(), tmp());
+		expect(r.code).toBe(2);
+		expect(r.err).toContain("factory step n'est pas encore disponible");
+	});
+});

@@ -1,0 +1,8 @@
+# Reviews lancées après le script de contrôle.
+# script : lancé par le CLI. agent : fait par l'agent, le CLI lit son verdict.
+reviews:
+  - id: tests-complets
+    script: .factory/control.sh --all
+  - id: code-review
+    agent: claude-code
+    command: /code-review high

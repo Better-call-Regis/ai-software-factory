@@ -1,0 +1,22 @@
+{
+	"name": "@diagngrow/factory",
+	"version": "0.0.0",
+	"description": "Local Software Factory : un processus complet de la spec à la PR, piloté depuis Claude Code",
+	"license": "Apache-2.0",
+	"private": true,
+	"type": "module",
+	"bin": {
+		"factory": "src/cli.ts"
+	},
+	"scripts": {
+		"test": "bun test",
+		"lint": "biome check .",
+		"format": "biome format --write .",
+		"typecheck": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.11",
+		"@types/bun": "^1.4.5",
+		"typescript": "^7.0.2"
+	}
+}
