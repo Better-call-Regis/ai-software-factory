@@ -20,6 +20,11 @@ const input = (branch = "feat/export-pdf", project = "demo") => ({
 	request: "ajoute un export PDF",
 	preset: "default",
 	progress: { step: "spec", status: "active", failed_reviews: 0 } as const,
+	task_dir: `/home/worktrees/${project}/${branch}`,
+	worktrees: [
+		{ repo: ".", path: `/home/worktrees/${project}/${branch}/${project}` },
+	],
+	last_report: null,
 });
 
 describe("factoryHome", () => {

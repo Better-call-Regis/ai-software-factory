@@ -4,6 +4,7 @@ import {
 	readdirSync,
 	readFileSync,
 	renameSync,
+	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
@@ -17,6 +18,12 @@ export interface HistoryEntry {
 	detail?: string;
 }
 
+export interface Worktree {
+	/** Chemin du repo dans la config (repos[].path). */
+	repo: string;
+	path: string;
+}
+
 export interface Task {
 	version: 1;
 	project: string;
@@ -25,6 +32,11 @@ export interface Task {
 	request: string;
 	preset: string;
 	progress: Progress;
+	/** Dossier de tâche : un worktree par repo de la stack. */
+	task_dir: string;
+	worktrees: Worktree[];
+	/** Rapport du dernier échec, à corriger par l'étape suivante. */
+	last_report: string | null;
 	history: HistoryEntry[];
 	created_at: string;
 	updated_at: string;
@@ -79,6 +91,14 @@ export function createTask(
 	};
 	write(file, task);
 	return task;
+}
+
+export function deleteTask(
+	home: string,
+	project: string,
+	branch: string,
+): void {
+	rmSync(taskFile(home, project, branch), { force: true });
 }
 
 export function saveTask(home: string, task: Task, now = new Date()): Task {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { createTask } from "../src/state";
-import { tmp, writeTree } from "./helpers";
+import { demoProject, tmp, writeTree } from "./helpers";
 
 const CLI = join(import.meta.dir, "../src/cli.ts");
 
@@ -36,6 +36,9 @@ const task = (
 	request: `demande ${branch}`,
 	preset: "default",
 	progress: { step, status, failed_reviews } as never,
+	task_dir: `/w/${name}/${branch}`,
+	worktrees: [],
+	last_report: null,
 });
 
 describe("factory status", () => {
@@ -110,9 +113,37 @@ describe("factory", () => {
 		expect(r.err).toContain("factory status");
 	});
 
+	test("start, step et done s'enchaînent depuis le terminal", () => {
+		const { root, home } = demoProject({
+			".factory/config.yaml": "preset: ./p\n",
+			"p/process.yaml":
+				"steps:\n  - id: build\n    agent: builder\n  - id: doc\n    agent: spec\n",
+		});
+		const s = run(
+			["start", "ajoute un export PDF", "--branch", "feat/x"],
+			root,
+			home,
+		);
+		expect(s.err).toBe("");
+		expect(s.code).toBe(0);
+		expect(s.out).toContain("step: build\n");
+		expect(run(["step"], root, home).out).toBe(s.out);
+		const d = run(["done", "--branch", "feat/x"], root, home);
+		expect(d.code).toBe(0);
+		expect(d.out).toContain("step: doc\n");
+		expect(d.out).toContain("last_step: build\n");
+	});
+
+	test("start sans --branch échoue avec le code 1", () => {
+		const { root, home } = demoProject();
+		const r = run(["start", "demande"], root, home);
+		expect(r.code).toBe(1);
+		expect(r.err).toContain("--branch");
+	});
+
 	test("une commande prévue mais pas encore livrée le dit", () => {
-		const r = run(["step"], project(), tmp());
+		const r = run(["approve"], project(), tmp());
 		expect(r.code).toBe(2);
-		expect(r.err).toContain("factory step n'est pas encore disponible");
+		expect(r.err).toContain("factory approve n'est pas encore disponible");
 	});
 });

@@ -2,7 +2,7 @@
 
 `factory` fait passer une demande de fonctionnalité par un processus complet, de la spec à la PR, piloté depuis Claude Code. Le CLI tient le processus, l'état, les worktrees et les gates ; un skill apprend la boucle à Claude Code.
 
-Projet open source (Apache-2.0) porté par Diag n'Grow. **En développement : v0.1, jalon J1.**
+Projet open source (Apache-2.0) porté par Diag n'Grow. **En développement : v0.1, jalon J2.** Disponible : `start`, `step`, `done` (étapes agent et script), `status`.
 
 ## Développer
 
@@ -13,6 +13,16 @@ bun run lint      # Biome
 bun run typecheck # TypeScript
 bun src/cli.ts status
 ```
+
+## Essayer avant la release (installation à la main)
+
+```bash
+ln -s "$PWD/src/cli.ts" ~/.local/bin/factory           # le CLI dans le PATH
+mkdir -p ~/.claude/skills && ln -s "$PWD/skill/factory" ~/.claude/skills/factory   # le skill, au niveau utilisateur
+examples/demo-setup.sh                                  # projet d'exemple, affiche son dossier
+```
+
+Dans Claude Code, ouvert dans le dossier affiché : `/factory "ajoute la suppression d'une note"`.
 
 ## Organisation
 
