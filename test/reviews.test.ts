@@ -5,7 +5,7 @@ import { parseReviews, ReviewsError, readVerdict } from "../src/reviews";
 import { tmp, writeTree } from "./helpers";
 
 describe("parseReviews", () => {
-	test("lit les reviews script et agent", () => {
+	test("reads script and agent reviews", () => {
 		const text =
 			"reviews:\n  - id: tests\n    script: sh t.sh\n  - id: code-review\n    agent: claude-code\n    command: /code-review high\n";
 		expect(parseReviews(text, "r.yaml")).toEqual([
@@ -20,61 +20,61 @@ describe("parseReviews", () => {
 	});
 
 	test.each([
-		["autre: 1\n", /doit contenir reviews/],
-		["reviews:\n  - script: x\n", /reviews\[0\]\.id est obligatoire/],
-		["reviews:\n  - id: a\n", /review a : script ou agent est obligatoire/],
+		["other: 1\n", /must contain reviews/],
+		["reviews:\n  - script: x\n", /reviews\[0\]\.id is required/],
+		["reviews:\n  - id: a\n", /review a: script or agent is required/],
 		[
 			"reviews:\n  - id: a\n    script: x\n    agent: y\n",
-			/review a : script ou agent, pas les deux/,
+			/review a: script or agent, not both/,
 		],
 		[
 			"reviews:\n  - id: a\n    agent: claude-code\n",
-			/review a : command est obligatoire/,
+			/review a: command is required/,
 		],
 		[
 			"reviews:\n  - id: a\n    script: x\n  - id: a\n    script: y\n",
-			/id en double : a/,
+			/duplicate id: a/,
 		],
-	])("erreur lisible pour %p", (text, message) => {
+	])("readable error for %p", (text, message) => {
 		expect(() => parseReviews(text, "r.yaml")).toThrow(ReviewsError);
 		expect(() => parseReviews(text, "r.yaml")).toThrow(message);
 	});
 
-	test("le fichier par défaut est valide", async () => {
+	test("the default file is valid", async () => {
 		const preset = resolvePreset(null, "/p", tmp());
 		const reviews = parseReviews(
 			await Bun.file(preset.reviews).text(),
 			preset.reviews,
 		);
 		expect(reviews.map((r) => [r.id, r.kind])).toEqual([
-			["tests-complets", "script"],
+			["full-tests", "script"],
 			["code-review", "agent"],
 		]);
 	});
 });
 
 describe("readVerdict", () => {
-	test("lit le verdict dans l'en-tête du rapport", () => {
+	test("reads the verdict from the report header", () => {
 		const dir = tmp();
 		writeTree(dir, {
-			"ok.md": "---\nverdict: pass\n---\nRien à signaler.\n",
-			"ko.md": "---\nverdict: fail\n---\n2 problèmes.\n",
-			"bad.md": "---\nverdict: peut-être\n---\n",
-			"none.md": "Pas d'en-tête\n",
+			"ok.md": "---\nverdict: pass\n---\nNothing to report.\n",
+			"ko.md": "---\nverdict: fail\n---\n2 problems.\n",
+			"bad.md": "---\nverdict: maybe\n---\n",
+			"none.md": "No header\n",
 		});
 		expect(readVerdict(join(dir, "ok.md"))).toBe("pass");
 		expect(readVerdict(join(dir, "ko.md"))).toBe("fail");
 		expect(() => readVerdict(join(dir, "bad.md"))).toThrow(
-			/verdict vaut pass ou fail/,
+			/verdict must be pass or fail/,
 		);
 		expect(() => readVerdict(join(dir, "none.md"))).toThrow(
-			/verdict vaut pass ou fail/,
+			/verdict must be pass or fail/,
 		);
 	});
 });
 
 describe("presetFile", () => {
-	test("prend le fichier du preset, sinon celui du preset par défaut", () => {
+	test("takes the preset's file, otherwise the default preset's", () => {
 		const root = tmp();
 		writeTree(root, { "p/autres.yaml": "reviews: []\n" });
 		const preset = resolvePreset("./p", root, tmp());

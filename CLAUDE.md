@@ -1,12 +1,14 @@
 # factory
 
-CLI TypeScript sur Bun. La spec et le plan de dev v0.1 sont dans un Claude Doc (lien dans le README de l'équipe).
+TypeScript CLI on Bun.
 
-## Règles
+## Rules
 
-- TDD : écrire le test, le voir échouer, puis écrire le code. Pas de code sans test qui le couvre.
-- Avant de rendre la main : `bun test`, `bun run lint`, `bun run typecheck` doivent passer.
-- Messages du CLI en français, lisibles par un développeur et par l'agent ; une erreur nomme le fichier en cause.
-- Les sorties de commande pour l'agent sont en Markdown avec en-tête YAML (`src/output.ts`), sans option `--json`.
-- Les tests d'intégration créent leurs dossiers dans un répertoire temporaire et passent `FACTORY_HOME` : ils ne touchent jamais `~/.factory`.
-- Aucune donnée client dans le repo, ni dans les fixtures ni dans le projet d'exemple.
+- TDD: write the test, watch it fail, then write the code. No code without a test that covers it.
+- Before handing back: `bun test`, `bun run lint` and `bun run typecheck` must pass.
+- Everything in English: code, comments, CLI messages, docs.
+- CLI messages must be readable by a developer and by the agent; an error names the file at fault.
+- Command output for the agent is Markdown with a YAML header (`src/output.ts`), with no `--json` option.
+- Integration tests create their folders in a temporary directory and set `FACTORY_HOME` and `FACTORY_CLAUDE_DIR`: they never touch `~/.factory` or `~/.claude`.
+- When adding a file to `presets/default/` or `skill/`, list it in `src/embedded.ts` (a test checks it).
+- No customer data in the repo, neither in fixtures nor in the example project.

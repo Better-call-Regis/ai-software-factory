@@ -12,7 +12,7 @@ import type { Loaded } from "./task";
 
 const REPORT_TAIL = 80;
 
-/** Sortie de `factory step` : l'étape à faire maintenant, lue telle quelle par l'agent. */
+/** Output of `factory step`: the step to do now, read as is by the agent. */
 export function describeStep(
 	loaded: Loaded,
 	extra: Record<string, HeaderValue> = {},
@@ -24,9 +24,9 @@ export function describeStep(
 		return render(
 			{ task: task.branch, step: progress.step, status: "done", ...extra },
 			[
-				`# Tâche terminée\n\nToutes les étapes de ${task.branch} sont closes.`,
+				`# Task done\n\nAll steps of ${task.branch} are closed.`,
 				...(task.prs?.length
-					? [`## PR\n\n${task.prs.map((p) => `- ${p}`).join("\n")}`]
+					? [`## PRs\n\n${task.prs.map((p) => `- ${p}`).join("\n")}`]
 					: []),
 			].join("\n\n"),
 		);
@@ -45,27 +45,27 @@ export function describeStep(
 	Object.assign(header, extra);
 
 	if (progress.status === "blocked")
-		return render(header, blockedRecap(loaded));
+		return render(header, blockedSummary(loaded));
 
-	const parts = [`# Étape : ${step.id}`, ...instructions(loaded, step)];
+	const parts = [`# Step: ${step.id}`, ...instructions(loaded, step)];
 	if (task.feedback) {
 		parts.push(
-			`## Retours du développeur\n\nÀ l'étape ${task.feedback.step} :\n\n${task.feedback.text}`,
+			`## Developer feedback\n\nAt step ${task.feedback.step}:\n\n${task.feedback.text}`,
 		);
 	}
 	if (task.last_report) parts.push(reportSection(task.last_report));
 
 	const context = [
-		`- Demande : ${task.request}`,
+		`- Request: ${task.request}`,
 		...task.worktrees.map(
-			(w) => `- Worktree ${w.path.split("/").at(-1)} : ${w.path}`,
+			(w) => `- Worktree ${w.path.split("/").at(-1)}: ${w.path}`,
 		),
-		`- Dossier des specs : ${config.specs_dir}`,
+		`- Specs folder: ${config.specs_dir}`,
 	];
-	parts.push(`## Contexte\n\n${context.join("\n")}`);
+	parts.push(`## Context\n\n${context.join("\n")}`);
 	if (note) parts.push(note);
 	if ((step.type === "agent" && !isPrStep(step)) || step.type === "reviews") {
-		parts.push("## Quand c'est fait\n\nLancez `factory done`.");
+		parts.push("## When you are done\n\nRun `factory done`.");
 	}
 	return render(header, parts.join("\n\n"));
 }
@@ -79,39 +79,39 @@ function instructions(
 			const file = preset.agents[step.target];
 			if (!file)
 				throw new Error(
-					`agent introuvable dans le preset ${preset.name} : ${step.target}`,
+					`agent not found in preset ${preset.name}: ${step.target}`,
 				);
 			const agent = readAgent(file);
-			const lines = [`Rôle : ${agent.role}`, agent.prompt];
+			const lines = [`Role: ${agent.role}`, agent.prompt];
 			if (isPrStep(step)) lines.push(prSection(task, config));
 			return lines;
 		}
 		case "script":
 			return [
-				`Lancez \`factory done\` : le CLI lance le script lui-même (\`${step.target}\`) et renvoie la suite.`,
+				`Run \`factory done\`: the CLI runs the script itself (\`${step.target}\`) and returns what comes next.`,
 			];
 		case "human":
 			return [
 				step.target === "approve"
-					? "En attente du développeur. Présentez-lui le livrable de l'étape précédente, puis transmettez sa réponse : `factory approve` s'il valide, `factory feedback \"<retours>\"` sinon."
-					: 'En attente du développeur. Présentez-lui le plan de test, puis transmettez sa réponse : `factory approve` s\'il valide, `factory feedback "<retours>" --goto build` pour un bug, `--goto spec` pour un amendement.',
+					? 'Waiting for the developer. Show them the previous step\'s deliverable, then pass on their answer: `factory approve` if they approve, `factory feedback "<text>"` otherwise.'
+					: 'Waiting for the developer. Show them the test plan, then pass on their answer: `factory approve` if they approve, `factory feedback "<text>" --goto build` for a bug, `--goto spec` for a change to the spec.',
 			];
 		case "reviews": {
-			// Le dossier doit exister pour que l'agent y dépose ses rapports.
+			// The folder must exist for the agent to write its reports there.
 			mkdirSync(dirname(pendingReviewFile(home, config, task, "x")), {
 				recursive: true,
 			});
 			const lines = loadReviews(preset, step).map((r) =>
 				r.kind === "script"
-					? `- ${r.id} : \`${r.run}\`, lancée par le CLI.`
-					: `- ${r.id} : lancez \`${r.run}\` dans le worktree, puis écrivez son rapport dans ${pendingReviewFile(home, config, task, r.id)}, avec un en-tête YAML \`verdict: pass\` (rien à corriger) ou \`verdict: fail\`.`,
+					? `- ${r.id}: \`${r.run}\`, run by the CLI.`
+					: `- ${r.id}: run \`${r.run}\` in the worktree, then write its report to ${pendingReviewFile(home, config, task, r.id)}, with a YAML header \`verdict: pass\` (nothing to fix) or \`verdict: fail\`.`,
 			);
 			return [`## Reviews\n\n${lines.join("\n")}`];
 		}
 	}
 }
 
-function blockedRecap({ task, config }: Loaded): string {
+function blockedSummary({ task, config }: Loaded): string {
 	const failed = task.history
 		.filter(
 			(h) =>
@@ -122,29 +122,29 @@ function blockedRecap({ task, config }: Loaded): string {
 		.slice(-task.progress.failed_reviews)
 		.map((h) => `- ${h.detail}`);
 	return [
-		"# Tâche bloquée",
-		`${task.progress.failed_reviews} reviews en échec d'affilée (maximum : ${config.max_failed_reviews}). Présentez ce récap au développeur et demandez-lui s'il continue.`,
-		`- Il continue : \`factory approve\`. Le compteur repart à zéro et la tâche reprend à l'étape ${task.progress.step}.\n- Il arrête : ne lancez plus rien, la tâche reste en l'état.`,
-		`## Rapports des reviews\n\n${failed.join("\n")}`,
+		"# Task blocked",
+		`${task.progress.failed_reviews} failed reviews in a row (maximum: ${config.max_failed_reviews}). Show this summary to the developer and ask whether to continue.`,
+		`- They continue: \`factory approve\`. The counter goes back to zero and the task resumes at step ${task.progress.step}.\n- They stop: run nothing more, the task stays as it is.`,
+		`## Review reports\n\n${failed.join("\n")}`,
 	].join("\n\n");
 }
 
 function reportSection(path: string): string {
 	const text = existsSync(path)
 		? readFileSync(path, "utf8").trimEnd()
-		: "(rapport introuvable)";
+		: "(report not found)";
 	const lines = text.split("\n");
 	const cut =
-		lines.length > REPORT_TAIL ? `(${REPORT_TAIL} dernières lignes)\n\n` : "";
-	return `## Rapport à corriger\n\nRapport complet : ${path}\n\n${cut}${lines.slice(-REPORT_TAIL).join("\n")}`;
+		lines.length > REPORT_TAIL ? `(last ${REPORT_TAIL} lines)\n\n` : "";
+	return `## Report to fix\n\nFull report: ${path}\n\n${cut}${lines.slice(-REPORT_TAIL).join("\n")}`;
 }
 
 function prSection(task: Task, config: Config): string {
 	const modified = modifiedRepos(task, config);
 	if (modified.length === 0) {
-		return "## Repos modifiés\n\nAucun repo modifié : aucune PR à ouvrir. Lancez `factory done`.";
+		return "## Changed repos\n\nNo changed repo: no PR to open. Run `factory done`.";
 	}
-	const list = modified.map((m) => `- ${m.name} : ${m.path}`).join("\n");
-	const args = modified.map(() => "--pr <adresse>").join(" ");
-	return `## Repos modifiés\n\nUne PR par repo, de ${task.branch} vers ${config.base_branch} :\n\n${list}\n\nQuand elles sont ouvertes : \`factory done ${args}\`, dans l'ordre de la liste.`;
+	const list = modified.map((m) => `- ${m.name}: ${m.path}`).join("\n");
+	const args = modified.map(() => "--pr <url>").join(" ");
+	return `## Changed repos\n\nOne PR per repo, from ${task.branch} to ${config.base_branch}:\n\n${list}\n\nOnce they are open: \`factory done ${args}\`, in the order of the list.`;
 }

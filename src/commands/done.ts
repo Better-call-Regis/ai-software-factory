@@ -22,7 +22,7 @@ interface Outcome {
 	report: string;
 }
 
-/** Clôt l'étape courante, lance les scripts et reviews qui suivent, et renvoie la suite. */
+/** Closes the current step, runs the scripts and reviews that follow, and returns what comes next. */
 export function done(ctx: Ctx, branch?: string, prs: string[] = []): string {
 	const loaded = resolveTask(ctx, branch);
 	const { config, process } = loaded;
@@ -36,19 +36,19 @@ export function done(ctx: Ctx, branch?: string, prs: string[] = []): string {
 	const current = findStep(process, progress.step);
 	if (current.type === "human") {
 		throw new TaskError(
-			`${current.id} est une étape humaine : utilisez factory approve ou factory feedback`,
+			`${current.id} is a human step: use factory approve or factory feedback`,
 		);
 	}
 	let recordedPrs = task.prs;
 	if (prs.length > 0 && !isPrStep(current)) {
-		throw new TaskError("--pr n'est accepté qu'à l'étape pr");
+		throw new TaskError("--pr is only accepted at the pr step");
 	}
 	if (isPrStep(current)) {
 		const modified = modifiedRepos(task, config);
 		if (prs.length !== modified.length) {
 			const names = modified.map((m) => m.name).join(", ");
 			throw new TaskError(
-				`l'étape pr attend une adresse par PR : ${modified.length} repos modifiés (${names}), ${prs.length} adresse reçue(s). Passez-les avec --pr <adresse>`,
+				`the pr step expects one URL per PR: ${modified.length} changed repos (${names}), ${prs.length} URL(s) received. Pass them with --pr <url>`,
 			);
 		}
 		for (const url of prs) {
@@ -76,7 +76,7 @@ export function done(ctx: Ctx, branch?: string, prs: string[] = []): string {
 	for (let i = 0; progress.status === "active"; i++) {
 		if (i >= MAX_CHAINED_STEPS)
 			throw new TaskError(
-				"trop d'étapes enchaînées : vérifiez les on_fail du processus",
+				"too many chained steps: check the process's on_fail entries",
 			);
 		const step = findStep(process, progress.step);
 		let result: Outcome;
@@ -89,12 +89,12 @@ export function done(ctx: Ctx, branch?: string, prs: string[] = []): string {
 					r.kind === "agent" &&
 					!reportExists(pendingReviewFile(ctx.home, config, task, r.id)),
 			);
-			// Arrivé ici après une autre étape : on rend la main à l'agent pour ses reviews.
+			// Reached from another step: hand back to the agent for its reviews.
 			if (missing.length > 0 && step.id !== current.id) break;
 			const [first] = missing;
 			if (first) {
 				throw new TaskError(
-					`rapport de la review ${first.id} manquant : ${pendingReviewFile(ctx.home, config, task, first.id)}`,
+					`report of review ${first.id} is missing: ${pendingReviewFile(ctx.home, config, task, first.id)}`,
 				);
 			}
 			result = runReviews(loaded, reviews);
@@ -142,14 +142,14 @@ function mainWorktree(task: Task): string {
 
 function runScriptStep({ home, config, task }: Loaded, step: Step): Outcome {
 	const r = runScript(step.target, mainWorktree(task), env(task, step.id));
-	const content = `# Rapport : ${step.id}\n\nDate : ${now()}\n${scriptSection(step.target, r.code, r.output)}`;
+	const content = `# Report: ${step.id}\n\nDate: ${now()}\n${scriptSection(step.target, r.code, r.output)}`;
 	return {
 		ok: r.ok,
 		report: writeReport(reportsDir(home, config, task), step.id, content),
 	};
 }
 
-/** Lance les reviews script, lit les verdicts des reviews agent, écrit un rapport commun. */
+/** Runs the script reviews, reads the agent reviews' verdicts, writes one combined report. */
 function runReviews(
 	{ home, config, task }: Loaded,
 	reviews: Review[],
@@ -176,17 +176,17 @@ function runReviews(
 				.replace(/^---\n[\s\S]*?\n---\n?/, "")
 				.trim();
 			sections.push(
-				`## ${review.id}\n\nCommande : \`${review.run}\` (agent ${review.agent})\n\n${body}`,
+				`## ${review.id}\n\nCommand: \`${review.run}\` (agent ${review.agent})\n\n${body}`,
 			);
 			pending.push(file);
 		}
-		rows.push(`| ${review.id} | ${ok ? "réussite" : "échec"} |`);
+		rows.push(`| ${review.id} | ${ok ? "pass" : "fail"} |`);
 	}
-	const ok = rows.every((r) => r.endsWith("réussite |"));
+	const ok = rows.every((r) => r.endsWith("pass |"));
 	const content = [
-		"# Rapport : reviews",
-		`Date : ${now()}\nRésultat : ${ok ? "réussite" : "échec"}`,
-		["| Review | Résultat |", "| --- | --- |", ...rows].join("\n"),
+		"# Report: reviews",
+		`Date: ${now()}\nResult: ${ok ? "pass" : "fail"}`,
+		["| Review | Result |", "| --- | --- |", ...rows].join("\n"),
 		...sections,
 	].join("\n\n");
 	const report = writeReport(
@@ -194,7 +194,7 @@ function runReviews(
 		"reviews",
 		content,
 	);
-	// Chaque tour de reviews demande un rapport neuf de l'agent.
+	// Each round of reviews needs a fresh report from the agent.
 	for (const file of pending) rmSync(file);
 	return { ok, report };
 }

@@ -7,11 +7,11 @@ export interface RepoConfig {
 }
 
 export interface Config {
-	/** Dossier du repo principal, qui contient la config. */
+	/** Main repo folder, which holds the config. */
 	root: string;
-	/** Fichier de config lu. */
+	/** Config file that was read. */
 	file: string;
-	/** Nom du projet : nom du dossier du repo principal. */
+	/** Project name: the main repo folder name. */
 	project: string;
 	preset: string | null;
 	base_branch: string;
@@ -36,7 +36,7 @@ const KEYS = [
 	"max_failed_reviews",
 ];
 
-/** Cherche la config à partir de `dir` puis dans ses parents. Renvoie null si aucune. */
+/** Looks for the config in `dir`, then in its parents. Returns null when there is none. */
 export function loadConfig(dir: string): Config | null {
 	for (let current = dir; ; current = dirname(current)) {
 		const found = CONFIG_FILES.map((f) => join(current, f)).filter((f) =>
@@ -44,7 +44,7 @@ export function loadConfig(dir: string): Config | null {
 		);
 		if (found.length > 1) {
 			throw new ConfigError(
-				`deux fichiers de config dans ${current} : ${found.join(" et ")}. Gardez-en un seul.`,
+				`two config files in ${current}: ${found.join(" and ")}. Keep only one.`,
 			);
 		}
 		const [file] = found;
@@ -55,36 +55,36 @@ export function loadConfig(dir: string): Config | null {
 
 export function parseConfig(root: string, file: string, text: string): Config {
 	const fail = (message: string): never => {
-		throw new ConfigError(`${file} : ${message}`);
+		throw new ConfigError(`${file}: ${message}`);
 	};
 
 	let raw: unknown;
 	try {
 		raw = Bun.YAML.parse(text) ?? {};
 	} catch (e) {
-		return fail(`YAML invalide (${(e as Error).message})`);
+		return fail(`invalid YAML (${(e as Error).message})`);
 	}
 	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-		return fail("la config doit être un objet YAML");
+		return fail("the config must be a YAML object");
 	}
 	const data = raw as Record<string, unknown>;
 
 	for (const key of Object.keys(data)) {
 		if (!KEYS.includes(key)) {
-			fail(`clé inconnue : ${key}. Clés possibles : ${KEYS.join(", ")}`);
+			fail(`unknown key: ${key}. Allowed keys: ${KEYS.join(", ")}`);
 		}
 	}
 
 	const text_ = (key: string, fallback: string | null): string | null => {
 		const value = data[key];
 		if (value === undefined || value === null) return fallback;
-		if (typeof value !== "string") return fail(`${key} doit être un texte`);
+		if (typeof value !== "string") return fail(`${key} must be a string`);
 		return value;
 	};
 
 	const max = data.max_failed_reviews ?? 15;
 	if (typeof max !== "number" || !Number.isInteger(max) || max < 1) {
-		fail("max_failed_reviews doit être un entier positif");
+		fail("max_failed_reviews must be a positive integer");
 	}
 
 	return {
@@ -105,29 +105,29 @@ function parseRepos(
 	fail: (message: string) => never,
 ): RepoConfig[] {
 	if (value === undefined || value === null) return [{ path: ".", copy: [] }];
-	if (!Array.isArray(value)) return fail("repos doit être une liste");
-	if (value.length === 0) return fail("repos doit contenir au moins un repo");
+	if (!Array.isArray(value)) return fail("repos must be a list");
+	if (value.length === 0) return fail("repos must contain at least one repo");
 	return value.map((repo, i) => {
 		if (typeof repo !== "object" || repo === null) {
-			return fail(`repos[${i}] doit être un objet avec path`);
+			return fail(`repos[${i}] must be an object with a path`);
 		}
 		const { path, copy = [], ...rest } = repo as Record<string, unknown>;
 		const extra = Object.keys(rest);
-		if (extra.length > 0) fail(`repos[${i}] : clé inconnue : ${extra[0]}`);
+		if (extra.length > 0) fail(`repos[${i}]: unknown key: ${extra[0]}`);
 		if (typeof path !== "string" || path === "") {
-			fail(`repos[${i}].path est obligatoire`);
+			fail(`repos[${i}].path is required`);
 		}
 		if (
 			!Array.isArray(copy) ||
 			!copy.every((c): c is string => typeof c === "string")
 		) {
-			fail(`repos[${i}].copy doit être une liste de chemins`);
+			fail(`repos[${i}].copy must be a list of paths`);
 		}
 		return { path: path as string, copy: copy as string[] };
 	});
 }
 
-/** Choisit le preset dans le fichier de config, en gardant le reste du fichier tel quel. */
+/** Sets the preset in the config file and leaves the rest of the file untouched. */
 export function setPresetInConfig(file: string, value: string): void {
 	const text = readFileSync(file, "utf8");
 	const line = `preset: ${value}`;

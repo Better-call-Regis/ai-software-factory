@@ -13,10 +13,10 @@ import { installSkill } from "../skill";
 import { type Ctx, TaskError } from "../task";
 
 export interface InitOptions {
-	/** --project : config dans `factory.yaml` à la racine plutôt que `.factory/config.yaml`. */
+	/** --project: config in `factory.yaml` at the root instead of `.factory/config.yaml`. */
 	project: boolean;
 	claudeDir: string;
-	/** Lancé depuis Claude Code : on renvoie le prompt au lieu d'ouvrir une session. */
+	/** Run from Claude Code: return the prompt instead of opening a session. */
 	insideClaude: boolean;
 	reason?: string;
 }
@@ -29,7 +29,7 @@ export function init(ctx: Ctx, options: InitOptions): InitResult {
 	const root = config?.root ?? findRepoRoot(ctx.cwd);
 	if (!root) {
 		throw new TaskError(
-			`factory --init se lance dans le repo principal du projet : ${ctx.cwd} n'est pas dans un repo git`,
+			`run factory --init in the project's main repo: ${ctx.cwd} is not in a git repo`,
 		);
 	}
 	const configFile = config

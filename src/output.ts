@@ -1,6 +1,6 @@
 export type HeaderValue = string | number | boolean | null;
 
-/** Document Markdown avec un en-tête YAML : la sortie lue par l'agent et le skill. */
+/** Markdown document with a YAML header: the output the agent and the skill read. */
 export function render(
 	header: Record<string, HeaderValue>,
 	body: string,

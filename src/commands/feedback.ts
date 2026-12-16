@@ -4,8 +4,8 @@ import { saveTask } from "../state";
 import { type Ctx, resolveTask, TaskError } from "../task";
 
 /**
- * Transmet les retours du développeur à une étape humaine. À une validation, ils repartent
- * à l'étape agent précédente ; là où l'étape liste un goto, l'agent choisit la destination.
+ * Passes the developer's feedback on at a human step. At a validation, it goes back
+ * to the previous agent step; where the step lists a goto, the agent picks the destination.
  */
 export function feedback(
 	ctx: Ctx,
@@ -18,22 +18,22 @@ export function feedback(
 	const step = findStep(process, task.progress.step);
 	if (step.type !== "human")
 		throw new TaskError(
-			`l'étape ${step.id} n'est pas humaine : pas de retours à transmettre`,
+			`step ${step.id} is not a human step: no feedback to pass on`,
 		);
-	if (text.trim() === "") throw new TaskError("les retours sont vides");
+	if (text.trim() === "") throw new TaskError("the feedback is empty");
 
 	let progress: ReturnType<typeof returnTo>;
 	if (step.goto) {
 		if (!target) {
 			throw new TaskError(
-				`précisez la destination : ${step.goto.map((g) => `--goto ${g}`).join(" ou ")}`,
+				`choose the destination: ${step.goto.map((g) => `--goto ${g}`).join(" or ")}`,
 			);
 		}
 		progress = goTo(process, task.progress, target);
 	} else {
 		if (target)
 			throw new TaskError(
-				"--goto n'est accepté qu'aux étapes qui listent un goto, comme le test humain",
+				"--goto is only accepted at steps that list a goto, such as the human test",
 			);
 		progress = returnTo(process, task.progress);
 	}

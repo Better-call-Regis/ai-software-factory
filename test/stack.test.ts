@@ -8,10 +8,10 @@ import { readTask } from "../src/state";
 import { stack } from "./fixture-stack";
 import { git, initRepo } from "./helpers";
 
-describe("factory start sur une stack", () => {
-	test("crée un worktree par repo, tous sur la même branche", () => {
+describe("factory start on a stack", () => {
+	test("creates one worktree per repo, all on the same branch", () => {
 		const { ctx, home, root, api, infra, taskDir } = stack();
-		start(ctx, "demande", "feat/x");
+		start(ctx, "request", "feat/x");
 		for (const name of ["demo", "api", "infra"]) {
 			expect(git(join(taskDir, name), "branch", "--show-current")).toBe(
 				"feat/x",
@@ -26,9 +26,9 @@ describe("factory start sur une stack", () => {
 			expect(branchExists(repo, "feat/x")).toBe(true);
 	});
 
-	test("le bootstrap copie les fichiers listés et le dit", () => {
+	test("the bootstrap copies the listed files and says so", () => {
 		const { ctx, taskDir } = stack();
-		const out = start(ctx, "demande", "feat/x");
+		const out = start(ctx, "request", "feat/x");
 		expect(readFileSync(join(taskDir, "demo/.env"), "utf8")).toBe(
 			"SECRET=demo\n",
 		);
@@ -39,50 +39,50 @@ describe("factory start sur une stack", () => {
 			"SECRET=api\n",
 		);
 		expect(out).toContain(
-			"## Bootstrap\n\n- demo : .env, config/local.yaml\n- api : .env",
+			"## Bootstrap\n\n- demo: .env, config/local.yaml\n- api: .env",
 		);
 	});
 
-	test("un fichier à copier absent est signalé sans bloquer", () => {
+	test("a missing file to copy is reported without blocking", () => {
 		const config = "repos:\n  - path: .\n    copy: [.env, absent.txt]\n";
 		const { ctx, taskDir } = stack(config);
-		const out = start(ctx, "demande", "feat/x");
+		const out = start(ctx, "request", "feat/x");
 		expect(existsSync(join(taskDir, "demo/.env"))).toBe(true);
-		expect(out).toContain("- demo : .env ; absent, non copié : absent.txt");
+		expect(out).toContain("- demo: .env; missing, not copied: absent.txt");
 	});
 
-	test("refuse une branche qui existe déjà dans un des repos, sans rien créer", () => {
+	test("refuses a branch that already exists in one of the repos, creating nothing", () => {
 		const { ctx, root, api, home } = stack();
 		git(api, "branch", "feat/x");
-		expect(() => start(ctx, "demande", "feat/x")).toThrow(
-			/la branche feat\/x existe déjà dans api/,
+		expect(() => start(ctx, "request", "feat/x")).toThrow(
+			/branch feat\/x already exists in api/,
 		);
 		expect(branchExists(root, "feat/x")).toBe(false);
 		expect(readTask(home, "demo", "feat/x")).toBeNull();
 	});
 
-	test("refuse un repo de la stack qui n'est pas un repo git", () => {
+	test("refuses a stack repo that is not a git repo", () => {
 		const { ctx, parent } = stack("repos:\n  - path: .\n  - path: ../absent\n");
-		expect(() => start(ctx, "demande", "feat/x")).toThrow(
-			`${join(parent, "absent")} (../absent) n'est pas un repo git`,
+		expect(() => start(ctx, "request", "feat/x")).toThrow(
+			`${join(parent, "absent")} (../absent) is not a git repo`,
 		);
 	});
 
-	test("refuse deux repos qui ont le même nom de dossier", () => {
+	test("refuses two repos with the same folder name", () => {
 		const { ctx, parent } = stack(
 			"repos:\n  - path: .\n  - path: ../autre/demo\n",
 		);
 		initRepo(join(parent, "autre/demo"));
-		expect(() => start(ctx, "demande", "feat/x")).toThrow(
-			/deux repos de la stack s'appellent demo/,
+		expect(() => start(ctx, "request", "feat/x")).toThrow(
+			/two repos of the stack are named demo/,
 		);
 	});
 
-	test("si un worktree échoue, défait ceux déjà créés", () => {
+	test("when a worktree fails, removes the ones already created", () => {
 		const { ctx, root, api, infra, home, taskDir } = stack();
 		git(infra, "branch", "-m", "main", "trunk");
-		expect(() => start(ctx, "demande", "feat/x")).toThrow(
-			/branche d'origine introuvable : main/,
+		expect(() => start(ctx, "request", "feat/x")).toThrow(
+			/base branch not found: main/,
 		);
 		for (const repo of [root, api]) {
 			expect(branchExists(repo, "feat/x")).toBe(false);
@@ -92,7 +92,7 @@ describe("factory start sur une stack", () => {
 		expect(readTask(home, "demo", "feat/x")).toBeNull();
 	});
 
-	test("les scripts reçoivent la liste des worktrees", () => {
+	test("scripts get the list of worktrees", () => {
 		const { ctx, taskDir } = stack(
 			"preset: ./p\nrepos:\n  - path: .\n  - path: ../api\n",
 			{
@@ -100,7 +100,7 @@ describe("factory start sur une stack", () => {
 					"steps:\n  - id: build\n    agent: builder\n  - id: control\n    script: echo $FACTORY_WORKTREES && false\n    on_fail: build\n",
 			},
 		);
-		start(ctx, "demande", "feat/x");
+		start(ctx, "request", "feat/x");
 		expect(done(ctx)).toContain(
 			`${join(taskDir, "demo")}:${join(taskDir, "api")}`,
 		);

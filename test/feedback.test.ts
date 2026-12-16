@@ -4,63 +4,63 @@ import { feedback } from "../src/commands/feedback";
 import { j3 } from "./fixture-j3";
 
 describe("factory feedback", () => {
-	test("à une validation, renvoie les retours à l'étape agent précédente", () => {
+	test("at a validation, sends the feedback back to the previous agent step", () => {
 		const { ctx, task, moveTo } = j3();
 		moveTo("spec-validation");
-		const out = feedback(ctx, "ajoute le cas d'un document vide");
+		const out = feedback(ctx, "add the empty document case");
 		expect(out).toContain("step: spec\n");
 		expect(out).toContain("last_outcome: feedback\n");
 		expect(out).toContain(
-			"## Retours du développeur\n\nÀ l'étape spec-validation :\n\najoute le cas d'un document vide",
+			"## Developer feedback\n\nAt step spec-validation:\n\nadd the empty document case",
 		);
 		expect(task().feedback).toMatchObject({
 			step: "spec-validation",
-			text: "ajoute le cas d'un document vide",
+			text: "add the empty document case",
 		});
 		expect(task().history.at(-1)).toMatchObject({
 			step: "spec-validation",
 			outcome: "feedback",
-			detail: "ajoute le cas d'un document vide",
+			detail: "add the empty document case",
 		});
 	});
 
-	test("les retours restent affichés jusqu'à la fin de l'étape qui les traite", () => {
+	test("feedback stays shown until the step that handles it is done", () => {
 		const { ctx, task, moveTo } = j3();
 		moveTo("spec-validation");
-		feedback(ctx, "retour");
+		feedback(ctx, "some feedback");
 		done(ctx);
 		expect(task().feedback).toBeNull();
 		expect(task().progress.step).toBe("spec-validation");
 	});
 
-	test("au test humain, l'agent choisit la destination avec --goto", () => {
+	test("at the human test, the agent picks the destination with --goto", () => {
 		const { ctx, task, moveTo } = j3();
 		moveTo("human-test");
-		expect(() => feedback(ctx, "le bouton ne marche pas")).toThrow(
-			/précisez la destination : --goto build ou --goto spec/,
+		expect(() => feedback(ctx, "the button does not work")).toThrow(
+			/choose the destination: --goto build or --goto spec/,
 		);
-		expect(feedback(ctx, "le bouton ne marche pas", "build")).toContain(
+		expect(feedback(ctx, "the button does not work", "build")).toContain(
 			"step: build\n",
 		);
 		expect(task().feedback?.step).toBe("human-test");
 		moveTo("human-test");
 		expect(() => feedback(ctx, "x", "pr")).toThrow(
-			/goto possible vers build, spec/,
+			/goto can target build, spec/,
 		);
 	});
 
-	test("--goto est refusé hors du test humain", () => {
+	test("--goto is refused outside the human test", () => {
 		const { ctx, moveTo } = j3();
 		moveTo("spec-validation");
 		expect(() => feedback(ctx, "x", "build")).toThrow(
-			/--goto n'est accepté qu'aux étapes qui listent un goto/,
+			/--goto is only accepted at steps that list a goto/,
 		);
 	});
 
-	test("refuse des retours vides ou hors d'une étape humaine", () => {
+	test("refuses empty feedback or feedback outside a human step", () => {
 		const { ctx, moveTo } = j3();
-		expect(() => feedback(ctx, "x")).toThrow(/l'étape spec n'est pas humaine/);
+		expect(() => feedback(ctx, "x")).toThrow(/step spec is not a human step/);
 		moveTo("spec-validation");
-		expect(() => feedback(ctx, "  ")).toThrow(/les retours sont vides/);
+		expect(() => feedback(ctx, "  ")).toThrow(/the feedback is empty/);
 	});
 });

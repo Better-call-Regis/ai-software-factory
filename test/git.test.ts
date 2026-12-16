@@ -11,26 +11,26 @@ import {
 import { git, initRepo, tmp } from "./helpers";
 
 describe("git", () => {
-	test("isRepo reconnaît un repo git", () => {
+	test("isRepo recognises a git repo", () => {
 		expect(isRepo(initRepo(join(tmp(), "r")))).toBe(true);
 		expect(isRepo(tmp())).toBe(false);
 	});
 
-	test("branchExists regarde les branches locales", () => {
+	test("branchExists looks at local branches", () => {
 		const repo = initRepo(join(tmp(), "r"));
 		expect(branchExists(repo, "main")).toBe(true);
 		expect(branchExists(repo, "feat/x")).toBe(false);
 	});
 
-	test("assertValidBranch refuse un nom de branche invalide", () => {
+	test("assertValidBranch refuses an invalid branch name", () => {
 		expect(() => assertValidBranch("feat/export-pdf")).not.toThrow();
 		expect(() => assertValidBranch("feat export")).toThrow(
-			/nom de branche invalide : feat export/,
+			/invalid branch name: feat export/,
 		);
 		expect(() => assertValidBranch("")).toThrow(GitError);
 	});
 
-	test("addWorktree crée la branche depuis la branche d'origine", () => {
+	test("addWorktree creates the branch from the base branch", () => {
 		const repo = initRepo(join(tmp(), "r"));
 		const path = join(tmp(), "wt", "r");
 		addWorktree(repo, path, "feat/x", "main");
@@ -39,10 +39,10 @@ describe("git", () => {
 		expect(branchExists(repo, "feat/x")).toBe(true);
 	});
 
-	test("addWorktree échoue clairement si la branche d'origine n'existe pas", () => {
+	test("addWorktree fails clearly when the base branch does not exist", () => {
 		const repo = initRepo(join(tmp(), "r"));
 		expect(() =>
 			addWorktree(repo, join(tmp(), "wt"), "feat/x", "develop"),
-		).toThrow(/branche d'origine introuvable : develop/);
+		).toThrow(/base branch not found: develop/);
 	});
 });

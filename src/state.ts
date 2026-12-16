@@ -19,13 +19,13 @@ export interface HistoryEntry {
 }
 
 export interface Worktree {
-	/** Chemin du repo dans la config (repos[].path). */
+	/** Repo path in the config (repos[].path). */
 	repo: string;
 	path: string;
 }
 
 export interface Feedback {
-	/** Étape humaine où le développeur a fait ses retours. */
+	/** Human step where the developer gave the feedback. */
 	step: string;
 	text: string;
 	at: string;
@@ -39,14 +39,14 @@ export interface Task {
 	request: string;
 	preset: string;
 	progress: Progress;
-	/** Dossier de tâche : un worktree par repo de la stack. */
+	/** Task folder: one worktree per repo of the stack. */
 	task_dir: string;
 	worktrees: Worktree[];
-	/** Rapport du dernier échec, à corriger par l'étape suivante. */
+	/** Report of the last failure, for the next step to fix. */
 	last_report: string | null;
-	/** Retours du développeur, affichés jusqu'à la fin de l'étape qui les traite. */
+	/** Developer feedback, shown until the step that handles it is done. */
 	feedback?: Feedback | null;
-	/** Adresses des PR ouvertes par l'agent à l'étape pr. */
+	/** URLs of the PRs the agent opened at the pr step. */
 	prs?: string[];
 	history: HistoryEntry[];
 	created_at: string;
@@ -89,7 +89,7 @@ export function createTask(
 	const file = taskFile(home, input.project, input.branch);
 	if (existsSync(file)) {
 		throw new StateError(
-			`une tâche existe déjà sur la branche ${input.branch} du projet ${input.project}`,
+			`a task already exists on branch ${input.branch} of project ${input.project}`,
 		);
 	}
 	const at = now.toISOString();
@@ -127,7 +127,7 @@ export function readTask(
 	return existsSync(file) ? read(file) : null;
 }
 
-/** Tâches connues, les plus récemment modifiées d'abord. */
+/** Known tasks, most recently updated first. */
 export function listTasks(home: string, project?: string): Task[] {
 	const root = join(home, "tasks");
 	if (!existsSync(root)) return [];
@@ -148,12 +148,12 @@ function read(file: string): Task {
 		return JSON.parse(readFileSync(file, "utf8")) as Task;
 	} catch (e) {
 		throw new StateError(
-			`fichier d'état illisible : ${file} (${(e as Error).message})`,
+			`unreadable state file: ${file} (${(e as Error).message})`,
 		);
 	}
 }
 
-/** Écriture atomique : fichier temporaire puis renommage. */
+/** Atomic write: temporary file, then rename. */
 function write(file: string, task: Task): void {
 	mkdirSync(dirname(file), { recursive: true });
 	const tmp = `${file}.${process.pid}.tmp`;

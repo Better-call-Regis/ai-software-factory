@@ -7,8 +7,8 @@ import { tmp, writeTree } from "./helpers";
 const home = tmp();
 
 describe("resolvePreset", () => {
-	test("sans preset, tout vient du preset par défaut", () => {
-		const preset = resolvePreset(null, "/projet", home);
+	test("without a preset, everything comes from the default preset", () => {
+		const preset = resolvePreset(null, "/project", home);
 		expect(preset.name).toBe("default");
 		expect(preset.process).toBe(join(DEFAULT_PRESET_DIR, "process.yaml"));
 		expect(preset.reviews).toBe(join(DEFAULT_PRESET_DIR, "reviews.yaml"));
@@ -21,43 +21,43 @@ describe("resolvePreset", () => {
 		]);
 	});
 
-	test("repli fichier par fichier sur le preset par défaut", () => {
+	test("falls back file by file to the default preset", () => {
 		const root = tmp();
 		writeTree(root, {
-			"presets/maison/agents/builder.md": "---\nname: builder\n---\n",
-			"presets/maison/agents/securite.md": "---\nname: securite\n---\n",
+			"presets/house/agents/builder.md": "---\nname: builder\n---\n",
+			"presets/house/agents/security.md": "---\nname: security\n---\n",
 		});
-		const preset = resolvePreset("./presets/maison", root, home);
-		expect(preset.name).toBe("maison");
+		const preset = resolvePreset("./presets/house", root, home);
+		expect(preset.name).toBe("house");
 		expect(preset.agents.builder).toBe(
-			join(root, "presets/maison/agents/builder.md"),
+			join(root, "presets/house/agents/builder.md"),
 		);
-		expect(preset.agents.securite).toBe(
-			join(root, "presets/maison/agents/securite.md"),
+		expect(preset.agents.security).toBe(
+			join(root, "presets/house/agents/security.md"),
 		);
 		expect(preset.agents.spec).toBe(join(DEFAULT_PRESET_DIR, "agents/spec.md"));
 		expect(preset.process).toBe(join(DEFAULT_PRESET_DIR, "process.yaml"));
 	});
 
-	test("un nom simple désigne un preset ajouté par add-preset", () => {
-		writeTree(home, { "presets/equipe/process.yaml": "steps: []\n" });
-		const preset = resolvePreset("equipe", "/projet", home);
-		expect(preset.process).toBe(join(home, "presets/equipe/process.yaml"));
+	test("a plain name means a preset added with add-preset", () => {
+		writeTree(home, { "presets/team/process.yaml": "steps: []\n" });
+		const preset = resolvePreset("team", "/project", home);
+		expect(preset.process).toBe(join(home, "presets/team/process.yaml"));
 	});
 
-	test("un preset introuvable donne une erreur lisible", () => {
-		expect(() => resolvePreset("./absent", "/projet", home)).toThrow(
+	test("a missing preset gives a readable error", () => {
+		expect(() => resolvePreset("./absent", "/project", home)).toThrow(
 			PresetError,
 		);
-		expect(() => resolvePreset("inconnu", "/projet", home)).toThrow(
-			/preset introuvable : inconnu/,
+		expect(() => resolvePreset("unknown", "/project", home)).toThrow(
+			/preset not found: unknown/,
 		);
 	});
 });
 
-describe("preset par défaut", () => {
-	test("son processus suit la spec", async () => {
-		const preset = resolvePreset(null, "/projet", home);
+describe("default preset", () => {
+	test("its process follows the spec", async () => {
+		const preset = resolvePreset(null, "/project", home);
 		const text = await Bun.file(preset.process).text();
 		const process = parseProcess(text, preset.process);
 		expect(process.steps.map((s) => s.id)).toEqual([
@@ -77,8 +77,8 @@ describe("preset par défaut", () => {
 		}
 	});
 
-	test("chaque agent a un en-tête avec name et role", async () => {
-		const preset = resolvePreset(null, "/projet", home);
+	test("each agent has a header with name and role", async () => {
+		const preset = resolvePreset(null, "/project", home);
 		for (const [name, path] of Object.entries(preset.agents)) {
 			const text = await Bun.file(path).text();
 			const header = text.match(/^---\n([\s\S]*?)\n---\n/)?.[1];

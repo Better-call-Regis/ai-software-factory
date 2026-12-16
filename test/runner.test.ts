@@ -2,28 +2,28 @@ import { expect, test } from "bun:test";
 import { runScript, ScriptError } from "../src/runner";
 import { tmp, writeTree } from "./helpers";
 
-test("un script qui sort à 0 réussit, sa sortie est gardée", () => {
+test("a script that exits with 0 passes, and its output is kept", () => {
 	const dir = tmp();
-	writeTree(dir, { "ok.sh": "echo bonjour\necho erreur >&2\n" });
+	writeTree(dir, { "ok.sh": "echo hello\necho oops >&2\n" });
 	const r = runScript("sh ok.sh", dir, {});
 	expect(r).toMatchObject({ ok: true, code: 0 });
-	expect(r.output).toContain("bonjour");
-	expect(r.output).toContain("erreur");
+	expect(r.output).toContain("hello");
+	expect(r.output).toContain("oops");
 });
 
-test("un script qui sort autrement échoue, et reçoit les variables de la tâche", () => {
+test("a script that exits otherwise fails, and gets the task variables", () => {
 	const dir = tmp();
-	writeTree(dir, { "ko.sh": 'echo "branche $FACTORY_BRANCH"\nexit 3\n' });
+	writeTree(dir, { "ko.sh": 'echo "branch $FACTORY_BRANCH"\nexit 3\n' });
 	const r = runScript("sh ko.sh", dir, { FACTORY_BRANCH: "feat/x" });
 	expect(r).toMatchObject({ ok: false, code: 3 });
-	expect(r.output).toContain("branche feat/x");
+	expect(r.output).toContain("branch feat/x");
 });
 
-test("un script introuvable donne une erreur, pas un échec", () => {
+test("a missing script is an error, not a failure", () => {
 	expect(() => runScript(".factory/control.sh --all", tmp(), {})).toThrow(
 		ScriptError,
 	);
 	expect(() => runScript(".factory/control.sh", tmp(), {})).toThrow(
-		/script introuvable : .factory\/control.sh/,
+		/script not found: .factory\/control.sh/,
 	);
 });

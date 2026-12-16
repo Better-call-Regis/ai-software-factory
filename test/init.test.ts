@@ -13,8 +13,8 @@ import {
 import { installSkill } from "../src/skill";
 import { demoProject, git, initRepo, tmp, writeTree } from "./helpers";
 
-describe("détections", () => {
-	test("detectSpecs trouve les dossiers de specs existants", () => {
+describe("detections", () => {
+	test("detectSpecs finds existing specs folders", () => {
 		const root = tmp();
 		writeTree(root, {
 			"docs/specs/a.md": "",
@@ -25,7 +25,7 @@ describe("détections", () => {
 		expect(detectSpecs(tmp())).toEqual([]);
 	});
 
-	test("detectBootstrap liste les fichiers ignorés utiles, pas les dépendances", () => {
+	test("detectBootstrap lists useful ignored files, not dependencies", () => {
 		const root = initRepo(join(tmp(), "r"), {
 			".gitignore": ".env\nconfig/local.yaml\nnode_modules/\ndist/\n",
 		});
@@ -38,15 +38,15 @@ describe("détections", () => {
 		expect(detectBootstrap(root)).toEqual([".env", "config/local.yaml"]);
 	});
 
-	test("detectSiblingRepos liste les repos git voisins", () => {
+	test("detectSiblingRepos lists neighbouring git repos", () => {
 		const parent = tmp();
 		const root = initRepo(join(parent, "demo"));
 		initRepo(join(parent, "api"));
-		writeTree(parent, { "pas-un-repo/x": "" });
+		writeTree(parent, { "not-a-repo/x": "" });
 		expect(detectSiblingRepos(root)).toEqual(["../api"]);
 	});
 
-	test("defaultBranch renvoie la branche courante sans remote", () => {
+	test("defaultBranch returns the current branch without a remote", () => {
 		const root = initRepo(join(tmp(), "r"));
 		expect(defaultBranch(root)).toBe("main");
 		git(root, "checkout", "-q", "-b", "develop");
@@ -54,7 +54,7 @@ describe("détections", () => {
 	});
 });
 
-describe("prompt d'init", () => {
+describe("init prompt", () => {
 	const info = {
 		root: "/src/demo",
 		configFile: ".factory/config.yaml",
@@ -63,54 +63,54 @@ describe("prompt d'init", () => {
 		specs: ["docs/specs/"],
 		bootstrap: [".env"],
 		siblings: ["../api"],
-		skill: "installé",
+		skill: "installed",
 	};
 
-	test("guide l'agent étape par étape avec ce que le CLI a détecté", () => {
+	test("guides the agent step by step with what the CLI found", () => {
 		const prompt = initPrompt(info);
-		expect(prompt).toContain("# Initialisation de factory");
+		expect(prompt).toContain("# factory setup");
 		expect(prompt).toContain("/src/demo");
 		expect(prompt).toContain("`.factory/config.yaml`");
-		expect(prompt).toContain("Repos voisins détectés : ../api");
-		expect(prompt).toContain("Branche détectée : main");
-		expect(prompt).toContain("Specs existantes détectées : docs/specs/");
-		expect(prompt).toContain("Fichiers ignorés détectés : .env");
+		expect(prompt).toContain("Neighbouring repos found: ../api");
+		expect(prompt).toContain("Branch found: main");
+		expect(prompt).toContain("Existing specs found: docs/specs/");
+		expect(prompt).toContain("Ignored files found: .env");
 		expect(prompt).toContain(".factory/control.sh");
 		expect(prompt).toContain("--all");
 		expect(prompt).toContain("chmod +x");
-		expect(prompt).toContain("S'il existe déjà, garde-le");
+		expect(prompt).toContain("If it already exists, keep it");
 		expect(prompt).toContain("factory status");
-		expect(prompt).toMatch(/commit.*branche d'origine/);
+		expect(prompt).toMatch(/committed.*base branch/);
 	});
 
-	test("sans specs, propose specs/ et demande confirmation", () => {
+	test("without specs, suggests specs/ and asks for confirmation", () => {
 		expect(initPrompt({ ...info, specs: [] })).toContain(
-			"Aucune spec détectée : propose `specs/` dans le repo principal et demande confirmation.",
+			"No specs found: suggest `specs/` in the main repo and ask for confirmation.",
 		);
 	});
 
-	test("une config existante est complétée, pas écrasée", () => {
+	test("an existing config is completed, not overwritten", () => {
 		const prompt = initPrompt({ ...info, existingConfig: true });
-		expect(prompt).toContain("Une config existe déjà");
-		expect(prompt).toContain("sans écraser");
+		expect(prompt).toContain("A config already exists");
+		expect(prompt).toContain("without overwriting");
 	});
 });
 
 describe("installSkill", () => {
-	test("installe le skill au niveau utilisateur, puis le tient à jour", () => {
+	test("installs the skill at user level, then keeps it up to date", () => {
 		const claude = tmp();
 		const file = join(claude, "skills/factory/SKILL.md");
-		expect(installSkill(claude)).toBe("installé");
+		expect(installSkill(claude)).toBe("installed");
 		expect(readFileSync(file, "utf8")).toBe(SKILL_CONTENT);
-		expect(installSkill(claude)).toBe("déjà à jour");
-		writeFileSync(file, "ancienne version");
-		expect(installSkill(claude)).toBe("mis à jour");
+		expect(installSkill(claude)).toBe("up to date");
+		writeFileSync(file, "old version");
+		expect(installSkill(claude)).toBe("updated");
 		expect(readFileSync(file, "utf8")).toBe(SKILL_CONTENT);
 	});
 });
 
 describe("factory --init", () => {
-	test("dans Claude Code, installe le skill et renvoie le prompt d'init à suivre", () => {
+	test("inside Claude Code, installs the skill and returns the init prompt to follow", () => {
 		const { root, home } = demoProject();
 		const claude = tmp();
 		const r = init(
@@ -119,13 +119,13 @@ describe("factory --init", () => {
 		);
 		expect(r.mode).toBe("print");
 		expect(r.output).toStartWith(
-			"---\ntype: init\nproject: demo\nconfig: .factory/config.yaml\nexisting_config: true\nskill: installé\n---\n",
+			"---\ntype: init\nproject: demo\nconfig: .factory/config.yaml\nexisting_config: true\nskill: installed\n---\n",
 		);
-		expect(r.output).toContain("# Initialisation de factory");
+		expect(r.output).toContain("# factory setup");
 		expect(existsSync(join(claude, "skills/factory/SKILL.md"))).toBe(true);
 	});
 
-	test("depuis un terminal, demande d'ouvrir une session Claude Code avec le prompt", () => {
+	test("from a terminal, asks to open a Claude Code session with the prompt", () => {
 		const root = initRepo(join(tmp(), "neuf"));
 		const r = init(
 			{ cwd: root, home: tmp() },
@@ -136,12 +136,12 @@ describe("factory --init", () => {
 		expect(r.output).toContain(root);
 	});
 
-	test("refuse un dossier qui n'est pas dans un repo git", () => {
+	test("refuses a folder that is not in a git repo", () => {
 		expect(() =>
 			init(
 				{ cwd: tmp(), home: tmp() },
 				{ project: false, claudeDir: tmp(), insideClaude: true },
 			),
-		).toThrow(/factory --init se lance dans le repo principal du projet/);
+		).toThrow(/run factory --init in the project's main repo/);
 	});
 });

@@ -3,11 +3,11 @@ import { ConfigError, loadConfig } from "../src/config";
 import { tmp, writeTree } from "./helpers";
 
 describe("loadConfig", () => {
-	test("renvoie null quand aucune config n'est trouvée", () => {
+	test("returns null when no config is found", () => {
 		expect(loadConfig(tmp())).toBeNull();
 	});
 
-	test("lit .factory/config.yaml et applique les valeurs par défaut", () => {
+	test("reads .factory/config.yaml and applies the defaults", () => {
 		const root = tmp();
 		writeTree(root, { ".factory/config.yaml": "base_branch: develop\n" });
 		const config = loadConfig(root);
@@ -24,26 +24,26 @@ describe("loadConfig", () => {
 		});
 	});
 
-	test("lit factory.yaml à la racine", () => {
+	test("reads factory.yaml at the root", () => {
 		const root = tmp();
 		writeTree(root, { "factory.yaml": "max_failed_reviews: 5\n" });
 		expect(loadConfig(root)?.max_failed_reviews).toBe(5);
 		expect(loadConfig(root)?.file).toBe(`${root}/factory.yaml`);
 	});
 
-	test("refuse les deux fichiers à la fois", () => {
+	test("refuses both files at once", () => {
 		const root = tmp();
 		writeTree(root, { "factory.yaml": "", ".factory/config.yaml": "" });
-		expect(() => loadConfig(root)).toThrow(/deux fichiers de config/);
+		expect(() => loadConfig(root)).toThrow(/two config files/);
 	});
 
-	test("cherche la config dans les dossiers parents", () => {
+	test("looks for the config in parent folders", () => {
 		const root = tmp();
 		writeTree(root, { "factory.yaml": "", "src/deep/x.ts": "" });
 		expect(loadConfig(`${root}/src/deep`)?.root).toBe(root);
 	});
 
-	test("lit les repos de la stack avec leurs fichiers à copier", () => {
+	test("reads the stack's repos with their files to copy", () => {
 		const root = tmp();
 		writeTree(root, {
 			"factory.yaml":
@@ -56,34 +56,34 @@ describe("loadConfig", () => {
 	});
 
 	test.each([
-		["inconnue: 1\n", /clé inconnue : inconnue/],
+		["unknown: 1\n", /unknown key: unknown/],
 		[
 			"max_failed_reviews: 0\n",
-			/max_failed_reviews doit être un entier positif/,
+			/max_failed_reviews must be a positive integer/,
 		],
 		[
-			"max_failed_reviews: trois\n",
-			/max_failed_reviews doit être un entier positif/,
+			"max_failed_reviews: three\n",
+			/max_failed_reviews must be a positive integer/,
 		],
-		["base_branch: 3\n", /base_branch doit être un texte/],
-		["repos: []\n", /repos doit contenir au moins un repo/],
-		["repos:\n  - copy: [.env]\n", /repos\[0\]\.path est obligatoire/],
+		["base_branch: 3\n", /base_branch must be a string/],
+		["repos: []\n", /repos must contain at least one repo/],
+		["repos:\n  - copy: [.env]\n", /repos\[0\]\.path is required/],
 		[
 			"repos:\n  - path: .\n    copy: .env\n",
-			/repos\[0\]\.copy doit être une liste/,
+			/repos\[0\]\.copy must be a list/,
 		],
-		["- a\n- b\n", /la config doit être un objet YAML/],
-		["a: [\n", /YAML invalide/],
-	])("erreur lisible pour %p", (yaml, message) => {
+		["- a\n- b\n", /the config must be a YAML object/],
+		["a: [\n", /invalid YAML/],
+	])("readable error for %p", (yaml, message) => {
 		const root = tmp();
 		writeTree(root, { "factory.yaml": yaml });
 		expect(() => loadConfig(root)).toThrow(ConfigError);
 		expect(() => loadConfig(root)).toThrow(message);
 	});
 
-	test("le message d'erreur nomme le fichier", () => {
+	test("the error message names the file", () => {
 		const root = tmp();
-		writeTree(root, { "factory.yaml": "inconnue: 1\n" });
+		writeTree(root, { "factory.yaml": "unknown: 1\n" });
 		expect(() => loadConfig(root)).toThrow(`${root}/factory.yaml`);
 	});
 });

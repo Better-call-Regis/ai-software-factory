@@ -24,12 +24,12 @@ export function isGitUrl(value: string): boolean {
 	);
 }
 
-/** Ajoute un preset (dossier local ou dépôt git) et le choisit dans la config du projet. */
+/** Adds a preset (local folder or git repo) and selects it in the project config. */
 export function addPreset(ctx: Ctx, source: string): string {
 	const config = requireConfig(ctx.cwd);
 	let dir: string;
 	let value: string;
-	let action = "ajouté";
+	let action = "added";
 
 	if (isGitUrl(source)) {
 		const name = basename(source).replace(/\.git$/, "");
@@ -37,22 +37,20 @@ export function addPreset(ctx: Ctx, source: string): string {
 		value = name;
 		if (existsSync(dir)) {
 			git(dir, ["pull", "-q", "--ff-only"]);
-			action = "mis à jour";
+			action = "updated";
 		} else {
 			git(ctx.home, ["clone", "-q", "--depth", "1", source, dir]);
 		}
 		try {
 			validatePreset(dir, config.root, ctx.home);
 		} catch (e) {
-			if (action === "ajouté") rmSync(dir, { recursive: true, force: true });
+			if (action === "added") rmSync(dir, { recursive: true, force: true });
 			throw e;
 		}
 	} else {
 		dir = resolve(ctx.cwd, source);
 		if (!existsSync(dir) || !statSync(dir).isDirectory()) {
-			throw new PresetError(
-				`preset introuvable : ${source} (cherché dans ${dir})`,
-			);
+			throw new PresetError(`preset not found: ${source} (looked in ${dir})`);
 		}
 		const rel = relative(config.root, dir);
 		value = rel.startsWith("..") ? rel : `./${rel}`;
@@ -62,7 +60,7 @@ export function addPreset(ctx: Ctx, source: string): string {
 	setPresetInConfig(config.file, value);
 	const files = listFiles(dir).map((f) =>
 		existsSync(join(DEFAULT_PRESET_DIR, f))
-			? `- ${f} (remplace celui du preset par défaut)`
+			? `- ${f} (replaces the default preset's)`
 			: `- ${f}`,
 	);
 	return render(
@@ -73,14 +71,14 @@ export function addPreset(ctx: Ctx, source: string): string {
 		},
 		[
 			`# Preset ${basename(dir)} ${action}`,
-			`Choisi dans ${relative(config.root, config.file)} : \`preset: ${value}\`.`,
-			`## Fichiers du preset\n\n${files.join("\n")}`,
-			"Le reste vient du preset par défaut.",
+			`Selected in ${relative(config.root, config.file)}: \`preset: ${value}\`.`,
+			`## Preset files\n\n${files.join("\n")}`,
+			"Everything else comes from the default preset.",
 		].join("\n\n"),
 	);
 }
 
-/** Vérifie la structure d'un preset et chacun de ses fichiers. */
+/** Checks a preset's structure and each of its files. */
 export function validatePreset(
 	dir: string,
 	projectRoot: string,
@@ -88,7 +86,7 @@ export function validatePreset(
 ): void {
 	if (!MARKERS.some((m) => existsSync(join(dir, m)))) {
 		throw new PresetError(
-			`${dir} n'est pas un preset : aucun de process.yaml, reviews.yaml, agents/`,
+			`${dir} is not a preset: none of process.yaml, reviews.yaml, agents/`,
 		);
 	}
 	const agentsDir = join(dir, "agents");
@@ -111,7 +109,7 @@ export function validatePreset(
 		for (const step of process.steps) {
 			if (step.type === "agent" && !preset.agents[step.target]) {
 				throw new PresetError(
-					`${processFile} : étape ${step.id} : agent inconnu : ${step.target}`,
+					`${processFile}: step ${step.id}: unknown agent: ${step.target}`,
 				);
 			}
 		}
@@ -134,7 +132,7 @@ function git(cwd: string, args: string[]): void {
 	const proc = Bun.spawnSync(["git", ...args], { cwd });
 	if (proc.exitCode !== 0) {
 		throw new PresetError(
-			`git ${args[0]} a échoué : ${proc.stderr.toString().trim()}`,
+			`git ${args[0]} failed: ${proc.stderr.toString().trim()}`,
 		);
 	}
 }

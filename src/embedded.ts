@@ -16,8 +16,8 @@ import reviewsYaml from "../presets/default/reviews.yaml" with { type: "text" };
 import skill from "../skill/factory/SKILL.md" with { type: "text" };
 
 /**
- * Le preset par défaut et le skill, embarqués dans le binaire compilé.
- * Un test vérifie que cette liste suit les fichiers du repo.
+ * The default preset and the skill, embedded in the compiled binary.
+ * A test checks that this list matches the repo's files.
  */
 export const EMBEDDED_PRESET = {
 	"process.yaml": processYaml,
@@ -31,7 +31,7 @@ export const EMBEDDED_PRESET = {
 
 export const SKILL_CONTENT: string = skill;
 
-/** Écrit le preset embarqué dans `dir` (fichiers manquants ou modifiés seulement) et renvoie `dir`. */
+/** Writes the embedded preset to `dir` (missing or changed files only) and returns `dir`. */
 export function materializePreset(dir: string): string {
 	for (const [rel, content] of Object.entries(EMBEDDED_PRESET)) {
 		const file = join(dir, rel);

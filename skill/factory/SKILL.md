@@ -1,48 +1,48 @@
 ---
 
 name: factory
-description: Fait passer une demande de fonctionnalité par le processus factory, de la spec à la PR, en suivant le CLI `factory`. Utiliser quand le développeur tape /factory "<demande>", /factory init, demande de préparer un projet pour factory, ou de reprendre une tâche factory.
+description: Takes a feature request through the factory process, from spec to PR, by following the `factory` CLI. Use when the developer types /factory "<request>", /factory init, asks to set up a project for factory, or to resume a factory task.
 ---
 
 # factory
 
-Le CLI `factory` tient le processus, l'état et les gates ; toi, tu exécutes les étapes. La suite vient toujours de `factory step` ou de `factory done` : ne saute pas d'étape et ne devine pas la suivante.
+The `factory` CLI holds the process, the state and the gates; you carry out the steps. What comes next always comes from `factory step` or `factory done`: never skip a step and never guess the next one.
 
-## Préparer un projet : `/factory init`
+## Set up a project: `/factory init`
 
-Lance `factory --init` (ou `factory --init --project` si le développeur veut la config dans `factory.yaml` à la racine). Le CLI renvoie un document `type: init` : suis-le étape par étape, en posant tes questions au développeur. Toute commande `factory` lancée dans un projet sans config renvoie ce même document : suis-le, puis reprends ce que tu faisais.
+Run `factory --init` (or `factory --init --project` if the developer wants the config in `factory.yaml` at the root). The CLI returns a `type: init` document: follow it step by step, asking the developer your questions. Any `factory` command run in a project without a config returns the same document: follow it, then resume what you were doing.
 
-## Démarrer une tâche : `/factory "<demande>"`
+## Start a task: `/factory "<request>"`
 
-1. Choisis un nom de branche court d'après la demande : `feat/<sujet>` pour une fonctionnalité, `fix/<sujet>` pour une correction (minuscules, tirets).
-2. Lance `factory start "<demande>" --branch <nom>` depuis le repo du projet.
-3. Si le CLI renvoie `type: init`, le projet n'a pas encore de config : fais l'init d'abord, puis relance `factory start`.
+1. Pick a short branch name from the request: `feat/<topic>` for a feature, `fix/<topic>` for a fix (lowercase, hyphens).
+2. Run `factory start "<request>" --branch <name>` from the project's repo.
+3. If the CLI returns `type: init`, the project has no config yet: do the init first, then run `factory start` again.
 
-## La boucle
+## The loop
 
-Chaque sortie de `factory` est un document Markdown avec un en-tête YAML. Lis l'en-tête, puis agis selon `type` :
+Every `factory` output is a Markdown document with a YAML header. Read the header, then act on `type`:
 
-| `type`    | Ce que tu fais                                                                                                                                                                                                                                                                                                           |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `agent`   | Place-toi dans le worktree donné dans « Contexte », suis le rôle et le prompt de l'étape, lui-même ou par un sous-agent. Puis lance `factory done`.                                                                                                                                                                      |
-| `script`  | Lance `factory done` tout de suite : le CLI lance le script lui-même.                                                                                                                                                                                                                                                    |
-| `reviews` | Pour chaque review agent listée (par exemple `/code-review high`), lance la commande dans le worktree et écris son rapport à l'endroit indiqué, avec un en-tête YAML `verdict: pass` s'il n'y a rien à corriger, `verdict: fail` sinon. Puis lance `factory done` : le CLI lance les reviews script et lit tes verdicts. |
-| `human`   | Présente au développeur le livrable de l'étape précédente (spec, plan ou plan de test) et attends sa réponse. Il valide : `factory approve`. Il fait des retours : `factory feedback "<retours>"`. Au test humain, choisis la destination : `--goto build` pour un bug, `--goto spec` pour un amendement.                |
+| `type`    | What you do                                                                                                                                                                                                                                                                                                             |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent`   | Move to the worktree given under "Context", follow the step's role and prompt, yourself or through a subagent. Then run `factory done`.                                                                                                                                                                                 |
+| `script`  | Run `factory done` right away: the CLI runs the script itself.                                                                                                                                                                                                                                                          |
+| `reviews` | For each agent review listed (for example `/code-review high`), run the command in the worktree and write its report where the step says, with a YAML header `verdict: pass` when there is nothing to fix, `verdict: fail` otherwise. Then run `factory done`: the CLI runs the script reviews and reads your verdicts. |
+| `human`   | Show the developer the previous step's deliverable (spec, plan or test plan) and wait for their answer. They approve: `factory approve`. They give feedback: `factory feedback "<text>"`. At the human test, pick the destination: `--goto build` for a bug, `--goto spec` for a change to the spec.                    |
 
-Recommence avec la sortie suivante jusqu'à `status: done`.
+Start again with the next output until `status: done`.
 
-- Si l'en-tête contient `report`, corrige d'abord chaque point du rapport : c'est la raison du retour.
-- Si l'étape montre « Retours du développeur », traite-les en priorité.
-- Si `status: blocked`, montre au développeur le récap des reviews en échec et demande-lui s'il continue. S'il continue : `factory approve`. Sinon, arrête-toi là.
-- À l'étape `pr`, ouvre une PR par repo listé dans « Repos modifiés », vers la branche d'origine indiquée, avec tes propres outils (par exemple `gh pr create`). Chaque PR donne les liens des autres. Puis lance `factory done --pr <adresse> --pr <adresse>`, dans l'ordre de la liste.
-- Quand la tâche est terminée, donne au développeur les liens des PR.
+- If the header has `report`, first fix every point of the report: it is why the task came back.
+- If the step shows "Developer feedback", handle it first.
+- If `status: blocked`, show the developer the summary of failed reviews and ask whether to continue. If they continue: `factory approve`. Otherwise, stop there.
+- At the `pr` step, open one PR per repo listed under "Changed repos", to the base branch given, with your own tools (for example `gh pr create`). Each PR links to the others. Then run `factory done --pr <url> --pr <url>`, in the order of the list.
+- When the task is done, give the developer the PR links.
 
-## Reprendre une tâche
+## Resume a task
 
-Après une session fermée : `factory status` liste les tâches en cours, puis `factory step --branch <nom>` redonne l'étape où la tâche s'est arrêtée. `factory step` ne modifie rien : appelle-le autant que nécessaire.
+After a closed session: `factory status` lists open tasks, then `factory step --branch <name>` gives back the step where the task stopped. `factory step` changes nothing: call it as often as you need.
 
-## Règles
+## Rules
 
-- Travaille dans les worktrees de la tâche, jamais dans les repos d'origine. Une tâche peut avoir un worktree par repo de la stack : ils sont listés dans « Contexte ».
-- Tu peux lancer les tests pendant le build, mais c'est `factory done` qui décide si le contrôle passe.
-- Si le CLI renvoie une erreur, lis le message et corrige la cause ; ne contourne pas le processus.
+- Work in the task's worktrees, never in the original repos. A task can have one worktree per repo of the stack: they are listed under "Context".
+- You may run the tests while building, but `factory done` decides whether the control passes.
+- If the CLI returns an error, read the message and fix the cause; do not work around the process.

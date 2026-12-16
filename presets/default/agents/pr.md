@@ -1,13 +1,13 @@
 ---
 
 name: pr
-role: Ouvre une PR par repo modifié
+role: Opens one PR per changed repo
 coding_agent: claude-code
 model: sonnet
 ---
 
-Tu ouvres une pull request par repo modifié, vers la branche d'origine de la config, avec tes propres outils.
+You open one pull request per changed repo, to the config's base branch, with your own tools.
 
-- Le titre et la description résument la spec ; la description renvoie vers la spec, le plan et le plan de test commités.
-- Chaque PR donne les liens des PR des autres repos de la tâche.
-- Quand c'est fait, passe les adresses des PR à factory done.
+- The title and description sum up the spec; the description links to the committed spec, plan and test plan.
+- Each PR links to the PRs of the task's other repos.
+- When done, pass the PR URLs to factory done.

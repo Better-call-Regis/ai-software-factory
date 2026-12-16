@@ -17,7 +17,7 @@ const input = (branch = "feat/export-pdf", project = "demo") => ({
 	project,
 	project_root: `/src/${project}`,
 	branch,
-	request: "ajoute un export PDF",
+	request: "add a PDF export",
 	preset: "default",
 	progress: { step: "spec", status: "active", failed_reviews: 0 } as const,
 	task_dir: `/home/worktrees/${project}/${branch}`,
@@ -28,14 +28,14 @@ const input = (branch = "feat/export-pdf", project = "demo") => ({
 });
 
 describe("factoryHome", () => {
-	test("vaut FACTORY_HOME si défini, sinon ~/.factory", () => {
+	test("is FACTORY_HOME when set, otherwise ~/.factory", () => {
 		expect(factoryHome({ FACTORY_HOME: "/x" })).toBe("/x");
 		expect(factoryHome({})).toBe(join(homedir(), ".factory"));
 	});
 });
 
-describe("état des tâches", () => {
-	test("une tâche est un fichier JSON par projet et branche", () => {
+describe("task state", () => {
+	test("a task is one JSON file per project and branch", () => {
 		const home = tmp();
 		const task = createTask(home, input(), new Date("2026-12-16T10:00:00Z"));
 		expect(taskFile(home, "demo", "feat/export-pdf")).toBe(
@@ -51,19 +51,19 @@ describe("état des tâches", () => {
 		expect(readTask(home, "demo", "feat/export-pdf")).toEqual(task);
 	});
 
-	test("refuse une deuxième tâche sur la même branche du même projet", () => {
+	test("refuses a second task on the same branch of the same project", () => {
 		const home = tmp();
 		createTask(home, input());
 		expect(() => createTask(home, input())).toThrow(
-			/une tâche existe déjà sur la branche feat\/export-pdf/,
+			/a task already exists on branch feat\/export-pdf/,
 		);
 	});
 
-	test("readTask renvoie null pour une tâche inconnue", () => {
+	test("readTask returns null for an unknown task", () => {
 		expect(readTask(tmp(), "demo", "x")).toBeNull();
 	});
 
-	test("saveTask met à jour la date et ne laisse pas de fichier temporaire", () => {
+	test("saveTask updates the date and leaves no temporary file", () => {
 		const home = tmp();
 		const task = createTask(home, input(), new Date("2026-12-16T10:00:00Z"));
 		const saved = saveTask(
@@ -87,7 +87,7 @@ describe("état des tâches", () => {
 		]);
 	});
 
-	test("listTasks liste les tâches, les plus récentes d'abord, filtrables par projet", () => {
+	test("listTasks lists tasks, most recent first, filterable by project", () => {
 		const home = tmp();
 		createTask(home, input("a", "demo"), new Date("2026-12-16T10:00:00Z"));
 		createTask(home, input("b", "autre"), new Date("2026-12-16T12:00:00Z"));
@@ -97,11 +97,11 @@ describe("état des tâches", () => {
 		expect(listTasks(tmp())).toEqual([]);
 	});
 
-	test("un fichier d'état illisible donne une erreur qui le nomme", () => {
+	test("an unreadable state file gives an error that names it", () => {
 		const home = tmp();
 		createTask(home, input());
 		const file = taskFile(home, "demo", "feat/export-pdf");
-		writeFileSync(file, "{pas du json");
+		writeFileSync(file, "{not json");
 		expect(() => readTask(home, "demo", "feat/export-pdf")).toThrow(StateError);
 		expect(() => listTasks(home)).toThrow(file);
 	});

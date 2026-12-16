@@ -9,18 +9,18 @@ export function claudeDir(
 	return env.FACTORY_CLAUDE_DIR || join(homedir(), ".claude");
 }
 
-export type SkillStatus = "installé" | "mis à jour" | "déjà à jour";
+export type SkillStatus = "installed" | "updated" | "up to date";
 
-/** Installe le skill /factory au niveau utilisateur de Claude Code (`<claude>/skills/factory/`). */
+/** Installs the /factory skill at Claude Code user level (`<claude>/skills/factory/`). */
 export function installSkill(claude: string): SkillStatus {
 	const target = join(claude, "skills/factory/SKILL.md");
 	const content = SKILL_CONTENT;
 	if (existsSync(target)) {
-		if (readFileSync(target, "utf8") === content) return "déjà à jour";
+		if (readFileSync(target, "utf8") === content) return "up to date";
 		writeFileSync(target, content);
-		return "mis à jour";
+		return "updated";
 	}
 	mkdirSync(dirname(target), { recursive: true });
 	writeFileSync(target, content);
-	return "installé";
+	return "installed";
 }

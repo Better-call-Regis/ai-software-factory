@@ -18,8 +18,8 @@ function files(dir: string, prefix = ""): string[] {
 	});
 }
 
-describe("fichiers embarqués dans le binaire", () => {
-	test("le preset par défaut embarqué contient tous ses fichiers, à l'identique", () => {
+describe("files embedded in the binary", () => {
+	test("the embedded default preset holds all its files, unchanged", () => {
 		const dir = join(ROOT, "presets/default");
 		expect(Object.keys(EMBEDDED_PRESET).sort()).toEqual(files(dir).sort());
 		for (const [rel, content] of Object.entries(EMBEDDED_PRESET)) {
@@ -27,19 +27,19 @@ describe("fichiers embarqués dans le binaire", () => {
 		}
 	});
 
-	test("le skill embarqué est celui du repo", () => {
+	test("the embedded skill is the repo's", () => {
 		expect(SKILL_CONTENT).toBe(
 			readFileSync(join(ROOT, "skill/factory/SKILL.md"), "utf8"),
 		);
 	});
 
-	test("materializePreset écrit le preset sur disque et répare un fichier modifié", () => {
+	test("materializePreset writes the preset to disk and repairs a changed file", () => {
 		const dir = join(tmp(), "default");
 		expect(materializePreset(dir)).toBe(dir);
 		expect(readFileSync(join(dir, "agents/builder.md"), "utf8")).toBe(
 			EMBEDDED_PRESET["agents/builder.md"],
 		);
-		writeFileSync(join(dir, "process.yaml"), "abîmé");
+		writeFileSync(join(dir, "process.yaml"), "broken");
 		materializePreset(dir);
 		expect(readFileSync(join(dir, "process.yaml"), "utf8")).toBe(
 			EMBEDDED_PRESET["process.yaml"],
@@ -48,7 +48,7 @@ describe("fichiers embarqués dans le binaire", () => {
 });
 
 describe("defaultPresetDir", () => {
-	test("utilise le dossier du repo quand il existe, sinon le preset embarqué en cache", () => {
+	test("uses the repo folder when it exists, otherwise the embedded preset in a cache", () => {
 		const source = join(ROOT, "presets/default");
 		const cache = join(tmp(), "cache");
 		expect(defaultPresetDir(source, cache)).toBe(source);

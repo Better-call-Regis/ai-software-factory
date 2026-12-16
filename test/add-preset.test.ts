@@ -5,23 +5,21 @@ import { addPreset } from "../src/commands/add-preset";
 import { setPresetInConfig } from "../src/config";
 import { demoProject, git, initRepo, tmp, writeTree } from "./helpers";
 
-const AGENT =
-	"---\nname: securite\nrole: Vérifie la sécurité\n---\nTu vérifies.\n";
+const AGENT = "---\nname: security\nrole: Checks security\n---\nYou check.\n";
 
 describe("setPresetInConfig", () => {
-	test("remplace la ligne preset en gardant le reste du fichier", () => {
+	test("replaces the preset line and keeps the rest of the file", () => {
 		const dir = tmp();
 		writeTree(dir, {
-			"c.yaml":
-				"# ma config\nbase_branch: main\npreset: ./ancien   # commentaire\n",
+			"c.yaml": "# my config\nbase_branch: main\npreset: ./old   # comment\n",
 		});
-		setPresetInConfig(join(dir, "c.yaml"), "equipe");
+		setPresetInConfig(join(dir, "c.yaml"), "team");
 		expect(readFileSync(join(dir, "c.yaml"), "utf8")).toBe(
-			"# ma config\nbase_branch: main\npreset: equipe\n",
+			"# my config\nbase_branch: main\npreset: team\n",
 		);
 	});
 
-	test("ajoute la ligne preset si elle manque", () => {
+	test("adds the preset line when missing", () => {
 		const dir = tmp();
 		writeTree(dir, { "c.yaml": "base_branch: main\n" });
 		setPresetInConfig(join(dir, "c.yaml"), "./p");
@@ -32,35 +30,35 @@ describe("setPresetInConfig", () => {
 });
 
 describe("factory add-preset", () => {
-	test("un dossier local est validé puis choisi dans la config, en chemin relatif", () => {
+	test("a local folder is checked, then selected in the config as a relative path", () => {
 		const { root, home } = demoProject({
-			"presets/maison/agents/securite.md": AGENT,
-			"presets/maison/agents/builder.md":
-				"---\nname: builder\nrole: Construit\n---\nx\n",
+			"presets/house/agents/security.md": AGENT,
+			"presets/house/agents/builder.md":
+				"---\nname: builder\nrole: Builds\n---\nx\n",
 		});
-		const out = addPreset({ cwd: root, home }, "presets/maison");
+		const out = addPreset({ cwd: root, home }, "presets/house");
 		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
-			"preset: ./presets/maison\n",
+			"preset: ./presets/house\n",
 		);
-		expect(out).toContain("preset: maison\n");
+		expect(out).toContain("preset: house\n");
 		expect(out).toContain(
-			"- agents/builder.md (remplace celui du preset par défaut)",
+			"- agents/builder.md (replaces the default preset's)",
 		);
-		expect(out).toContain("- agents/securite.md");
-		expect(out).toContain("Le reste vient du preset par défaut");
+		expect(out).toContain("- agents/security.md");
+		expect(out).toContain("Everything else comes from the default preset");
 	});
 
-	test("un dépôt git est cloné dans ~/.factory/presets puis choisi par son nom", () => {
+	test("a git repo is cloned into ~/.factory/presets, then selected by its name", () => {
 		const { root, home } = demoProject();
-		const source = initRepo(join(tmp(), "preset-equipe"), {
-			"agents/securite.md": AGENT,
+		const source = initRepo(join(tmp(), "team-preset"), {
+			"agents/security.md": AGENT,
 		});
 		addPreset({ cwd: root, home }, `file://${source}`);
 		expect(
-			existsSync(join(home, "presets/preset-equipe/agents/securite.md")),
+			existsSync(join(home, "presets/team-preset/agents/security.md")),
 		).toBe(true);
 		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
-			"preset: preset-equipe\n",
+			"preset: team-preset\n",
 		);
 
 		writeTree(source, {
@@ -69,32 +67,32 @@ describe("factory add-preset", () => {
 		git(source, "add", "-A");
 		git(source, "commit", "-q", "-m", "reviews");
 		const out = addPreset({ cwd: root, home }, `file://${source}`);
-		expect(existsSync(join(home, "presets/preset-equipe/reviews.yaml"))).toBe(
+		expect(existsSync(join(home, "presets/team-preset/reviews.yaml"))).toBe(
 			true,
 		);
-		expect(out).toContain("mis à jour");
+		expect(out).toContain("updated");
 	});
 
 	test.each([
 		[
 			{ "p/README.md": "x" },
-			/n'est pas un preset : aucun de process.yaml, reviews.yaml, agents\//,
+			/is not a preset: none of process.yaml, reviews.yaml, agents\//,
 		],
 		[
 			{ "p/process.yaml": "steps: []\n" },
-			/p\/process.yaml : le processus doit avoir au moins une étape/,
+			/p\/process.yaml: the process must have at least one step/,
 		],
 		[
-			{ "p/process.yaml": "steps:\n  - id: a\n    agent: fantome\n" },
-			/étape a : agent inconnu : fantome/,
+			{ "p/process.yaml": "steps:\n  - id: a\n    agent: ghost\n" },
+			/step a: unknown agent: ghost/,
 		],
 		[
 			{ "p/reviews.yaml": "reviews:\n  - id: a\n" },
-			/review a : script ou agent est obligatoire/,
+			/review a: script or agent is required/,
 		],
-		[{ "p/agents/x.md": "pas d'en-tête" }, /x.md : en-tête YAML manquant/],
+		[{ "p/agents/x.md": "no header" }, /x.md: missing YAML header/],
 	])(
-		"refuse un preset invalide sans toucher la config (%#)",
+		"refuses an invalid preset without touching the config (%#)",
 		(files, message) => {
 			const { root, home } = demoProject(files as Record<string, string>);
 			const before = readFileSync(join(root, ".factory/config.yaml"), "utf8");
@@ -105,10 +103,10 @@ describe("factory add-preset", () => {
 		},
 	);
 
-	test("refuse un dossier introuvable", () => {
+	test("refuses a missing folder", () => {
 		const { root, home } = demoProject();
 		expect(() => addPreset({ cwd: root, home }, "absent")).toThrow(
-			/preset introuvable : absent/,
+			/preset not found: absent/,
 		);
 	});
 });

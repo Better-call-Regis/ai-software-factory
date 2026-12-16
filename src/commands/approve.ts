@@ -3,7 +3,7 @@ import { advance, findStep, resume } from "../process";
 import { saveTask } from "../state";
 import { type Ctx, resolveTask, TaskError } from "../task";
 
-/** Le développeur valide l'étape humaine, ou décide de continuer une tâche bloquée. */
+/** The developer approves the human step, or decides to continue a blocked task. */
 export function approve(ctx: Ctx, branch?: string): string {
 	const loaded = resolveTask(ctx, branch);
 	const { task, process, config } = loaded;
@@ -27,7 +27,7 @@ export function approve(ctx: Ctx, branch?: string): string {
 	const step = findStep(process, task.progress.step);
 	if (step.type !== "human")
 		throw new TaskError(
-			`l'étape ${step.id} n'est pas humaine : rien à valider`,
+			`step ${step.id} is not a human step: nothing to approve`,
 		);
 	const saved = saveTask(ctx.home, {
 		...task,

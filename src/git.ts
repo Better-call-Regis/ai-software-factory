@@ -29,11 +29,11 @@ export function branchExists(repo: string, branch: string): boolean {
 
 export function assertValidBranch(branch: string): void {
 	if (branch === "" || !git(".", ["check-ref-format", "--branch", branch]).ok) {
-		throw new GitError(`nom de branche invalide : ${branch}`);
+		throw new GitError(`invalid branch name: ${branch}`);
 	}
 }
 
-/** Crée un worktree sur une nouvelle branche partie de `base`. */
+/** Creates a worktree on a new branch started from `base`. */
 export function addWorktree(
 	repo: string,
 	path: string,
@@ -41,15 +41,14 @@ export function addWorktree(
 	base: string,
 ): void {
 	if (!branchExists(repo, base)) {
-		throw new GitError(`branche d'origine introuvable : ${base} dans ${repo}`);
+		throw new GitError(`base branch not found: ${base} in ${repo}`);
 	}
 	mkdirSync(dirname(path), { recursive: true });
 	const r = git(repo, ["worktree", "add", "-q", "-b", branch, path, base]);
-	if (!r.ok)
-		throw new GitError(`git worktree add a échoué dans ${repo} : ${r.err}`);
+	if (!r.ok) throw new GitError(`git worktree add failed in ${repo}: ${r.err}`);
 }
 
-/** Défait un worktree créé par factory et sa branche (retour en arrière de start). */
+/** Removes a worktree created by factory and its branch (rollback of start). */
 export function removeWorktree(
 	repo: string,
 	path: string,
@@ -59,12 +58,10 @@ export function removeWorktree(
 	git(repo, ["branch", "-D", branch]);
 }
 
-/** Nombre de commits de la branche courante du worktree qui ne sont pas dans `base`. */
+/** Number of commits on the worktree's current branch that are not in `base`. */
 export function commitsAhead(worktree: string, base: string): number {
 	const r = git(worktree, ["rev-list", "--count", `${base}..HEAD`]);
 	if (!r.ok)
-		throw new GitError(
-			`impossible de comparer à ${base} dans ${worktree} : ${r.err}`,
-		);
+		throw new GitError(`cannot compare with ${base} in ${worktree}: ${r.err}`);
 	return Number(r.out);
 }

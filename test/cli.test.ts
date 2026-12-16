@@ -42,7 +42,7 @@ const task = (
 	project: name,
 	project_root: `/src/${name}`,
 	branch,
-	request: `demande ${branch}`,
+	request: `request ${branch}`,
 	preset: "default",
 	progress: { step, status, failed_reviews } as never,
 	task_dir: `/w/${name}/${branch}`,
@@ -51,15 +51,15 @@ const task = (
 });
 
 describe("factory status", () => {
-	test("sans tâche, le dit dans un document Markdown avec en-tête", () => {
+	test("without a task, says so in a Markdown document with a header", () => {
 		const r = run(["status"], project(), tmp());
 		expect(r.code).toBe(0);
 		expect(r.out).toBe(
-			"---\nproject: demo\npreset: default\ntasks: 0\n---\n# Tâches de demo\n\nAucune tâche en cours.\n",
+			"---\nproject: demo\npreset: default\ntasks: 0\n---\n# Tasks of demo\n\nNo open task.\n",
 		);
 	});
 
-	test("liste les tâches en cours du projet avec leur étape et leurs échecs de review", () => {
+	test("lists the project's open tasks with their step and failed reviews", () => {
 		const home = tmp();
 		createTask(
 			home,
@@ -82,54 +82,54 @@ describe("factory status", () => {
 		expect(r.out).toContain("tasks: 2\n");
 		expect(r.out).toContain(
 			[
-				"| Branche | Étape | État | Reviews en échec | Demande |",
+				"| Branch | Step | Status | Failed reviews | Request |",
 				"| --- | --- | --- | --- | --- |",
-				"| feat/b | build | bloquée : le développeur décide s'il continue | 10/10 | demande feat/b |",
-				"| feat/a | build | en cours | 3/10 | demande feat/a |",
+				"| feat/b | build | blocked: the developer decides whether to continue | 10/10 | request feat/b |",
+				"| feat/a | build | in progress | 3/10 | request feat/a |",
 			].join("\n"),
 		);
 	});
 
-	test("hors d'un projet, liste les tâches de tous les projets", () => {
+	test("outside a project, lists the tasks of all projects", () => {
 		const home = tmp();
 		createTask(home, task("feat/a", "build"));
 		createTask(home, task("feat/d", "spec", "active", 0, "autre"));
 		const r = run(["status"], tmp(), home);
 		expect(r.code).toBe(0);
 		expect(r.out).toContain("project: null\n");
-		expect(r.out).toContain("| Projet | Branche |");
+		expect(r.out).toContain("| Project | Branch |");
 		expect(r.out).toContain("| autre | feat/d | spec |");
 	});
 
-	test("une config invalide donne une erreur lisible et le code 1", () => {
-		const r = run(["status"], project("inconnue: 1\n"), tmp());
+	test("an invalid config gives a readable error and exit code 1", () => {
+		const r = run(["status"], project("unknown: 1\n"), tmp());
 		expect(r.code).toBe(1);
-		expect(r.err).toContain("clé inconnue : inconnue");
+		expect(r.err).toContain("unknown key: unknown");
 	});
 });
 
 describe("factory", () => {
-	test("--version affiche la version", () => {
+	test("--version prints the version", () => {
 		expect(run(["--version"], tmp(), tmp()).out.trim()).toMatch(
 			/^\d+\.\d+\.\d+$/,
 		);
 	});
 
-	test("une commande inconnue affiche l'aide et le code 2", () => {
-		const r = run(["inconnue"], tmp(), tmp());
+	test("an unknown command prints the help and exit code 2", () => {
+		const r = run(["bogus"], tmp(), tmp());
 		expect(r.code).toBe(2);
-		expect(r.err).toContain("commande inconnue : inconnue");
+		expect(r.err).toContain("unknown command: bogus");
 		expect(r.err).toContain("factory status");
 	});
 
-	test("start, step et done s'enchaînent depuis le terminal", () => {
+	test("start, step and done chain from the terminal", () => {
 		const { root, home } = demoProject({
 			".factory/config.yaml": "preset: ./p\n",
 			"p/process.yaml":
 				"steps:\n  - id: build\n    agent: builder\n  - id: doc\n    agent: spec\n",
 		});
 		const s = run(
-			["start", "ajoute un export PDF", "--branch", "feat/x"],
+			["start", "add a PDF export", "--branch", "feat/x"],
 			root,
 			home,
 		);
@@ -143,44 +143,44 @@ describe("factory", () => {
 		expect(d.out).toContain("last_step: build\n");
 	});
 
-	test("start sans --branch échoue avec le code 1", () => {
+	test("start without --branch fails with exit code 1", () => {
 		const { root, home } = demoProject();
-		const r = run(["start", "demande"], root, home);
+		const r = run(["start", "request"], root, home);
 		expect(r.code).toBe(1);
 		expect(r.err).toContain("--branch");
 	});
 
-	test("approve et feedback depuis le terminal", () => {
+	test("approve and feedback from the terminal", () => {
 		const { root, home } = demoProject({
 			".factory/config.yaml": "preset: ./p\n",
 			"p/process.yaml":
 				"steps:\n  - id: spec\n    agent: spec\n  - id: v\n    human: approve\n  - id: build\n    agent: builder\n",
 		});
-		run(["start", "demande", "--branch", "feat/x"], root, home);
+		run(["start", "request", "--branch", "feat/x"], root, home);
 		run(["done"], root, home);
 		const f = run(
-			["feedback", "ajoute", "un", "cas", "--branch", "feat/x"],
+			["feedback", "add", "a", "case", "--branch", "feat/x"],
 			root,
 			home,
 		);
 		expect(f.code).toBe(0);
 		expect(f.out).toContain("step: spec\n");
-		expect(f.out).toContain("ajoute un cas");
+		expect(f.out).toContain("add a case");
 		run(["done"], root, home);
 		const a = run(["approve"], root, home);
 		expect(a.code).toBe(0);
 		expect(a.out).toContain("step: build\n");
 		const g = run(["feedback", "x", "--goto", "spec"], root, home);
 		expect(g.code).toBe(1);
-		expect(g.err).toContain("n'est pas humaine");
+		expect(g.err).toContain("is not a human step");
 	});
 
-	test("done --pr enregistre les adresses des PR", () => {
+	test("done --pr records the PR URLs", () => {
 		const { root, home } = demoProject({
 			".factory/config.yaml": "preset: ./p\n",
 			"p/process.yaml": "steps:\n  - id: pr\n    agent: pr\n",
 		});
-		run(["start", "demande", "--branch", "feat/x"], root, home);
+		run(["start", "request", "--branch", "feat/x"], root, home);
 		const wt = join(home, "worktrees/demo/feat/x/demo");
 		Bun.spawnSync(["sh", "-c", "echo x > f && git add f && git commit -qm f"], {
 			cwd: wt,
@@ -192,20 +192,20 @@ describe("factory", () => {
 });
 
 describe("factory add-preset", () => {
-	test("ajoute un preset local depuis le terminal", () => {
+	test("adds a local preset from the terminal", () => {
 		const { root, home } = demoProject({
-			"p/agents/builder.md": "---\nname: builder\nrole: Construit\n---\nx\n",
+			"p/agents/builder.md": "---\nname: builder\nrole: Builds\n---\nx\n",
 		});
 		const r = run(["add-preset", "p"], root, home);
 		expect(r.err).toBe("");
-		expect(r.out).toContain("# Preset p ajouté");
+		expect(r.out).toContain("# Preset p added");
 	});
 
-	test("sans dossier, donne l'usage", () => {
+	test("without a folder, gives the usage", () => {
 		const { root, home } = demoProject();
 		const r = run(["add-preset"], root, home);
 		expect(r.code).toBe(1);
-		expect(r.err).toContain("factory add-preset <dossier ou URL git>");
+		expect(r.err).toContain("factory add-preset <folder or git URL>");
 	});
 });
 
@@ -220,18 +220,18 @@ describe("factory --init", () => {
 		return { bin, prompt: join(dir, "prompt.txt") };
 	};
 
-	test("dans Claude Code, renvoie le prompt d'init et installe le skill", () => {
+	test("inside Claude Code, returns the init prompt and installs the skill", () => {
 		const { root, home } = demoProject();
 		const r = run(["--init"], root, home, { CLAUDECODE: "1" });
 		expect(r.code).toBe(0);
 		expect(r.out).toContain("type: init\n");
-		expect(r.out).toContain("# Initialisation de factory");
+		expect(r.out).toContain("# factory setup");
 		expect(
 			Bun.file(join(home, "claude/skills/factory/SKILL.md")).size,
 		).toBeGreaterThan(0);
 	});
 
-	test("depuis un terminal, ouvre une session Claude Code avec le prompt", () => {
+	test("from a terminal, opens a Claude Code session with the prompt", () => {
 		const { root, home } = demoProject();
 		const claude = fakeClaude();
 		const r = run(["--init", "--project"], root, home, {
@@ -239,42 +239,40 @@ describe("factory --init", () => {
 		});
 		expect(r.code).toBe(0);
 		expect(require("node:fs").readFileSync(claude.prompt, "utf8")).toContain(
-			"# Initialisation de factory",
+			"# factory setup",
 		);
 	});
 
-	test("une commande lancée sans config démarre l'init", () => {
+	test("a command run without a config starts the init", () => {
 		const root = join(tmp(), "neuf");
 		require("./helpers").initRepo(root);
 		const home = tmp();
-		const r = run(["start", "demande", "--branch", "feat/x"], root, home, {
+		const r = run(["start", "request", "--branch", "feat/x"], root, home, {
 			CLAUDECODE: "1",
 		});
 		expect(r.code).toBe(0);
 		expect(r.out).toContain("type: init\n");
-		expect(r.out).toContain("reason: aucune config factory trouvée\n");
+		expect(r.out).toContain("reason: no factory config found\n");
 		const claude = fakeClaude();
 		expect(run([], root, home, { FACTORY_CLAUDE_BIN: claude.bin }).code).toBe(
 			0,
 		);
 		expect(require("node:fs").readFileSync(claude.prompt, "utf8")).toContain(
-			"Initialisation",
+			"factory setup",
 		);
 	});
 
-	test("sans argument, avec une config, affiche l'aide", () => {
+	test("without arguments, with a config, prints the help", () => {
 		const { root, home } = demoProject();
 		expect(run([], root, home).out).toContain("Usage");
 	});
 
-	test("une session Claude Code introuvable donne une erreur lisible", () => {
+	test("a missing Claude Code binary gives a readable error", () => {
 		const { root, home } = demoProject();
 		const r = run(["--init"], root, home, {
 			FACTORY_CLAUDE_BIN: "/absent/claude",
 		});
 		expect(r.code).toBe(1);
-		expect(r.err).toContain(
-			"impossible de lancer Claude Code (/absent/claude)",
-		);
+		expect(r.err).toContain("cannot start Claude Code (/absent/claude)");
 	});
 });

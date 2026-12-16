@@ -1,4 +1,4 @@
-// Fichiers importés comme texte (`with { type: "text" }`) : embarqués dans le binaire compilé.
+// Files imported as text (`with { type: "text" }`) are embedded in the compiled binary.
 declare module "*.md" {
 	const content: string;
 	export default content;

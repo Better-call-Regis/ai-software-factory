@@ -30,7 +30,7 @@ function git(cwd: string, args: string[]): string | null {
 	return proc.exitCode === 0 ? proc.stdout.toString().trim() : null;
 }
 
-/** Racine du repo git qui contient `dir` (dossier qui a un `.git`), ou null. */
+/** Root of the git repo that contains `dir` (the folder with a `.git`), or null. */
 export function findRepoRoot(dir: string): string | null {
 	for (let current = dir; ; current = dirname(current)) {
 		if (existsSync(join(current, ".git"))) return current;
@@ -45,7 +45,7 @@ export function detectSpecs(root: string): string[] {
 	}).map((d) => `${d}/`);
 }
 
-/** Fichiers ignorés par git qui comptent pour lancer le projet (.env, config locale…). */
+/** Git-ignored files that matter to run the project (.env, local config…). */
 export function detectBootstrap(repo: string): string[] {
 	const out = git(repo, [
 		"ls-files",
@@ -58,7 +58,7 @@ export function detectBootstrap(repo: string): string[] {
 	const paths = out
 		.split("\n")
 		.filter((p) => p !== "" && !p.split("/").some((part) => HEAVY.has(part)));
-	// Un dossier listé avec des fichiers dedans : on garde les fichiers, plus précis.
+	// A folder listed along with files inside it: keep the files, they are more precise.
 	return paths
 		.filter(
 			(p) =>
@@ -101,72 +101,72 @@ export interface InitInfo {
 
 const list = (items: string[]) => items.join(", ");
 
-/** Prompt que suit l'agent pour préparer le projet. */
+/** Prompt the agent follows to set up the project. */
 export function initPrompt(info: InitInfo): string {
 	const config = `\`${info.configFile}\``;
 	const intro = info.existingConfig
-		? `Une config existe déjà (${config}) : complète-la sans écraser les valeurs que le développeur a choisies, et ne recrée pas un fichier qui existe.`
-		: `Tu vas créer la config ${config}.`;
+		? `A config already exists (${config}): complete it without overwriting the values the developer chose, and do not recreate a file that exists.`
+		: `You will create the config ${config}.`;
 	const specs =
 		info.specs.length > 0
-			? `Specs existantes détectées : ${list(info.specs)}. Regarde leur modèle : factory le suivra. Fais confirmer le dossier au développeur.`
-			: "Aucune spec détectée : propose `specs/` dans le repo principal et demande confirmation.";
+			? `Existing specs found: ${list(info.specs)}. Look at their format: factory will follow it. Have the developer confirm the folder.`
+			: "No specs found: suggest `specs/` in the main repo and ask for confirmation.";
 	const siblings =
 		info.siblings.length > 0
-			? `Repos voisins détectés : ${list(info.siblings)}.`
-			: "Aucun repo voisin détecté.";
+			? `Neighbouring repos found: ${list(info.siblings)}.`
+			: "No neighbouring repo found.";
 	const bootstrap =
 		info.bootstrap.length > 0
-			? `Fichiers ignorés détectés : ${list(info.bootstrap)}.`
-			: "Aucun fichier ignoré détecté dans le repo principal.";
+			? `Ignored files found: ${list(info.bootstrap)}.`
+			: "No ignored file found in the main repo.";
 
-	return `# Initialisation de factory
+	return `# factory setup
 
-Projet : ${info.root}
+Project: ${info.root}
 
-Tu prépares ce projet pour factory, en posant au développeur les questions nécessaires, une à la fois, avec ta proposition à chaque fois. ${intro}
+You are setting up this project for factory. Ask the developer the questions you need, one at a time, with your suggestion each time. ${intro}
 
-## 1. Les repos de la stack
+## 1. Repos of the stack
 
-${siblings} Demande quels repos font partie de la stack, en plus du repo principal (\`.\`). Les chemins sont relatifs au repo principal.
+${siblings} Ask which repos belong to the stack, besides the main repo (\`.\`). Paths are relative to the main repo.
 
-## 2. La branche d'origine des PR
+## 2. Base branch for PRs
 
-Branche détectée : ${info.baseBranch}. Fais-la confirmer.
+Branch found: ${info.baseBranch}. Have it confirmed.
 
-## 3. Le script de contrôle
+## 3. Control script
 
-Crée \`.factory/control.sh\` dans le repo principal. S'il existe déjà, garde-le et vérifie seulement qu'il accepte \`--all\` et qu'il passe. Il lance le linter, le formateur (en vérification) et les tests du projet, et sort avec un code non nul au moindre échec. Repère les commandes dans le projet (package.json, Makefile, pyproject…) et fais-les valider. Si les tests sont longs, demande s'il faut tous les lancer ou seulement certains ; avec l'option \`--all\`, le script lance toujours tous les tests (les reviews l'utilisent). Rends-le exécutable : \`chmod +x .factory/control.sh\`. Lance-le une fois pour vérifier qu'il passe.
+Create \`.factory/control.sh\` in the main repo. If it already exists, keep it and only check that it accepts \`--all\` and passes. It runs the project's linter, formatter (in check mode) and tests, and exits with a non-zero code on any failure. Find the commands in the project (package.json, Makefile, pyproject…) and have them confirmed. If the tests are slow, ask whether to run all of them or only some; with the \`--all\` option, the script always runs every test (the reviews use it). Make it executable: \`chmod +x .factory/control.sh\`. Run it once to check that it passes.
 
-## 4. Les specs
+## 4. Specs
 
 ${specs}
 
-## 5. Le bootstrap
+## 5. Bootstrap
 
-${bootstrap} Pour chaque repo de la stack, propose la liste des fichiers ignorés par git à copier dans les worktrees (\`.env\`, config locale…), et fais-la valider.
+${bootstrap} For each repo of the stack, suggest the list of git-ignored files to copy into the worktrees (\`.env\`, local config…), and have it confirmed.
 
-## 6. La config
+## 6. Config
 
-Écris ${config} :
+Write ${config}:
 
 \`\`\`yaml
 base_branch: ${info.baseBranch}
 repos:
   - path: .
-    copy: []        # fichiers du bootstrap
+    copy: []        # bootstrap files
 specs_dir: specs/
-reports_dir: null   # null = rapports en local seulement
+reports_dir: null   # null = reports stay local
 max_failed_reviews: 15
 \`\`\`
 
-Puis lance \`factory status\` : il doit répondre sans erreur. Sinon, corrige la config.
+Then run \`factory status\`: it must answer without error. Otherwise, fix the config.
 
-## 7. Le commit
+## 7. Commit
 
-Les worktrees partent de la branche d'origine : la config et le script de contrôle doivent y être commités. Propose au développeur de faire ce commit sur la branche d'origine ${info.baseBranch}, et fais-le s'il accepte.
+Worktrees start from the base branch: the config and the control script must be committed there. Offer the developer to make this commit on the base branch ${info.baseBranch}, and make it if they agree.
 
-## Fin
+## Done
 
-Le skill factory est ${info.skill} au niveau utilisateur de Claude Code. Dis au développeur qu'il peut lancer une tâche avec \`/factory "<demande>"\`.`;
+The factory skill is ${info.skill} at Claude Code user level. Tell the developer they can start a task with \`/factory "<request>"\`.`;
 }

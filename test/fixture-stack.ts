@@ -11,7 +11,7 @@ repos:
   - path: ../infra
 `;
 
-/** Stack de trois repos voisins : demo (principal, avec la config), api, infra. */
+/** Stack of three neighbouring repos: demo (main, with the config), api, infra. */
 export function stack(
 	config = STACK_CONFIG,
 	files: Record<string, string> = {},
@@ -24,7 +24,7 @@ export function stack(
 	});
 	const api = initRepo(join(parent, "api"), { ".gitignore": ".env\n" });
 	const infra = initRepo(join(parent, "infra"));
-	// Fichiers ignorés par git, que le bootstrap doit copier.
+	// Git-ignored files that the bootstrap must copy.
 	writeTree(root, {
 		".env": "SECRET=demo\n",
 		"config/local.yaml": "port: 3000\n",
@@ -37,7 +37,7 @@ export function stack(
 }
 
 export function commitIn(dir: string, file: string) {
-	writeTree(dir, { [file]: "changement\n" });
+	writeTree(dir, { [file]: "change\n" });
 	git(dir, "add", "-A");
-	git(dir, "commit", "-q", "-m", `modifie ${file}`);
+	git(dir, "commit", "-q", "-m", `change ${file}`);
 }

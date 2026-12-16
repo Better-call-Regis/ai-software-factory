@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Config } from "./config";
 import type { Task } from "./state";
 
-/** Rapports en local dans `<home>/reports/<projet>/<branche>/`, ou dans reports_dir. */
+/** Reports go locally to `<home>/reports/<project>/<branch>/`, or to reports_dir. */
 export function reportsDir(home: string, config: Config, task: Task): string {
 	const parts = task.branch.split("/");
 	return config.reports_dir
@@ -11,7 +11,7 @@ export function reportsDir(home: string, config: Config, task: Task): string {
 		: join(home, "reports", task.project, ...parts);
 }
 
-/** Où l'agent dépose le rapport d'une review agent, avant `factory done`. */
+/** Where the agent writes an agent review's report, before `factory done`. */
 export function pendingReviewFile(
 	home: string,
 	config: Config,
@@ -21,7 +21,7 @@ export function pendingReviewFile(
 	return join(reportsDir(home, config, task), `review-${id}.md`);
 }
 
-/** Écrit le rapport numéroté suivant : `01-control.md`, `02-reviews.md`… */
+/** Writes the next numbered report: `01-control.md`, `02-reviews.md`… */
 export function writeReport(
 	dir: string,
 	name: string,
@@ -39,7 +39,7 @@ export function scriptSection(
 	code: number,
 	output: string,
 ): string {
-	return `Commande : \`${command}\`\nCode de sortie : ${code}\n\n\`\`\`\n${output.trimEnd()}\n\`\`\``;
+	return `Command: \`${command}\`\nExit code: ${code}\n\n\`\`\`\n${output.trimEnd()}\n\`\`\``;
 }
 
 export const reportExists = existsSync;

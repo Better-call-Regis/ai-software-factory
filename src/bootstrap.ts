@@ -6,7 +6,7 @@ export interface BootstrapResult {
 	missing: string[];
 }
 
-/** Copie dans le worktree les fichiers ignorés par git dont le projet a besoin (.env…). */
+/** Copies into the worktree the git-ignored files the project needs (.env…). */
 export function bootstrap(
 	repo: string,
 	worktree: string,

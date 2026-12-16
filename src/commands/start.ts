@@ -26,10 +26,10 @@ export function start(
 	request: string,
 	branch: string | undefined,
 ): string {
-	if (request.trim() === "") throw new TaskError("la demande est vide");
+	if (request.trim() === "") throw new TaskError("the request is empty");
 	if (!branch)
 		throw new TaskError(
-			"le nom de branche est obligatoire : --branch <nom>, choisi par l'agent",
+			"the branch name is required: --branch <name>, chosen by the agent",
 		);
 	assertValidBranch(branch);
 
@@ -41,14 +41,14 @@ export function start(
 	const names = new Set<string>();
 	for (const r of repos) {
 		if (!isRepo(r.abs))
-			throw new TaskError(`${r.abs} (${r.repo}) n'est pas un repo git`);
+			throw new TaskError(`${r.abs} (${r.repo}) is not a git repo`);
 		if (names.has(r.name))
 			throw new TaskError(
-				`deux repos de la stack s'appellent ${r.name} : renommez un dossier`,
+				`two repos of the stack are named ${r.name}: rename one folder`,
 			);
 		names.add(r.name);
 		if (branchExists(r.abs, branch))
-			throw new TaskError(`la branche ${branch} existe déjà dans ${r.name}`);
+			throw new TaskError(`branch ${branch} already exists in ${r.name}`);
 	}
 	const preset = resolvePreset(config.preset, config.root, ctx.home);
 	const process = loadProcess(preset);
@@ -107,8 +107,8 @@ function bootstrapSection(
 		if (copied.length + missing.length === 0) return [];
 		const parts = [copied.join(", ")].filter(Boolean);
 		if (missing.length > 0)
-			parts.push(`absent, non copié : ${missing.join(", ")}`);
-		return [`- ${r.name} : ${parts.join(" ; ")}`];
+			parts.push(`missing, not copied: ${missing.join(", ")}`);
+		return [`- ${r.name}: ${parts.join("; ")}`];
 	});
 	return lines.length > 0 ? `## Bootstrap\n\n${lines.join("\n")}` : undefined;
 }

@@ -3,7 +3,7 @@ import { commitsAhead } from "./git";
 import type { Step } from "./process";
 import type { Task } from "./state";
 
-/** L'étape PR est l'étape agent `pr` : l'agent ouvre les PR, le CLI enregistre leurs adresses. */
+/** The PR step is the agent step `pr`: the agent opens the PRs, the CLI records their URLs. */
 export function isPrStep(step: Step): boolean {
 	return step.type === "agent" && step.target === "pr";
 }
@@ -13,7 +13,7 @@ export interface ModifiedRepo {
 	path: string;
 }
 
-/** Repos de la tâche dont la branche a des commits absents de la branche d'origine. */
+/** Task repos whose branch has commits that are not on the base branch. */
 export function modifiedRepos(task: Task, config: Config): ModifiedRepo[] {
 	return task.worktrees
 		.filter((w) => commitsAhead(w.path, config.base_branch) > 0)
@@ -27,5 +27,5 @@ export function assertPrUrl(url: string): void {
 	} catch {
 		ok = false;
 	}
-	if (!ok) throw new Error(`adresse de PR invalide : ${url}`);
+	if (!ok) throw new Error(`invalid PR URL: ${url}`);
 }

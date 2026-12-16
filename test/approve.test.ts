@@ -3,7 +3,7 @@ import { approve } from "../src/commands/approve";
 import { j3 } from "./fixture-j3";
 
 describe("factory approve", () => {
-	test("valide l'étape humaine et passe à la suivante", () => {
+	test("approves the human step and moves to the next one", () => {
 		const { ctx, task, moveTo } = j3();
 		moveTo("spec-validation");
 		const out = approve(ctx);
@@ -17,21 +17,21 @@ describe("factory approve", () => {
 		});
 	});
 
-	test("valide aussi le test humain", () => {
+	test("also approves the human test", () => {
 		const { ctx, task, moveTo } = j3();
 		moveTo("human-test");
 		approve(ctx);
 		expect(task().progress.step).toBe("pr");
 	});
 
-	test("refuse une étape qui n'est pas humaine", () => {
+	test("refuses a step that is not human", () => {
 		const { ctx } = j3();
 		expect(() => approve(ctx)).toThrow(
-			/l'étape spec n'est pas humaine : rien à valider/,
+			/step spec is not a human step: nothing to approve/,
 		);
 	});
 
-	test("sur une tâche bloquée, le développeur continue : compteur à zéro", () => {
+	test("on a blocked task, the developer continues: counter at zero", () => {
 		const { ctx, task, moveTo } = j3();
 		moveTo("build", {
 			progress: { step: "build", status: "blocked", failed_reviews: 2 },
@@ -50,10 +50,10 @@ describe("factory approve", () => {
 		});
 	});
 
-	test("efface les retours en attente", () => {
+	test("clears pending feedback", () => {
 		const { ctx, task, moveTo } = j3();
 		moveTo("human-test", {
-			feedback: { step: "spec-validation", text: "vieux", at: "x" },
+			feedback: { step: "spec-validation", text: "old", at: "x" },
 		});
 		approve(ctx);
 		expect(task().feedback).toBeNull();

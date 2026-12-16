@@ -5,7 +5,7 @@ import { type Preset, resolvePreset } from "./preset";
 import { type Process, parseProcess } from "./process";
 import { listTasks, type Task } from "./state";
 
-/** Où une commande est lancée. */
+/** Where a command runs. */
 export interface Ctx {
 	cwd: string;
 	home: string;
@@ -27,7 +27,7 @@ export function requireConfig(cwd: string): Config {
 	const config = loadConfig(cwd);
 	if (!config) {
 		throw new TaskError(
-			`aucune config factory trouvée depuis ${cwd} : lancez factory --init dans le repo principal`,
+			`no factory config found from ${cwd}: run factory --init in the main repo`,
 		);
 	}
 	return config;
@@ -46,8 +46,8 @@ export function isInside(path: string, dir: string): boolean {
 }
 
 /**
- * Trouve la tâche visée : celle dont le dossier contient `cwd`, sinon celle de `branch`,
- * sinon la seule tâche en cours du projet.
+ * Finds the target task: the one whose folder contains `cwd`, else the one on `branch`,
+ * else the project's only open task.
  */
 export function resolveTask(ctx: Ctx, branch?: string): Loaded {
 	const open = listTasks(ctx.home).filter((t) => t.progress.status !== "done");
@@ -61,17 +61,15 @@ export function resolveTask(ctx: Ctx, branch?: string): Loaded {
 		if (branch) {
 			task = mine.find((t) => t.branch === branch);
 			if (!task)
-				throw new TaskError(
-					`aucune tâche sur la branche ${branch} dans ${config.project}`,
-				);
+				throw new TaskError(`no task on branch ${branch} in ${config.project}`);
 		} else if (mine.length === 0) {
 			throw new TaskError(
-				`aucune tâche en cours dans ${config.project} : lancez factory start`,
+				`no open task in ${config.project}: run factory start`,
 			);
 		} else if (mine.length > 1) {
 			const names = mine.map((t) => t.branch).sort();
 			throw new TaskError(
-				`plusieurs tâches en cours : ${names.join(", ")}. Précisez --branch`,
+				`several open tasks: ${names.join(", ")}. Use --branch`,
 			);
 		} else {
 			task = mine[0] as Task;

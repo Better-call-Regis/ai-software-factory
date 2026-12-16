@@ -1,5 +1,5 @@
-# Processus par défaut de factory.
-# Types d'étape : agent, script, reviews, human (approve ou feedback).
+# Default factory process.
+# Step types: agent, script, reviews, human (approve or feedback).
 steps:
   - id: spec
     agent: spec
@@ -12,7 +12,7 @@ steps:
   - id: build
     agent: builder
   - id: control
-    script: .factory/control.sh # créé par factory --init
+    script: .factory/control.sh # created by factory --init
     on_fail: build
   - id: reviews
     reviews: reviews.yaml
@@ -21,6 +21,6 @@ steps:
     agent: test-planner
   - id: human-test
     human: feedback
-    goto: [build, spec] # l'agent choisit selon les retours
+    goto: [build, spec] # the agent picks based on the feedback
   - id: pr
-    agent: pr # l'agent ouvre une PR par repo modifié
+    agent: pr # the agent opens one PR per changed repo

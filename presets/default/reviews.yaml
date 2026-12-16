@@ -1,7 +1,7 @@
-# Reviews lancées après le script de contrôle.
-# script : lancé par le CLI. agent : fait par l'agent, le CLI lit son verdict.
+# Reviews run after the control script.
+# script: run by the CLI. agent: done by the agent, the CLI reads its verdict.
 reviews:
-  - id: tests-complets
+  - id: full-tests
     script: .factory/control.sh --all
   - id: code-review
     agent: claude-code

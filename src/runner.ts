@@ -4,7 +4,7 @@ import { join } from "node:path";
 export interface ScriptResult {
 	ok: boolean;
 	code: number;
-	/** Sorties standard et d'erreur, dans l'ordre d'écriture. */
+	/** Standard output and error, in the order they were written. */
 	output: string;
 }
 
@@ -12,7 +12,7 @@ export class ScriptError extends Error {
 	override name = "ScriptError";
 }
 
-/** Lance une ligne de commande du processus (ex. `.factory/control.sh --all`) dans `cwd`. */
+/** Runs a process command line (e.g. `.factory/control.sh --all`) in `cwd`. */
 export function runScript(
 	command: string,
 	cwd: string,
@@ -20,7 +20,7 @@ export function runScript(
 ): ScriptResult {
 	const program = command.trim().split(/\s+/)[0] ?? "";
 	if (program.includes("/") && !existsSync(join(cwd, program))) {
-		throw new ScriptError(`script introuvable : ${program} dans ${cwd}`);
+		throw new ScriptError(`script not found: ${program} in ${cwd}`);
 	}
 	const proc = Bun.spawnSync(["sh", "-c", `${command} 2>&1`], {
 		cwd,

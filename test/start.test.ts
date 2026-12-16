@@ -6,11 +6,11 @@ import { readTask } from "../src/state";
 import { demoProject, git, tmp, writeTree } from "./helpers";
 
 describe("factory start", () => {
-	test("crée la tâche, son worktree sur la branche, et renvoie la première étape", () => {
+	test("creates the task and its worktree on the branch, and returns the first step", () => {
 		const { root, home } = demoProject();
 		const out = start(
 			{ cwd: root, home },
-			"ajoute un export PDF",
+			"add a PDF export",
 			"feat/export-pdf",
 		);
 
@@ -23,7 +23,7 @@ describe("factory start", () => {
 			project: "demo",
 			project_root: root,
 			branch: "feat/export-pdf",
-			request: "ajoute un export PDF",
+			request: "add a PDF export",
 			preset: "default",
 			progress: { step: "spec", status: "active", failed_reviews: 0 },
 			task_dir: taskDir,
@@ -33,52 +33,52 @@ describe("factory start", () => {
 		expect(out).toStartWith(
 			"---\ntask: feat/export-pdf\nstep: spec\ntype: agent\n",
 		);
-		expect(out).toContain("# Étape : spec");
+		expect(out).toContain("# Step: spec");
 	});
 
-	test("trouve la config depuis un sous-dossier du projet", () => {
+	test("finds the config from a project subfolder", () => {
 		const { root, home } = demoProject({ "src/app.ts": "" });
-		start({ cwd: join(root, "src"), home }, "demande", "feat/a");
+		start({ cwd: join(root, "src"), home }, "request", "feat/a");
 		expect(readTask(home, "demo", "feat/a")).not.toBeNull();
 	});
 
 	test.each([
-		["", "feat/a", /la demande est vide/],
-		["demande", undefined, /le nom de branche est obligatoire : --branch/],
-		["demande", "feat a", /nom de branche invalide/],
-	])("refuse une entrée invalide (%p, %p)", (request, branch, message) => {
+		["", "feat/a", /the request is empty/],
+		["request", undefined, /the branch name is required: --branch/],
+		["request", "feat a", /invalid branch name/],
+	])("refuses invalid input (%p, %p)", (request, branch, message) => {
 		const { root, home } = demoProject();
 		expect(() => start({ cwd: root, home }, request, branch)).toThrow(message);
 	});
 
-	test("refuse une branche qui existe déjà dans le repo", () => {
+	test("refuses a branch that already exists in the repo", () => {
 		const { root, home } = demoProject();
 		git(root, "branch", "feat/a");
-		expect(() => start({ cwd: root, home }, "demande", "feat/a")).toThrow(
-			/la branche feat\/a existe déjà dans demo/,
+		expect(() => start({ cwd: root, home }, "request", "feat/a")).toThrow(
+			/branch feat\/a already exists in demo/,
 		);
 	});
 
-	test("refuse un projet sans config", () => {
+	test("refuses a project without config", () => {
 		expect(() =>
-			start({ cwd: tmp(), home: tmp() }, "demande", "feat/a"),
-		).toThrow(/aucune config factory trouvée/);
+			start({ cwd: tmp(), home: tmp() }, "request", "feat/a"),
+		).toThrow(/no factory config found/);
 	});
 
-	test("refuse un projet qui n'est pas un repo git", () => {
+	test("refuses a project that is not a git repo", () => {
 		const root = tmp();
 		writeTree(root, { "factory.yaml": "" });
 		expect(() =>
-			start({ cwd: root, home: tmp() }, "demande", "feat/a"),
-		).toThrow(/n'est pas un repo git/);
+			start({ cwd: root, home: tmp() }, "request", "feat/a"),
+		).toThrow(/is not a git repo/);
 	});
 
-	test("ne laisse ni état ni dossier si le worktree échoue", () => {
+	test("leaves no state and no folder when the worktree fails", () => {
 		const { root, home } = demoProject({
 			".factory/config.yaml": "base_branch: develop\n",
 		});
-		expect(() => start({ cwd: root, home }, "demande", "feat/a")).toThrow(
-			/branche d'origine introuvable : develop/,
+		expect(() => start({ cwd: root, home }, "request", "feat/a")).toThrow(
+			/base branch not found: develop/,
 		);
 		expect(readTask(home, "demo", "feat/a")).toBeNull();
 		expect(existsSync(join(home, "worktrees/demo/feat/a"))).toBe(false);

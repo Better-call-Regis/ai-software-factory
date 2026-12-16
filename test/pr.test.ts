@@ -13,7 +13,7 @@ const PROCESS =
 
 function atPr() {
 	const s = stack(CONFIG, { "p/process.yaml": PROCESS });
-	start(s.ctx, "ajoute un export PDF", "feat/x");
+	start(s.ctx, "add a PDF export", "feat/x");
 	commitIn(join(s.taskDir, "demo"), "front.ts");
 	commitIn(join(s.taskDir, "api"), "export.ts");
 	done(s.ctx);
@@ -24,37 +24,37 @@ function atPr() {
 const A = "https://github.com/acme/demo/pull/1";
 const B = "https://github.com/acme/api/pull/2";
 
-describe("étape pr", () => {
-	test("liste les repos modifiés et la branche d'origine", () => {
+describe("pr step", () => {
+	test("lists the changed repos and the base branch", () => {
 		const { ctx, taskDir } = atPr();
 		const out = step(ctx);
 		expect(out).toContain("step: pr\n");
 		expect(out).toContain(
-			`## Repos modifiés\n\nUne PR par repo, de feat/x vers main :\n\n- demo : ${join(taskDir, "demo")}\n- api : ${join(taskDir, "api")}`,
+			`## Changed repos\n\nOne PR per repo, from feat/x to main:\n\n- demo: ${join(taskDir, "demo")}\n- api: ${join(taskDir, "api")}`,
 		);
-		expect(out).not.toContain(`- infra : ${join(taskDir, "infra")}\n`);
-		expect(out).toContain("factory done --pr <adresse> --pr <adresse>");
+		expect(out).not.toContain(`- infra: ${join(taskDir, "infra")}\n`);
+		expect(out).toContain("factory done --pr <url> --pr <url>");
 	});
 
-	test("done exige une adresse de PR par repo modifié", () => {
+	test("done requires one PR URL per changed repo", () => {
 		const { ctx } = atPr();
 		expect(() => done(ctx)).toThrow(
-			/l'étape pr attend une adresse par PR : 2 repos modifiés \(demo, api\), 0 adresse reçue/,
+			/the pr step expects one URL per PR: 2 changed repos \(demo, api\), 0 URL\(s\) received/,
 		);
 		expect(() => done(ctx, undefined, [A])).toThrow(
-			/2 repos modifiés \(demo, api\), 1 adresse reçue/,
+			/2 changed repos \(demo, api\), 1 URL\(s\) received/,
 		);
-		expect(() => done(ctx, undefined, [A, "pas-une-url"])).toThrow(
-			/adresse de PR invalide : pas-une-url/,
+		expect(() => done(ctx, undefined, [A, "not-a-url"])).toThrow(
+			/invalid PR URL: not-a-url/,
 		);
 	});
 
-	test("avec les adresses, la tâche se termine et les garde", () => {
+	test("with the URLs, the task ends and keeps them", () => {
 		const { ctx, task } = atPr();
 		const out = done(ctx, undefined, [A, B]);
 		expect(out).toContain("status: done\n");
 		expect(out).toContain(
-			`# Tâche terminée\n\nToutes les étapes de feat/x sont closes.\n\n## PR\n\n- ${A}\n- ${B}`,
+			`# Task done\n\nAll steps of feat/x are closed.\n\n## PRs\n\n- ${A}\n- ${B}`,
 		);
 		expect(task()?.prs).toEqual([A, B]);
 		expect(task()?.history.at(-1)).toMatchObject({
@@ -64,19 +64,19 @@ describe("étape pr", () => {
 		});
 	});
 
-	test("--pr est refusé hors de l'étape pr", () => {
+	test("--pr is refused outside the pr step", () => {
 		const s = stack(CONFIG, { "p/process.yaml": PROCESS });
-		start(s.ctx, "demande", "feat/x");
+		start(s.ctx, "request", "feat/x");
 		expect(() => done(s.ctx, undefined, [A])).toThrow(
-			/--pr n'est accepté qu'à l'étape pr/,
+			/--pr is only accepted at the pr step/,
 		);
 	});
 
-	test("sans repo modifié, l'étape pr se clôt sans adresse", () => {
+	test("with no changed repo, the pr step closes without a URL", () => {
 		const s = stack(CONFIG, { "p/process.yaml": PROCESS });
-		start(s.ctx, "demande", "feat/x");
+		start(s.ctx, "request", "feat/x");
 		done(s.ctx);
-		expect(step(s.ctx)).toContain("Aucun repo modifié");
+		expect(step(s.ctx)).toContain("No changed repo");
 		expect(done(s.ctx)).toContain("status: done\n");
 	});
 });

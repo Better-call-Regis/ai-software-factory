@@ -7,8 +7,8 @@ import { factoryHome } from "./state";
 const SOURCE_PRESET_DIR = resolve(import.meta.dir, "../presets/default");
 
 /**
- * Dossier du preset par défaut : celui du repo quand factory tourne depuis ses sources,
- * sinon le preset embarqué dans le binaire, écrit dans un cache propre à la version.
+ * Default preset folder: the repo's own when factory runs from source,
+ * otherwise the preset embedded in the binary, written to a per-version cache.
  */
 export function defaultPresetDir(source: string, cache: string): string {
 	return existsSync(join(source, "process.yaml"))
@@ -23,11 +23,11 @@ export const DEFAULT_PRESET_DIR = defaultPresetDir(
 
 export interface Preset {
 	name: string;
-	/** Dossier du preset choisi (celui par défaut si aucun). */
+	/** Folder of the chosen preset (the default one if none). */
 	dir: string;
 	process: string;
 	reviews: string;
-	/** Nom de l'agent → chemin de son fichier Markdown. */
+	/** Agent name → path of its Markdown file. */
 	agents: Record<string, string>;
 }
 
@@ -36,9 +36,9 @@ export class PresetError extends Error {
 }
 
 /**
- * Résout le preset de la config. `value` est un chemin (relatif au repo principal)
- * ou le nom d'un preset ajouté par add-preset, rangé dans `<home>/presets/<nom>`.
- * Chaque fichier absent du preset vient du preset par défaut.
+ * Resolves the config's preset. `value` is a path (relative to the main repo)
+ * or the name of a preset added with add-preset, stored in `<home>/presets/<name>`.
+ * Any file missing from the preset comes from the default preset.
  */
 export function resolvePreset(
 	value: string | null,
@@ -55,8 +55,8 @@ export function resolvePreset(
 	if (!existsSync(dir) || !statSync(dir).isDirectory()) {
 		throw new PresetError(
 			isPath
-				? `preset introuvable : ${value} (cherché dans ${dir})`
-				: `preset introuvable : ${value}. Ajoutez-le avec factory add-preset, ou donnez un chemin.`,
+				? `preset not found: ${value} (looked in ${dir})`
+				: `preset not found: ${value}. Add it with factory add-preset, or give a path.`,
 		);
 	}
 	return load(basename(dir), dir);
@@ -85,7 +85,7 @@ function load(name: string, dir: string): Preset {
 	};
 }
 
-/** Fichier `rel` du preset, ou du preset par défaut s'il en est absent. */
+/** File `rel` of the preset, or of the default preset when the preset lacks it. */
 export function presetFile(preset: Preset, rel: string): string {
 	const own = join(preset.dir, rel);
 	return existsSync(own) ? own : join(DEFAULT_PRESET_DIR, rel);

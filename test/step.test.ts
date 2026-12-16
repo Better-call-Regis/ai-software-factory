@@ -10,19 +10,19 @@ function started() {
 		".factory/config.yaml": "specs_dir: docs/specs/\n",
 	});
 	const ctx = { cwd: project.root, home: project.home };
-	const out = start(ctx, "ajoute un export PDF", "feat/export-pdf");
+	const out = start(ctx, "add a PDF export", "feat/export-pdf");
 	const worktree = join(project.home, "worktrees/demo/feat/export-pdf/demo");
 	return { ...project, ctx, out, worktree };
 }
 
 function moveTo(home: string, stepId: string) {
 	const task = readTask(home, "demo", "feat/export-pdf");
-	if (!task) throw new Error("tâche absente");
+	if (!task) throw new Error("missing task");
 	saveTask(home, { ...task, progress: { ...task.progress, step: stepId } });
 }
 
 describe("factory step", () => {
-	test("renvoie l'étape agent : en-tête, rôle, prompt et contexte", () => {
+	test("returns the agent step: header, role, prompt and context", () => {
 		const { ctx, worktree } = started();
 		const out = step(ctx);
 		expect(out).toStartWith(
@@ -35,20 +35,18 @@ describe("factory step", () => {
 				"status: active",
 				"failed_reviews: 0/15",
 				"---",
-				"# Étape : spec",
+				"# Step: spec",
 			].join("\n"),
 		);
-		expect(out).toContain(
-			"Rôle : Rédige la spec de la fonctionnalité demandée",
-		);
-		expect(out).toContain("Tu rédiges la spec de la demande");
-		expect(out).toContain("- Demande : ajoute un export PDF");
-		expect(out).toContain(`- Worktree demo : ${worktree}`);
-		expect(out).toContain("- Dossier des specs : docs/specs/");
-		expect(out).toContain("## Quand c'est fait\n\nLancez `factory done`.");
+		expect(out).toContain("Role: Writes the spec of the requested feature");
+		expect(out).toContain("You write the spec of the request");
+		expect(out).toContain("- Request: add a PDF export");
+		expect(out).toContain(`- Worktree demo: ${worktree}`);
+		expect(out).toContain("- Specs folder: docs/specs/");
+		expect(out).toContain("## When you are done\n\nRun `factory done`.");
 	});
 
-	test("ne modifie pas l'état et renvoie la même chose que start", () => {
+	test("changes no state and returns the same as start", () => {
 		const { ctx, home, out } = started();
 		const before = readTask(home, "demo", "feat/export-pdf");
 		expect(step(ctx)).toBe(out);
@@ -56,52 +54,50 @@ describe("factory step", () => {
 		expect(readTask(home, "demo", "feat/export-pdf")).toEqual(before);
 	});
 
-	test("trouve la tâche depuis son worktree, même avec plusieurs tâches", () => {
+	test("finds the task from its worktree, even with several tasks", () => {
 		const { ctx, home, worktree } = started();
-		start(ctx, "autre demande", "feat/autre");
+		start(ctx, "other request", "feat/other");
 		expect(step({ cwd: join(worktree, ".factory"), home })).toContain(
 			"task: feat/export-pdf",
 		);
 	});
 
-	test("depuis le repo principal, demande --branch s'il y a plusieurs tâches", () => {
+	test("from the main repo, asks for --branch when there are several tasks", () => {
 		const { ctx } = started();
-		start(ctx, "autre demande", "feat/autre");
+		start(ctx, "other request", "feat/other");
 		expect(() => step(ctx)).toThrow(
-			/plusieurs tâches en cours : feat\/autre, feat\/export-pdf. Précisez --branch/,
+			/several open tasks: feat\/export-pdf, feat\/other. Use --branch/,
 		);
-		expect(step(ctx, "feat/autre")).toContain("task: feat/autre");
-		expect(() => step(ctx, "feat/inconnue")).toThrow(
-			/aucune tâche sur la branche feat\/inconnue/,
+		expect(step(ctx, "feat/other")).toContain("task: feat/other");
+		expect(() => step(ctx, "feat/unknown")).toThrow(
+			/no task on branch feat\/unknown/,
 		);
 	});
 
-	test("sans tâche, propose factory start", () => {
+	test("without a task, suggests factory start", () => {
 		const { root, home } = demoProject();
 		expect(() => step({ cwd: root, home })).toThrow(
-			/aucune tâche en cours dans demo : lancez factory start/,
+			/no open task in demo: run factory start/,
 		);
 	});
 
-	test("une étape humaine attend le développeur", () => {
+	test("a human step waits for the developer", () => {
 		const { ctx, home } = started();
 		moveTo(home, "spec-validation");
 		const out = step(ctx);
 		expect(out).toContain("type: human\n");
 		expect(out).toContain("human: approve\n");
-		expect(out).toContain("# Étape : spec-validation");
+		expect(out).toContain("# Step: spec-validation");
 		expect(out).toContain("factory approve");
 		expect(out).toContain("factory feedback");
 	});
 
-	test("une étape script se lance par factory done", () => {
+	test("a script step runs through factory done", () => {
 		const { ctx, home } = started();
 		moveTo(home, "control");
 		const out = step(ctx);
 		expect(out).toContain("type: script\n");
 		expect(out).toContain("script: .factory/control.sh\n");
-		expect(out).toContain(
-			"Lancez `factory done` : le CLI lance le script lui-même",
-		);
+		expect(out).toContain("Run `factory done`: the CLI runs the script itself");
 	});
 });

@@ -14,18 +14,18 @@ import { claudeDir } from "./skill";
 import { factoryHome, listTasks } from "./state";
 import { type Ctx, isInside } from "./task";
 
-const USAGE = `Usage :
-  factory --init [--project]                      prépare le projet (lancé tout seul sans config)
-  factory add-preset <dossier|URL git>            ajoute un preset et le choisit pour le projet
-  factory start "<demande>" --branch <nom>        crée une tâche et ses worktrees
-  factory step [--branch <nom>]                   renvoie l'étape à faire
-  factory done [--branch <nom>] [--pr <adresse>…] clôt l'étape, lance scripts et reviews
-  factory approve [--branch <nom>]                valide l'étape humaine, ou continue une tâche bloquée
-  factory feedback "<retours>" [--goto <étape>]   transmet les retours du développeur
-  factory status                                  liste les tâches en cours
+const USAGE = `Usage:
+  factory --init [--project]                     sets up the project (runs by itself when no config is found)
+  factory add-preset <folder|git URL>            adds a preset and selects it for the project
+  factory start "<request>" --branch <name>      creates a task and its worktrees
+  factory step [--branch <name>]                 returns the step to do now
+  factory done [--branch <name>] [--pr <url>…]   closes the step, runs scripts and reviews
+  factory approve [--branch <name>]              approves the human step, or continues a blocked task
+  factory feedback "<text>" [--goto <step>]      passes on the developer's feedback
+  factory status                                 lists open tasks
   factory --version`;
 
-/** Commandes qui démarrent l'init quand aucune config n'est trouvée. */
+/** Commands that start the init when no config is found. */
 const NEED_CONFIG = [
 	undefined,
 	"start",
@@ -54,7 +54,7 @@ function needsInit(ctx: Ctx): boolean {
 	return !listTasks(ctx.home).some((t) => isInside(ctx.cwd, t.task_dir));
 }
 
-/** Lance l'init : prompt renvoyé à l'agent dans Claude Code, session Claude Code ouverte sinon. */
+/** Runs the init: prompt returned to the agent inside Claude Code, otherwise a new Claude Code session. */
 function runInit(ctx: Ctx, project: boolean, reason?: string): number {
 	const result = init(ctx, {
 		project,
@@ -75,7 +75,7 @@ function runInit(ctx: Ctx, project: boolean, reason?: string): number {
 		return proc.exitCode ?? 1;
 	} catch (e) {
 		throw new Error(
-			`impossible de lancer Claude Code (${bin}) : ${(e as Error).message}`,
+			`cannot start Claude Code (${bin}): ${(e as Error).message}`,
 		);
 	}
 }
@@ -99,7 +99,7 @@ export function main(argv: string[]): number {
 		if (command === "--init")
 			return runInit(ctx, args(rest).values.project ?? false);
 		if (NEED_CONFIG.includes(command) && needsInit(ctx)) {
-			return runInit(ctx, false, "aucune config factory trouvée");
+			return runInit(ctx, false, "no factory config found");
 		}
 		switch (command) {
 			case undefined:
@@ -109,7 +109,7 @@ export function main(argv: string[]): number {
 				const [source] = args(rest).positionals;
 				if (!source)
 					throw new Error(
-						"précisez le preset : factory add-preset <dossier ou URL git>",
+						"give the preset: factory add-preset <folder or git URL>",
 					);
 				return print(addPreset(ctx, source));
 			}
@@ -134,10 +134,10 @@ export function main(argv: string[]): number {
 				);
 			}
 		}
-		console.error(`commande inconnue : ${command}\n\n${USAGE}`);
+		console.error(`unknown command: ${command}\n\n${USAGE}`);
 		return 2;
 	} catch (e) {
-		console.error(`factory : ${(e as Error).message}`);
+		console.error(`factory: ${(e as Error).message}`);
 		return 1;
 	}
 }

@@ -3,7 +3,7 @@ export type StepType = "agent" | "script" | "reviews" | "human";
 export interface Step {
 	id: string;
 	type: StepType;
-	/** Nom de l'agent, chemin du script, fichier de reviews, ou mode humain (approve, feedback). */
+	/** Agent name, script command, reviews file, or human mode (approve, feedback). */
 	target: string;
 	on_fail?: string;
 	goto?: string[];
@@ -13,7 +13,7 @@ export interface Process {
 	steps: Step[];
 }
 
-/** Où en est une tâche dans son processus. */
+/** Where a task stands in its process. */
 export interface Progress {
 	step: string;
 	status: "active" | "blocked" | "done";
@@ -29,53 +29,51 @@ const STEP_KEYS = ["id", ...TYPES, "on_fail", "goto"];
 
 export function parseProcess(text: string, file: string): Process {
 	const fail = (message: string): never => {
-		throw new ProcessError(`${file} : ${message}`);
+		throw new ProcessError(`${file}: ${message}`);
 	};
 
 	let raw: unknown;
 	try {
 		raw = Bun.YAML.parse(text);
 	} catch (e) {
-		return fail(`YAML invalide (${(e as Error).message})`);
+		return fail(`invalid YAML (${(e as Error).message})`);
 	}
 	const list = (raw as { steps?: unknown } | null)?.steps;
-	if (!Array.isArray(list)) return fail("le processus doit contenir steps");
-	if (list.length === 0)
-		return fail("le processus doit avoir au moins une étape");
+	if (!Array.isArray(list)) return fail("the process must contain steps");
+	if (list.length === 0) return fail("the process must have at least one step");
 
 	const steps = list.map((item, i): Step => {
 		const data = (item ?? {}) as Record<string, unknown>;
 		if (typeof data.id !== "string" || data.id === "") {
-			return fail(`steps[${i}].id est obligatoire`);
+			return fail(`steps[${i}].id is required`);
 		}
 		const id = data.id;
-		const where = `étape ${id}`;
+		const where = `step ${id}`;
 		for (const key of Object.keys(data)) {
-			if (!STEP_KEYS.includes(key)) fail(`${where} : clé inconnue : ${key}`);
+			if (!STEP_KEYS.includes(key)) fail(`${where}: unknown key: ${key}`);
 		}
 		const types = TYPES.filter((t) => data[t] !== undefined);
 		if (types.length === 0) {
-			fail(`${where} : un type parmi ${TYPES.join(", ")} est obligatoire`);
+			fail(`${where}: one type among ${TYPES.join(", ")} is required`);
 		}
 		if (types.length > 1)
-			fail(`${where} : un seul type par étape (${types.join(", ")})`);
+			fail(`${where}: only one type per step (${types.join(", ")})`);
 		const type = types[0] as StepType;
 		const target = data[type];
-		if (typeof target !== "string")
-			fail(`${where} : ${type} doit être un texte`);
+		if (typeof target !== "string") fail(`${where}: ${type} must be a string`);
 		if (type === "human" && target !== "approve" && target !== "feedback") {
-			fail(`${where} : human vaut approve ou feedback`);
+			fail(`${where}: human must be approve or feedback`);
 		}
 		const step: Step = { id, type, target: target as string };
 		if (data.on_fail !== undefined) {
 			if (typeof data.on_fail !== "string")
-				fail(`${where} : on_fail doit être un id d'étape`);
+				fail(`${where}: on_fail must be a step id`);
 			step.on_fail = data.on_fail as string;
 		}
 		if (data.goto !== undefined) {
 			const goto = data.goto;
 			if (!Array.isArray(goto) || !goto.every((g) => typeof g === "string")) {
-				fail(`${where} : goto doit être une liste d'ids d'étapes`);
+				fail(`${where}: goto must be a list of step ids`);
 			}
 			step.goto = goto as string[];
 		}
@@ -84,18 +82,18 @@ export function parseProcess(text: string, file: string): Process {
 
 	const ids = new Set<string>();
 	for (const step of steps) {
-		if (ids.has(step.id)) fail(`id en double : ${step.id}`);
+		if (ids.has(step.id)) fail(`duplicate id: ${step.id}`);
 		ids.add(step.id);
 	}
 	for (const step of steps) {
 		if (step.on_fail && !ids.has(step.on_fail)) {
 			fail(
-				`étape ${step.id} : on_fail vise une étape inconnue : ${step.on_fail}`,
+				`step ${step.id}: on_fail points to an unknown step: ${step.on_fail}`,
 			);
 		}
 		for (const g of step.goto ?? []) {
 			if (!ids.has(g))
-				fail(`étape ${step.id} : goto vise une étape inconnue : ${g}`);
+				fail(`step ${step.id}: goto points to an unknown step: ${g}`);
 		}
 	}
 	return { steps };
@@ -111,21 +109,20 @@ export function firstStep(process: Process): Progress {
 
 export function findStep(process: Process, id: string): Step {
 	const step = process.steps.find((s) => s.id === id);
-	if (!step) throw new ProcessError(`étape inconnue dans le processus : ${id}`);
+	if (!step) throw new ProcessError(`unknown step in the process: ${id}`);
 	return step;
 }
 
 function assertActive(progress: Progress): void {
 	if (progress.status === "blocked") {
 		throw new ProcessError(
-			`la tâche est bloquée après ${progress.failed_reviews} reviews en échec : le développeur doit décider s'il continue`,
+			`the task is blocked after ${progress.failed_reviews} failed reviews: the developer must decide whether to continue`,
 		);
 	}
-	if (progress.status === "done")
-		throw new ProcessError("la tâche est terminée");
+	if (progress.status === "done") throw new ProcessError("the task is done");
 }
 
-/** Clôt l'étape courante avec son résultat et calcule la suite. */
+/** Closes the current step with its outcome and works out what comes next. */
 export function advance(
 	process: Process,
 	progress: Progress,
@@ -145,9 +142,7 @@ export function advance(
 	}
 
 	if (!step.on_fail) {
-		throw new ProcessError(
-			`l'étape ${step.id} ne peut pas échouer : elle n'a pas de on_fail`,
-		);
+		throw new ProcessError(`step ${step.id} cannot fail: it has no on_fail`);
 	}
 	const failed_reviews =
 		progress.failed_reviews + (step.type === "reviews" ? 1 : 0);
@@ -155,14 +150,14 @@ export function advance(
 	return { step: step.on_fail, status, failed_reviews };
 }
 
-/** Le développeur décide de continuer après le récap des reviews en échec. */
+/** The developer decides to continue after the failed reviews summary. */
 export function resume(progress: Progress): Progress {
 	if (progress.status !== "blocked")
-		throw new ProcessError("la tâche n'est pas bloquée");
+		throw new ProcessError("the task is not blocked");
 	return { step: progress.step, status: "active", failed_reviews: 0 };
 }
 
-/** Renvoie vers une étape listée dans le goto de l'étape courante. */
+/** Sends the task to a step listed in the current step's goto. */
 export function goTo(
 	process: Process,
 	progress: Progress,
@@ -171,10 +166,10 @@ export function goTo(
 	assertActive(progress);
 	const step = findStep(process, progress.step);
 	if (!step.goto)
-		throw new ProcessError(`l'étape ${step.id} n'accepte pas de goto`);
+		throw new ProcessError(`step ${step.id} does not accept goto`);
 	if (!step.goto.includes(target)) {
 		throw new ProcessError(
-			`depuis ${step.id} : goto possible vers ${step.goto.join(", ")}, pas vers ${target}`,
+			`from ${step.id}: goto can target ${step.goto.join(", ")}, not ${target}`,
 		);
 	}
 	return {
@@ -184,7 +179,7 @@ export function goTo(
 	};
 }
 
-/** Renvoie à l'étape agent qui précède l'étape courante (retours à une validation). */
+/** Sends the task back to the agent step before the current one (feedback at a validation). */
 export function returnTo(process: Process, progress: Progress): Progress {
 	assertActive(progress);
 	const index = process.steps.findIndex((s) => s.id === progress.step);
@@ -194,7 +189,7 @@ export function returnTo(process: Process, progress: Progress): Progress {
 		.find((s) => s.type === "agent");
 	if (!previous) {
 		throw new ProcessError(
-			`aucune étape agent avant ${progress.step} : rien à qui renvoyer les retours`,
+			`no agent step before ${progress.step}: nowhere to send the feedback`,
 		);
 	}
 	return {

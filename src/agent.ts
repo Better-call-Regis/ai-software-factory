@@ -11,11 +11,11 @@ export class AgentError extends Error {
 	override name = "AgentError";
 }
 
-/** Lit un fichier d'agent : en-tête YAML (name, role, …) puis le prompt en Markdown. */
+/** Reads an agent file: YAML header (name, role, …), then the Markdown prompt. */
 export function readAgent(file: string): Agent {
 	const text = readFileSync(file, "utf8");
 	const match = text.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
-	if (!match) throw new AgentError(`${file} : en-tête YAML manquant`);
+	if (!match) throw new AgentError(`${file}: missing YAML header`);
 	let meta: Record<string, unknown>;
 	try {
 		meta = (Bun.YAML.parse(match[1] as string) ?? {}) as Record<
@@ -24,12 +24,12 @@ export function readAgent(file: string): Agent {
 		>;
 	} catch (e) {
 		throw new AgentError(
-			`${file} : en-tête YAML invalide (${(e as Error).message})`,
+			`${file}: invalid YAML header (${(e as Error).message})`,
 		);
 	}
 	for (const key of ["name", "role"]) {
 		if (typeof meta[key] !== "string") {
-			throw new AgentError(`${file} : ${key} est obligatoire dans l'en-tête`);
+			throw new AgentError(`${file}: ${key} is required in the header`);
 		}
 	}
 	return {

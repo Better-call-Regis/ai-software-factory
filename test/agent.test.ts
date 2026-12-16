@@ -3,27 +3,27 @@ import { join } from "node:path";
 import { AgentError, readAgent } from "../src/agent";
 import { tmp, writeTree } from "./helpers";
 
-test("readAgent sépare l'en-tête du prompt", () => {
+test("readAgent splits the header from the prompt", () => {
 	const dir = tmp();
 	writeTree(dir, {
 		"builder.md":
-			"---\nname: builder\nrole: Implémente\nmodel: opus\n---\nTu implémentes.\n",
+			"---\nname: builder\nrole: Implements\nmodel: opus\n---\nYou implement.\n",
 	});
 	expect(readAgent(join(dir, "builder.md"))).toEqual({
 		name: "builder",
-		role: "Implémente",
-		meta: { name: "builder", role: "Implémente", model: "opus" },
-		prompt: "Tu implémentes.",
+		role: "Implements",
+		meta: { name: "builder", role: "Implements", model: "opus" },
+		prompt: "You implement.",
 	});
 });
 
-test("readAgent exige un en-tête avec name et role", () => {
+test("readAgent requires a header with name and role", () => {
 	const dir = tmp();
 	writeTree(dir, {
-		"a.md": "Pas d'en-tête\n",
+		"a.md": "No header\n",
 		"b.md": "---\nname: b\n---\nx\n",
 	});
 	expect(() => readAgent(join(dir, "a.md"))).toThrow(AgentError);
-	expect(() => readAgent(join(dir, "a.md"))).toThrow(/en-tête YAML manquant/);
-	expect(() => readAgent(join(dir, "b.md"))).toThrow(/role est obligatoire/);
+	expect(() => readAgent(join(dir, "a.md"))).toThrow(/missing YAML header/);
+	expect(() => readAgent(join(dir, "b.md"))).toThrow(/role is required/);
 });

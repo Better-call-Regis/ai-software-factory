@@ -6,7 +6,7 @@ export function tmp(prefix = "factory-test-"): string {
 	return mkdtempSync(join(tmpdir(), prefix));
 }
 
-/** Écrit un arbre de fichiers : { "a/b.txt": "contenu" }. */
+/** Writes a file tree: { "a/b.txt": "content" }. */
 export function writeTree(root: string, files: Record<string, string>): void {
 	for (const [rel, content] of Object.entries(files)) {
 		const path = join(root, rel);
@@ -18,12 +18,12 @@ export function writeTree(root: string, files: Record<string, string>): void {
 export function git(cwd: string, ...args: string[]): string {
 	const proc = Bun.spawnSync(["git", ...args], { cwd });
 	if (proc.exitCode !== 0) {
-		throw new Error(`git ${args.join(" ")} : ${proc.stderr.toString()}`);
+		throw new Error(`git ${args.join(" ")}: ${proc.stderr.toString()}`);
 	}
 	return proc.stdout.toString().trim();
 }
 
-/** Crée un repo git avec un premier commit sur main et les fichiers donnés. */
+/** Creates a git repo with a first commit on main holding the given files. */
 export function initRepo(
 	dir: string,
 	files: Record<string, string> = {},
@@ -39,7 +39,7 @@ export function initRepo(
 	return dir;
 }
 
-/** Projet factory de test : repo git "demo" avec sa config, et un FACTORY_HOME vide. */
+/** Test factory project: git repo "demo" with its config, and an empty FACTORY_HOME. */
 export function demoProject(
 	files: Record<string, string> = {},
 	executables: string[] = [],
