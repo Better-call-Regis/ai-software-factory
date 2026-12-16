@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { init } from "../src/commands/init";
-import { SKILL_CONTENT } from "../src/embedded";
+import { EMBEDDED_SKILLS } from "../src/embedded";
 import {
 	defaultBranch,
 	detectBootstrap,
@@ -97,15 +97,29 @@ describe("init prompt", () => {
 });
 
 describe("installSkill", () => {
-	test("installs the skill at user level, then keeps it up to date", () => {
+	test("installs every skill at user level, then keeps them up to date", () => {
 		const claude = tmp();
-		const file = join(claude, "skills/factory/SKILL.md");
+		const file = (rel: string) => join(claude, "skills", rel);
 		expect(installSkill(claude)).toBe("installed");
-		expect(readFileSync(file, "utf8")).toBe(SKILL_CONTENT);
+		for (const [rel, content] of Object.entries(EMBEDDED_SKILLS)) {
+			expect(readFileSync(file(rel), "utf8")).toBe(content);
+		}
 		expect(installSkill(claude)).toBe("up to date");
-		writeFileSync(file, "old version");
+		writeFileSync(file("factory/SKILL.md"), "old version");
 		expect(installSkill(claude)).toBe("updated");
-		expect(readFileSync(file, "utf8")).toBe(SKILL_CONTENT);
+		expect(readFileSync(file("factory/SKILL.md"), "utf8")).toBe(
+			EMBEDDED_SKILLS["factory/SKILL.md"],
+		);
+	});
+
+	test("an install that misses only some skills counts as updated", () => {
+		const claude = tmp();
+		installSkill(claude);
+		rmSync(join(claude, "skills/factory-spec-format"), { recursive: true });
+		expect(installSkill(claude)).toBe("updated");
+		expect(
+			existsSync(join(claude, "skills/factory-spec-format/SKILL.md")),
+		).toBe(true);
 	});
 });
 

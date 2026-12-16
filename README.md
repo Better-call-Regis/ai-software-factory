@@ -119,6 +119,15 @@ preset: null # default preset; see below
 
 `.factory/control.sh` is your control script: it runs your fast checks (lint, unit tests) and gets `--all` for the full test suite at the review step. It runs in the main worktree with these variables: `FACTORY_PROJECT`, `FACTORY_BRANCH`, `FACTORY_STEP`, `FACTORY_TASK_DIR` and `FACTORY_WORKTREES` (colon-separated).
 
+## Specs
+
+factory follows your project's spec format: the `spec` agent reads the specs already in your specs folder and writes the same way. If the project has no spec yet, the agent uses the `factory-spec-format` skill, installed by `factory --init`:
+
+- one folder per task, named after the branch: `feat/pdf-export` gives `specs/feat-pdf-export/`;
+- `spec.md` (problem, users, goals, non-goals, acceptance criteria `AC-1`, `AC-2`…, edge cases, open questions), `plan.md` (tasks and tests citing the ACs, with a traceability table) and `test-plan.md` (manual checks `TP-1`, `TP-2`… citing the ACs).
+
+Once the first spec is written, later tasks follow it like any project format.
+
 ## Presets
 
 A preset changes the process, the reviews or the agent prompts. It is a folder with any of `process.yaml`, `reviews.yaml` and `agents/<name>.md`; every missing file falls back to the default preset.
@@ -139,6 +148,7 @@ A git preset is cloned into `~/.factory/presets/<name>`; adding it again pulls t
 | `~/.factory/reports/`                      | Step reports: control output, reviews |
 | `~/.factory/presets/`                      | Presets added from git                |
 | `~/.claude/skills/factory/`                | The Claude Code skill                 |
+| `~/.claude/skills/factory-spec-format/`    | The default spec format               |
 
 Set `FACTORY_HOME` to move `~/.factory`.
 
@@ -153,7 +163,7 @@ rm ~/.local/bin/factory
 ```
 
 ```bash
-rm -rf ~/.claude/skills/factory ~/.factory
+rm -rf ~/.claude/skills/factory ~/.claude/skills/factory-spec-format ~/.factory
 ```
 
 The second command also deletes open tasks and their worktrees: remove worktrees first with `git worktree prune` in your repos if you remove `~/.factory` while tasks are open.

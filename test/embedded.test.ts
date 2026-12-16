@@ -3,8 +3,8 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
 	EMBEDDED_PRESET,
+	EMBEDDED_SKILLS,
 	materializePreset,
-	SKILL_CONTENT,
 } from "../src/embedded";
 import { defaultPresetDir } from "../src/preset";
 import { tmp } from "./helpers";
@@ -29,7 +29,7 @@ describe("files embedded in the binary", () => {
 
 	test("skill and agents start with a standard YAML front matter", () => {
 		const docs = {
-			"skill/factory/SKILL.md": SKILL_CONTENT,
+			...EMBEDDED_SKILLS,
 			...Object.fromEntries(
 				Object.entries(EMBEDDED_PRESET).filter(([rel]) => rel.endsWith(".md")),
 			),
@@ -42,16 +42,34 @@ describe("files embedded in the binary", () => {
 		}
 	});
 
-	test("the skill description has no angle brackets, which Claude Code escapes", () => {
-		const description = SKILL_CONTENT.match(/^description: (.*)$/m)?.[1];
-		expect(description).toBeDefined();
-		expect(description).not.toMatch(/[<>]/);
+	test("skill descriptions have no angle brackets, which Claude Code escapes", () => {
+		for (const [rel, content] of Object.entries(EMBEDDED_SKILLS)) {
+			const description = content.match(/^description: (.*)$/m)?.[1];
+			expect({ rel, description }).toEqual({
+				rel,
+				description: expect.not.stringMatching(/[<>]/),
+			});
+		}
 	});
 
-	test("the embedded skill is the repo's", () => {
-		expect(SKILL_CONTENT).toBe(
-			readFileSync(join(ROOT, "skill/factory/SKILL.md"), "utf8"),
-		);
+	test("the embedded skills are all the repo's skills, unchanged", () => {
+		const dir = join(ROOT, "skill");
+		expect(Object.keys(EMBEDDED_SKILLS).sort()).toEqual(files(dir).sort());
+		for (const [rel, content] of Object.entries(EMBEDDED_SKILLS)) {
+			expect(content).toBe(readFileSync(join(dir, rel), "utf8"));
+		}
+	});
+
+	test("the spec agent uses the spec format skill only for a project without specs", () => {
+		const spec = EMBEDDED_PRESET["agents/spec.md"];
+		expect(spec).toContain("factory-spec-format");
+		expect(spec).toMatch(/no spec yet/);
+		for (const agent of [
+			"agents/planner.md",
+			"agents/test-planner.md",
+		] as const) {
+			expect(EMBEDDED_PRESET[agent]).toContain("factory-spec-format");
+		}
 	});
 
 	test("materializePreset writes the preset to disk and repairs a changed file", () => {

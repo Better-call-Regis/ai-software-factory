@@ -14,10 +14,13 @@ import testPlanner from "../presets/default/agents/test-planner.md" with {
 import processYaml from "../presets/default/process.yaml" with { type: "text" };
 import reviewsYaml from "../presets/default/reviews.yaml" with { type: "text" };
 import skill from "../skill/factory/SKILL.md" with { type: "text" };
+import specFormat from "../skill/factory-spec-format/SKILL.md" with {
+	type: "text",
+};
 
 /**
- * The default preset and the skill, embedded in the compiled binary.
- * A test checks that this list matches the repo's files.
+ * The default preset and the skills, embedded in the compiled binary.
+ * A test checks that these lists match the repo's files.
  */
 export const EMBEDDED_PRESET = {
 	"process.yaml": processYaml,
@@ -29,7 +32,11 @@ export const EMBEDDED_PRESET = {
 	"agents/pr.md": pr,
 } satisfies Record<string, string>;
 
-export const SKILL_CONTENT: string = skill;
+/** Claude Code skills, keyed by their path under `skills/`. */
+export const EMBEDDED_SKILLS = {
+	"factory/SKILL.md": skill,
+	"factory-spec-format/SKILL.md": specFormat,
+} satisfies Record<string, string>;
 
 /** Writes the embedded preset to `dir` (missing or changed files only) and returns `dir`. */
 export function materializePreset(dir: string): string {

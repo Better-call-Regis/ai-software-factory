@@ -168,5 +168,5 @@ Worktrees start from the base branch: the config and the control script must be 
 
 ## Done
 
-The factory skill is ${info.skill} at Claude Code user level. Tell the developer they can start a task with \`/factory "<request>"\`.`;
+The factory skills (\`factory\` and \`factory-spec-format\`) are ${info.skill} at Claude Code user level. Tell the developer they can start a task with \`/factory "<request>"\`.`;
 }
