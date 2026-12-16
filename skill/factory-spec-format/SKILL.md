@@ -121,6 +121,7 @@ The chosen solution in a few paragraphs, and the alternatives set aside, with wh
 Rules:
 
 - Every AC appears in the traceability table. An AC with no automated test says it is covered by the test plan.
+- The tests listed here are written first, failing, by the `tests` step, before any code.
 - Check paths against the code, and flag new files as new.
 - The builder ticks tasks as it goes.
 

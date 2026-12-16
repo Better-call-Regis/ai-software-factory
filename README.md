@@ -1,6 +1,6 @@
 # factory: Local Software Factory
 
-`factory` takes a feature request through a full process, from spec to pull request, with Claude Code doing the work. You type `/factory "add a PDF export"` in Claude Code; factory writes the spec, waits for your approval, plans, builds, runs your tests and code reviews, prepares a test plan for you, and opens the PRs.
+`factory` takes a feature request through a full process, from spec to pull request, with Claude Code doing the work. You type `/factory "add a PDF export"` in Claude Code; factory writes the spec, waits for your approval, plans, writes the failing tests, builds, runs your tests and code reviews, prepares a test plan for you, and opens the PRs.
 
 The `factory` CLI holds the process, the state, the git worktrees and the gates. A Claude Code skill teaches Claude the loop. Everything runs on your machine, in your repos.
 
@@ -76,7 +76,8 @@ To resume after closing Claude Code, ask Claude to resume the factory task, or r
 | `spec-validation` | human   | You approve or give feedback                                             |
 | `plan`            | agent   | Writes the implementation plan                                           |
 | `plan-validation` | human   | You approve or give feedback                                             |
-| `build`           | agent   | Implements the plan, with tests                                          |
+| `tests`           | agent   | Writes the failing tests of the plan, before any code (TDD)              |
+| `build`           | agent   | Writes the code until the failing tests pass                             |
 | `control`         | script  | Runs `.factory/control.sh`; on failure, back to `build` with the report  |
 | `reviews`         | reviews | Runs the full tests and `/code-review high`; on failure, back to `build` |
 | `test-plan`       | agent   | Writes the test plan you will follow by hand                             |

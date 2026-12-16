@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { DEFAULT_PRESET_DIR, PresetError, resolvePreset } from "../src/preset";
-import { parseProcess } from "../src/process";
+import { advance, parseProcess, returnTo } from "../src/process";
 import { tmp, writeTree } from "./helpers";
 
 const home = tmp();
@@ -18,6 +18,7 @@ describe("resolvePreset", () => {
 			"pr",
 			"spec",
 			"test-planner",
+			"test-writer",
 		]);
 	});
 
@@ -65,6 +66,7 @@ describe("default preset", () => {
 			"spec-validation",
 			"plan",
 			"plan-validation",
+			"tests",
 			"build",
 			"control",
 			"reviews",
@@ -75,6 +77,35 @@ describe("default preset", () => {
 		for (const step of process.steps.filter((s) => s.type === "agent")) {
 			expect(preset.agents[step.target]).toBeDefined();
 		}
+	});
+
+	test("validations send feedback back to their document, and approved plans go to the TDD tests", async () => {
+		const preset = resolvePreset(null, "/project", home);
+		const process = parseProcess(
+			await Bun.file(preset.process).text(),
+			preset.process,
+		);
+		const at = (step: string) =>
+			({ step, status: "active", failed_reviews: 0 }) as const;
+		expect(returnTo(process, at("spec-validation")).step).toBe("spec");
+		expect(returnTo(process, at("plan-validation")).step).toBe("plan");
+		expect(advance(process, at("plan-validation"), "ok", 15).step).toBe(
+			"tests",
+		);
+		expect(advance(process, at("tests"), "ok", 15).step).toBe("build");
+		const tests = process.steps.find((s) => s.id === "tests");
+		expect(tests).toMatchObject({ type: "agent", target: "test-writer" });
+	});
+
+	test("the test writer writes failing tests first, and the builder keeps them", async () => {
+		const preset = resolvePreset(null, "/project", home);
+		const writer = await Bun.file(
+			preset.agents["test-writer"] as string,
+		).text();
+		expect(writer).toMatch(/fail/);
+		expect(writer).toMatch(/no production code/i);
+		const builder = await Bun.file(preset.agents.builder as string).text();
+		expect(builder).toMatch(/make the failing tests pass/i);
 	});
 
 	test("each agent has a header with name and role", async () => {

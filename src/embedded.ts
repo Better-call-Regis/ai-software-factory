@@ -11,6 +11,9 @@ import spec from "../presets/default/agents/spec.md" with { type: "text" };
 import testPlanner from "../presets/default/agents/test-planner.md" with {
 	type: "text",
 };
+import testWriter from "../presets/default/agents/test-writer.md" with {
+	type: "text",
+};
 import processYaml from "../presets/default/process.yaml" with { type: "text" };
 import reviewsYaml from "../presets/default/reviews.yaml" with { type: "text" };
 import skill from "../skill/factory/SKILL.md" with { type: "text" };
@@ -27,6 +30,7 @@ export const EMBEDDED_PRESET = {
 	"reviews.yaml": reviewsYaml,
 	"agents/spec.md": spec,
 	"agents/planner.md": planner,
+	"agents/test-writer.md": testWriter,
 	"agents/builder.md": builder,
 	"agents/test-planner.md": testPlanner,
 	"agents/pr.md": pr,

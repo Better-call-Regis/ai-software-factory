@@ -9,6 +9,8 @@ steps:
     agent: planner
   - id: plan-validation
     human: approve
+  - id: tests
+    agent: test-writer # TDD: the failing tests, before any code
   - id: build
     agent: builder
   - id: control
