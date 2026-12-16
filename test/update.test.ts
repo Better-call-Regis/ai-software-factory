@@ -1,0 +1,138 @@
+import { describe, expect, test } from "bun:test";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { installSkill } from "../src/skill";
+import {
+	compareVersions,
+	latestSource,
+	latestVersion,
+	outdatedSkills,
+	updateNotice,
+} from "../src/update";
+import { tmp } from "./helpers";
+
+describe("compareVersions", () => {
+	test.each([
+		["0.1.0", "0.1.0", 0],
+		["0.2.0", "0.1.0", 1],
+		["0.1.0", "0.1.1", -1],
+		["v1.0.0", "0.9.9", 1],
+		["0.10.0", "0.9.0", 1],
+	])("%p against %p gives %p", (a, b, expected) => {
+		expect(compareVersions(a, b)).toBe(expected);
+	});
+});
+
+describe("outdatedSkills", () => {
+	test("is empty when the skills were never installed", () => {
+		expect(outdatedSkills(tmp())).toEqual([]);
+	});
+
+	test("is empty when every installed skill matches the CLI's", () => {
+		const claude = tmp();
+		installSkill(claude);
+		expect(outdatedSkills(claude)).toEqual([]);
+	});
+
+	test("names the skills that changed or are missing", () => {
+		const claude = tmp();
+		installSkill(claude);
+		writeFileSync(join(claude, "skills/factory/SKILL.md"), "old");
+		rmSync(join(claude, "skills/factory-spec-format"), { recursive: true });
+		expect(outdatedSkills(claude)).toEqual(["factory", "factory-spec-format"]);
+	});
+});
+
+describe("latestVersion", () => {
+	const DAY = 24 * 60 * 60 * 1000;
+
+	test("asks GitHub once, then reads the cache for a day", () => {
+		const home = tmp();
+		let calls = 0;
+		const fetch = () => {
+			calls++;
+			return "0.2.0";
+		};
+		expect(latestVersion(home, fetch, 1000)).toBe("0.2.0");
+		expect(latestVersion(home, fetch, 1000 + DAY - 1)).toBe("0.2.0");
+		expect(calls).toBe(1);
+		expect(latestVersion(home, fetch, 1000 + DAY)).toBe("0.2.0");
+		expect(calls).toBe(2);
+		expect(existsSync(join(home, "update-check.json"))).toBe(true);
+	});
+
+	test("caches a failed check too, so an offline machine is not slowed down", () => {
+		const home = tmp();
+		let calls = 0;
+		const fetch = () => {
+			calls++;
+			return null;
+		};
+		expect(latestVersion(home, fetch, 0)).toBeNull();
+		expect(latestVersion(home, fetch, 10)).toBeNull();
+		expect(calls).toBe(1);
+	});
+
+	test("ignores an unreadable cache", () => {
+		const home = tmp();
+		writeFileSync(join(home, "update-check.json"), "{oops");
+		expect(latestVersion(home, () => "0.3.0", 0)).toBe("0.3.0");
+		expect(
+			JSON.parse(readFileSync(join(home, "update-check.json"), "utf8")).latest,
+		).toBe("0.3.0");
+	});
+});
+
+describe("latestSource", () => {
+	test("FACTORY_LATEST_VERSION replaces the GitHub check", () => {
+		expect(latestSource({ FACTORY_LATEST_VERSION: "v0.4.0" })?.()).toBe(
+			"0.4.0",
+		);
+	});
+
+	test("FACTORY_UPDATE_CHECK=off turns the check off", () => {
+		expect(latestSource({ FACTORY_UPDATE_CHECK: "off" })).toBeNull();
+	});
+});
+
+describe("updateNotice", () => {
+	test("says nothing when everything is up to date", () => {
+		expect(
+			updateNotice({ current: "0.1.0", latest: "0.1.0", skills: [] }),
+		).toBeNull();
+		expect(
+			updateNotice({ current: "0.2.0", latest: "0.1.0", skills: [] }),
+		).toBeNull();
+		expect(
+			updateNotice({ current: "0.1.0", latest: null, skills: [] }),
+		).toBeNull();
+	});
+
+	test("announces a new CLI version", () => {
+		expect(
+			updateNotice({ current: "0.1.0", latest: "0.2.0", skills: [] }),
+		).toBe(
+			"> **Update available:** factory 0.2.0 (installed: 0.1.0). Run `factory update`.",
+		);
+	});
+
+	test("announces outdated skills", () => {
+		expect(
+			updateNotice({
+				current: "0.1.0",
+				latest: "0.1.0",
+				skills: ["factory", "factory-spec-format"],
+			}),
+		).toBe(
+			"> **Update available:** skills factory, factory-spec-format. Run `factory update`.",
+		);
+	});
+
+	test("announces both on one line", () => {
+		expect(
+			updateNotice({ current: "0.1.0", latest: "0.2.0", skills: ["factory"] }),
+		).toBe(
+			"> **Update available:** factory 0.2.0 (installed: 0.1.0), skills factory. Run `factory update`.",
+		);
+	});
+});

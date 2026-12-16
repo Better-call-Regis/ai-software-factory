@@ -29,6 +29,10 @@ bun run build:all   # macOS and Linux, arm64 and x64
 
 The default preset and the skill are embedded in the binary (`src/embedded.ts`). On first use the binary writes the preset to `~/.factory/cache/default-preset-<version>/`.
 
+## Update check
+
+Every command but `--version` and `update` prints a notice on its first line when a newer release is out (asked with `gh api` at most once a day, cached in `~/.factory/update-check.json`) or when the installed skills differ from the CLI's. Tests set `FACTORY_LATEST_VERSION` so they never call GitHub; `FACTORY_UPDATE_CHECK=off` turns the check off.
+
 ## Release
 
 1. Set the version in `package.json` and commit.

@@ -9,10 +9,17 @@ import { init } from "./commands/init";
 import { start } from "./commands/start";
 import { status } from "./commands/status";
 import { step } from "./commands/step";
+import { realUpdateDeps, update } from "./commands/update";
 import { loadConfig } from "./config";
 import { claudeDir } from "./skill";
 import { factoryHome, listTasks } from "./state";
 import { type Ctx, isInside } from "./task";
+import {
+	latestSource,
+	latestVersion,
+	outdatedSkills,
+	updateNotice,
+} from "./update";
 
 const USAGE = `Usage:
   factory --init [--project]                     sets up the project (runs by itself when no config is found)
@@ -23,6 +30,7 @@ const USAGE = `Usage:
   factory approve [--branch <name>]              approves the human step, or continues a blocked task
   factory feedback "<text>" [--goto <step>]      passes on the developer's feedback
   factory status                                 lists open tasks
+  factory update                                 updates the CLI and the skills to the latest release
   factory --version`;
 
 /** Commands that start the init when no config is found. */
@@ -45,6 +53,7 @@ function args(argv: string[]) {
 			goto: { type: "string" },
 			pr: { type: "string", multiple: true },
 			project: { type: "boolean" },
+			skills: { type: "boolean" },
 		},
 	});
 }
@@ -80,9 +89,28 @@ function runInit(ctx: Ctx, project: boolean, reason?: string): number {
 	}
 }
 
+/** Commands that print no update notice. */
+const NO_NOTICE = ["--version", "-v", "update"];
+
+/** Prints the update notice, if any, as the first line of the output. */
+function printUpdateNotice(home: string): void {
+	try {
+		const source = latestSource();
+		const notice = updateNotice({
+			current: pkg.version,
+			latest: source ? latestVersion(home, source) : null,
+			skills: outdatedSkills(claudeDir()),
+		});
+		if (notice) process.stdout.write(`${notice}\n\n`);
+	} catch {
+		// an update check never blocks a command
+	}
+}
+
 export function main(argv: string[]): number {
 	const [command, ...rest] = argv;
 	const ctx: Ctx = { cwd: process.cwd(), home: factoryHome() };
+	if (!NO_NOTICE.includes(command ?? "")) printUpdateNotice(ctx.home);
 	const print = (text: string) => {
 		process.stdout.write(text);
 		return 0;
@@ -113,6 +141,17 @@ export function main(argv: string[]): number {
 					);
 				return print(addPreset(ctx, source));
 			}
+			case "update":
+				return print(
+					update(
+						realUpdateDeps(
+							pkg.version,
+							claudeDir(),
+							latestSource() ?? (() => null),
+						),
+						{ skillsOnly: args(rest).values.skills ?? false },
+					),
+				);
 			case "status":
 				return print(status(loadConfig(ctx.cwd), ctx.home));
 			case "start": {

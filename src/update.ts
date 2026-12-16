@@ -1,0 +1,101 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { EMBEDDED_SKILLS } from "./embedded";
+
+export const REPO = "diagngrow/ai-software-factory";
+const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
+
+/** Compares two x.y.z versions, with or without a leading "v": 1, 0 or -1. */
+export function compareVersions(a: string, b: string): number {
+	const parts = (v: string) =>
+		v
+			.replace(/^v/, "")
+			.split(".")
+			.map((n) => Number.parseInt(n, 10) || 0);
+	const [x, y] = [parts(a), parts(b)];
+	for (let i = 0; i < Math.max(x.length, y.length); i++) {
+		const d = (x[i] ?? 0) - (y[i] ?? 0);
+		if (d !== 0) return d > 0 ? 1 : -1;
+	}
+	return 0;
+}
+
+/** Names of installed skills that differ from the CLI's; empty when the skills were never installed. */
+export function outdatedSkills(claude: string): string[] {
+	const skills = Object.entries(EMBEDDED_SKILLS).map(([rel, content]) => ({
+		name: dirname(rel),
+		file: join(claude, "skills", rel),
+		content,
+	}));
+	if (!skills.some((s) => existsSync(s.file))) return [];
+	return skills
+		.filter(
+			(s) => !existsSync(s.file) || readFileSync(s.file, "utf8") !== s.content,
+		)
+		.map((s) => s.name);
+}
+
+export type LatestFetch = () => string | null;
+
+/** Latest released version, asked at most once a day; the answer, even a failure, is cached in `<home>/update-check.json`. */
+export function latestVersion(
+	home: string,
+	fetch: LatestFetch,
+	now = Date.now(),
+): string | null {
+	const file = join(home, "update-check.json");
+	try {
+		const cache = JSON.parse(readFileSync(file, "utf8"));
+		if (now - cache.checked_at < CHECK_EVERY_MS) return cache.latest ?? null;
+	} catch {
+		// no cache, or unreadable: check again
+	}
+	const latest = fetch();
+	mkdirSync(home, { recursive: true });
+	writeFileSync(file, JSON.stringify({ checked_at: now, latest }));
+	return latest;
+}
+
+/** Latest release on GitHub, through the GitHub CLI (the repo may be private); null when it cannot tell. */
+export function githubLatest(): string | null {
+	try {
+		const proc = Bun.spawnSync(
+			["gh", "api", `repos/${REPO}/releases/latest`, "--jq", ".tag_name"],
+			{ timeout: 3000, stderr: "ignore" },
+		);
+		const tag = proc.stdout.toString().trim();
+		return proc.exitCode === 0 && /^v?\d+\.\d+\.\d+$/.test(tag)
+			? tag.replace(/^v/, "")
+			: null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Where the latest version comes from: FACTORY_LATEST_VERSION when set (tests),
+ * none when FACTORY_UPDATE_CHECK=off, GitHub otherwise.
+ */
+export function latestSource(
+	env: Record<string, string | undefined> = process.env,
+): LatestFetch | null {
+	if (env.FACTORY_UPDATE_CHECK === "off") return null;
+	const forced = env.FACTORY_LATEST_VERSION;
+	if (forced) return () => forced.replace(/^v/, "");
+	return githubLatest;
+}
+
+/** The first-line notice, or null when nothing needs updating. */
+export function updateNotice(info: {
+	current: string;
+	latest: string | null;
+	skills: string[];
+}): string | null {
+	const parts: string[] = [];
+	if (info.latest && compareVersions(info.latest, info.current) > 0) {
+		parts.push(`factory ${info.latest} (installed: ${info.current})`);
+	}
+	if (info.skills.length > 0) parts.push(`skills ${info.skills.join(", ")}`);
+	if (parts.length === 0) return null;
+	return `> **Update available:** ${parts.join(", ")}. Run \`factory update\`.`;
+}

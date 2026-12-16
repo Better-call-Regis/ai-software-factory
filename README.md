@@ -97,6 +97,7 @@ You rarely type these yourself: Claude does, through the skill. They are useful 
 | `factory feedback "<text>" [--goto <step>]`    | Passes on your feedback                                      |
 | `factory status`                               | Lists open tasks, for this project or for all projects       |
 | `factory add-preset <folder or git URL>`       | Adds a preset and selects it for the project                 |
+| `factory update`                               | Updates the CLI and the skills to the latest release         |
 
 Every command prints Markdown with a YAML header, readable by you and by Claude.
 
@@ -154,7 +155,13 @@ Set `FACTORY_HOME` to move `~/.factory`.
 
 ## Update and uninstall
 
-To update, download the new binary in place of the old one, then run `factory --init` in a project to update the skill.
+When a new release or newer skills are out, every `factory` command says so on its first line, and Claude offers to update. To update yourself:
+
+```bash
+factory update
+```
+
+It downloads the latest release with the GitHub CLI, checks it, replaces the binary and updates the skills. factory checks for a new release at most once a day; set `FACTORY_UPDATE_CHECK=off` to turn the check off.
 
 To uninstall:
 

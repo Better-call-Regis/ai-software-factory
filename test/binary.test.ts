@@ -43,6 +43,7 @@ describe("compiled binary", () => {
 			...(process.env as Record<string, string>),
 			FACTORY_HOME: home,
 			FACTORY_CLAUDE_DIR: join(home, "claude"),
+			FACTORY_LATEST_VERSION: pkg.version,
 		};
 		delete env.CLAUDECODE;
 		Object.assign(env, extra);

@@ -36,6 +36,10 @@ Start again with the next output until `status: done`.
 - At the `pr` step, open one PR per repo listed under "Changed repos", to the base branch given, with your own tools (for example `gh pr create`). Each PR links to the others. Then run `factory done --pr <url> --pr <url>`, in the order of the list.
 - When the task is done, give the developer the PR links.
 
+## Updates
+
+When the first line of a `factory` output starts with `> **Update available:**`, a new CLI release or newer skills are out. Tell the developer what the line says and offer to update. If they agree, run `factory update`: it replaces the CLI with the latest release and updates the skills. Report what it changed, then carry on with `factory step`. If they decline, carry on without updating. Ask once per session.
+
 ## Resume a task
 
 After a closed session: `factory status` lists open tasks, then `factory step --branch <name>` gives back the step where the task stopped. `factory step` changes nothing: call it as often as you need.

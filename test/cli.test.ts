@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import pkg from "../package.json";
+import { installSkill } from "../src/skill";
 import { createTask } from "../src/state";
 import { demoProject, tmp, writeTree } from "./helpers";
 
@@ -15,6 +18,8 @@ function run(
 		...process.env,
 		FACTORY_HOME: home,
 		FACTORY_CLAUDE_DIR: join(home, "claude"),
+		// No GitHub call in tests: the latest release is the running version.
+		FACTORY_LATEST_VERSION: pkg.version,
 		...extra,
 	};
 	if (!("CLAUDECODE" in extra)) delete env.CLAUDECODE;
@@ -274,5 +279,64 @@ describe("factory --init", () => {
 		});
 		expect(r.code).toBe(1);
 		expect(r.err).toContain("cannot start Claude Code (/absent/claude)");
+	});
+});
+
+describe("update notice", () => {
+	const NOTICE =
+		"> **Update available:** factory 9.9.9 (installed: " +
+		pkg.version +
+		"). Run `factory update`.\n\n";
+
+	test("a newer release shows on the first line, before the header", () => {
+		const r = run(["status"], project(), tmp(), {
+			FACTORY_LATEST_VERSION: "9.9.9",
+		});
+		expect(r.code).toBe(0);
+		expect(r.out.startsWith(`${NOTICE}---\nproject: demo\n`)).toBe(true);
+	});
+
+	test("outdated skills show on the first line", () => {
+		const home = tmp();
+		installSkill(join(home, "claude"));
+		writeFileSync(join(home, "claude/skills/factory/SKILL.md"), "old");
+		const r = run(["status"], project(), home);
+		expect(r.out.split("\n")[0]).toBe(
+			"> **Update available:** skills factory. Run `factory update`.",
+		);
+	});
+
+	test("shows even when the command fails", () => {
+		const r = run(["step"], project(), tmp(), {
+			FACTORY_LATEST_VERSION: "9.9.9",
+		});
+		expect(r.code).toBe(1);
+		expect(r.out).toBe(NOTICE);
+	});
+
+	test("--version and update print no notice", () => {
+		const r = run(["--version"], tmp(), tmp(), {
+			FACTORY_LATEST_VERSION: "9.9.9",
+		});
+		expect(r.out).toBe(`${pkg.version}\n`);
+	});
+});
+
+describe("factory update", () => {
+	test("with an up-to-date CLI, installs the skills", () => {
+		const home = tmp();
+		const r = run(["update"], tmp(), home);
+		expect(r.code).toBe(0);
+		expect(r.out).toContain("cli: up to date");
+		expect(r.out).toContain("skills: installed");
+		expect(r.out).toContain("factory step");
+	});
+
+	test("run from source, says to pull instead of replacing anything", () => {
+		const r = run(["update"], tmp(), tmp(), {
+			FACTORY_LATEST_VERSION: "9.9.9",
+		});
+		expect(r.code).toBe(0);
+		expect(r.out).toContain("cli: from source");
 	});
 });
