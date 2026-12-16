@@ -2,7 +2,7 @@
 
 `factory` fait passer une demande de fonctionnalité par un processus complet, de la spec à la PR, piloté depuis Claude Code. Le CLI tient le processus, l'état, les worktrees et les gates ; un skill apprend la boucle à Claude Code.
 
-Projet open source (Apache-2.0) porté par Diag n'Grow. **En développement : v0.1, jalon J2.** Disponible : `start`, `step`, `done` (étapes agent et script), `status`.
+Projet open source (Apache-2.0) porté par Diag n'Grow. **En développement : v0.1, jalon J3.** Disponible : `start`, `step`, `done`, `approve`, `feedback`, `status` ; tout le processus par défaut sur un repo.
 
 ## Développer
 

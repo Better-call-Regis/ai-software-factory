@@ -18,17 +18,18 @@ Le CLI `factory` tient le processus, l'état et les gates ; toi, tu exécutes le
 
 Chaque sortie de `factory` est un document Markdown avec un en-tête YAML. Lis l'en-tête, puis agis selon `type` :
 
-| `type`    | Ce que tu fais                                                                                                                                                                                                                                                                                            |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agent`   | Place-toi dans le worktree donné dans « Contexte », suis le rôle et le prompt de l'étape, lui-même ou par un sous-agent. Puis lance `factory done`.                                                                                                                                                       |
-| `script`  | Lance `factory done` tout de suite : le CLI lance le script lui-même.                                                                                                                                                                                                                                     |
-| `reviews` | Lance `factory done` : le CLI lance les reviews. Si l'étape te demande la review IA, lance la commande indiquée et dépose son rapport comme demandé.                                                                                                                                                      |
-| `human`   | Présente au développeur le livrable de l'étape précédente (spec, plan ou plan de test) et attends sa réponse. Il valide : `factory approve`. Il fait des retours : `factory feedback "<retours>"`. Au test humain, choisis la destination : `--goto build` pour un bug, `--goto spec` pour un amendement. |
+| `type`    | Ce que tu fais                                                                                                                                                                                                                                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `agent`   | Place-toi dans le worktree donné dans « Contexte », suis le rôle et le prompt de l'étape, lui-même ou par un sous-agent. Puis lance `factory done`.                                                                                                                                                                      |
+| `script`  | Lance `factory done` tout de suite : le CLI lance le script lui-même.                                                                                                                                                                                                                                                    |
+| `reviews` | Pour chaque review agent listée (par exemple `/code-review high`), lance la commande dans le worktree et écris son rapport à l'endroit indiqué, avec un en-tête YAML `verdict: pass` s'il n'y a rien à corriger, `verdict: fail` sinon. Puis lance `factory done` : le CLI lance les reviews script et lit tes verdicts. |
+| `human`   | Présente au développeur le livrable de l'étape précédente (spec, plan ou plan de test) et attends sa réponse. Il valide : `factory approve`. Il fait des retours : `factory feedback "<retours>"`. Au test humain, choisis la destination : `--goto build` pour un bug, `--goto spec` pour un amendement.                |
 
 Recommence avec la sortie suivante jusqu'à `status: done`.
 
 - Si l'en-tête contient `report`, corrige d'abord chaque point du rapport : c'est la raison du retour.
-- Si `status: blocked`, montre au développeur le récap des reviews en échec et demande-lui s'il continue.
+- Si l'étape montre « Retours du développeur », traite-les en priorité.
+- Si `status: blocked`, montre au développeur le récap des reviews en échec et demande-lui s'il continue. S'il continue : `factory approve`. Sinon, arrête-toi là.
 - Quand la tâche est terminée, donne au développeur les liens des PR.
 
 ## Reprendre une tâche

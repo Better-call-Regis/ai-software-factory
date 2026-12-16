@@ -141,9 +141,34 @@ describe("factory", () => {
 		expect(r.err).toContain("--branch");
 	});
 
+	test("approve et feedback depuis le terminal", () => {
+		const { root, home } = demoProject({
+			".factory/config.yaml": "preset: ./p\n",
+			"p/process.yaml":
+				"steps:\n  - id: spec\n    agent: spec\n  - id: v\n    human: approve\n  - id: build\n    agent: builder\n",
+		});
+		run(["start", "demande", "--branch", "feat/x"], root, home);
+		run(["done"], root, home);
+		const f = run(
+			["feedback", "ajoute", "un", "cas", "--branch", "feat/x"],
+			root,
+			home,
+		);
+		expect(f.code).toBe(0);
+		expect(f.out).toContain("step: spec\n");
+		expect(f.out).toContain("ajoute un cas");
+		run(["done"], root, home);
+		const a = run(["approve"], root, home);
+		expect(a.code).toBe(0);
+		expect(a.out).toContain("step: build\n");
+		const g = run(["feedback", "x", "--goto", "spec"], root, home);
+		expect(g.code).toBe(1);
+		expect(g.err).toContain("n'est pas humaine");
+	});
+
 	test("une commande prévue mais pas encore livrée le dit", () => {
-		const r = run(["approve"], project(), tmp());
+		const r = run(["add-preset", "x"], project(), tmp());
 		expect(r.code).toBe(2);
-		expect(r.err).toContain("factory approve n'est pas encore disponible");
+		expect(r.err).toContain("factory add-preset n'est pas encore disponible");
 	});
 });

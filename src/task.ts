@@ -12,6 +12,7 @@ export interface Ctx {
 }
 
 export interface Loaded {
+	home: string;
 	task: Task;
 	config: Config;
 	preset: Preset;
@@ -82,5 +83,5 @@ export function resolveTask(ctx: Ctx, branch?: string): Loaded {
 export function load(task: Task, home: string): Loaded {
 	const config = requireConfig(task.project_root);
 	const preset = resolvePreset(config.preset, config.root, home);
-	return { task, config, preset, process: loadProcess(preset) };
+	return { home, task, config, preset, process: loadProcess(preset) };
 }

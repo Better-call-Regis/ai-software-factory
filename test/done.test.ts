@@ -58,7 +58,7 @@ describe("factory done", () => {
 		expect(out).toContain("last_outcome: fail\n");
 		expect(out).toContain(`report: ${report}\n`);
 		expect(out).toContain("## Rapport à corriger");
-		expect(out).toContain("Le script control a échoué (code 1)");
+		expect(out).toContain("Code de sortie : 1");
 		expect(out).toContain("contrôle de feat/x");
 
 		expect(readFileSync(report, "utf8")).toContain("contrôle de feat/x");
@@ -129,14 +129,14 @@ describe("factory done", () => {
 		);
 	});
 
-	test("les reviews arrivent en J3", () => {
+	test("aux reviews, done exige le rapport de la review IA", () => {
 		const { ctx, home, task } = started();
 		saveTask(home, {
 			...task(),
 			progress: { ...task().progress, step: "reviews" },
 		});
 		expect(() => done(ctx)).toThrow(
-			/les étapes reviews ne sont pas encore disponibles/,
+			/rapport de la review code-review manquant/,
 		);
 	});
 

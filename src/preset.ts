@@ -70,3 +70,9 @@ function load(name: string, dir: string): Preset {
 		agents,
 	};
 }
+
+/** Fichier `rel` du preset, ou du preset par défaut s'il en est absent. */
+export function presetFile(preset: Preset, rel: string): string {
+	const own = join(preset.dir, rel);
+	return existsSync(own) ? own : join(DEFAULT_PRESET_DIR, rel);
+}

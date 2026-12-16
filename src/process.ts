@@ -183,3 +183,23 @@ export function goTo(
 		failed_reviews: progress.failed_reviews,
 	};
 }
+
+/** Renvoie à l'étape agent qui précède l'étape courante (retours à une validation). */
+export function returnTo(process: Process, progress: Progress): Progress {
+	assertActive(progress);
+	const index = process.steps.findIndex((s) => s.id === progress.step);
+	const previous = process.steps
+		.slice(0, index)
+		.reverse()
+		.find((s) => s.type === "agent");
+	if (!previous) {
+		throw new ProcessError(
+			`aucune étape agent avant ${progress.step} : rien à qui renvoyer les retours`,
+		);
+	}
+	return {
+		step: previous.id,
+		status: "active",
+		failed_reviews: progress.failed_reviews,
+	};
+}

@@ -6,6 +6,7 @@ import {
 	ProcessError,
 	parseProcess,
 	resume,
+	returnTo,
 } from "../src/process";
 
 const yaml = `
@@ -163,5 +164,19 @@ describe("moteur", () => {
 		expect(() => goTo(process, at("build"), "spec")).toThrow(
 			/l'étape build n'accepte pas de goto/,
 		);
+	});
+});
+
+describe("returnTo", () => {
+	const at = (step: string) =>
+		({ step, status: "active", failed_reviews: 1 }) as const;
+
+	test("une étape humaine renvoie à l'étape agent qui la précède", () => {
+		expect(returnTo(process, at("spec-validation"))).toEqual(at("spec"));
+	});
+
+	test("refuse une étape sans agent avant elle", () => {
+		const p = parseProcess("steps:\n  - id: v\n    human: approve\n", "p.yaml");
+		expect(() => returnTo(p, at("v"))).toThrow(/aucune étape agent avant v/);
 	});
 });

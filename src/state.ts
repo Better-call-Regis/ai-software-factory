@@ -24,6 +24,13 @@ export interface Worktree {
 	path: string;
 }
 
+export interface Feedback {
+	/** Étape humaine où le développeur a fait ses retours. */
+	step: string;
+	text: string;
+	at: string;
+}
+
 export interface Task {
 	version: 1;
 	project: string;
@@ -37,6 +44,8 @@ export interface Task {
 	worktrees: Worktree[];
 	/** Rapport du dernier échec, à corriger par l'étape suivante. */
 	last_report: string | null;
+	/** Retours du développeur, affichés jusqu'à la fin de l'étape qui les traite. */
+	feedback?: Feedback | null;
 	history: HistoryEntry[];
 	created_at: string;
 	updated_at: string;

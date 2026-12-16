@@ -1,7 +1,9 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
 import pkg from "../package.json";
+import { approve } from "./commands/approve";
 import { done } from "./commands/done";
+import { feedback } from "./commands/feedback";
 import { start } from "./commands/start";
 import { status } from "./commands/status";
 import { step } from "./commands/step";
@@ -15,18 +17,18 @@ const USAGE = `Usage :
   factory start "<demande>" --branch <nom>        crée une tâche et son worktree
   factory step [--branch <nom>]                   renvoie l'étape à faire
   factory done [--branch <nom>]                   clôt l'étape et lance les scripts
-  factory approve                                 valide l'étape humaine (J3)
-  factory feedback "<retours>" [--goto build|spec] (J3)
+  factory approve [--branch <nom>]                valide l'étape humaine, ou continue une tâche bloquée
+  factory feedback "<retours>" [--goto <étape>]   transmet les retours du développeur
   factory status                                  liste les tâches en cours
   factory --version`;
 
-const PLANNED = ["--init", "add-preset", "approve", "feedback"];
+const PLANNED = ["--init", "add-preset"];
 
 function args(argv: string[]) {
 	return parseArgs({
 		args: argv,
 		allowPositionals: true,
-		options: { branch: { type: "string" } },
+		options: { branch: { type: "string" }, goto: { type: "string" } },
 	});
 }
 
@@ -58,6 +60,14 @@ export function main(argv: string[]): number {
 				return print(step(ctx, args(rest).values.branch));
 			case "done":
 				return print(done(ctx, args(rest).values.branch));
+			case "approve":
+				return print(approve(ctx, args(rest).values.branch));
+			case "feedback": {
+				const { values, positionals } = args(rest);
+				return print(
+					feedback(ctx, positionals.join(" "), values.goto, values.branch),
+				);
+			}
 		}
 		if (PLANNED.includes(command)) {
 			console.error(
