@@ -1,10 +1,13 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { readAgent } from "./agent";
+import type { Config } from "./config";
 import { type HeaderValue, render } from "./output";
+import { isPrStep, modifiedRepos } from "./pr";
 import { findStep, type Step } from "./process";
 import { pendingReviewFile } from "./reports";
 import { loadReviews } from "./reviews";
+import type { Task } from "./state";
 import type { Loaded } from "./task";
 
 const REPORT_TAIL = 80;
@@ -13,13 +16,19 @@ const REPORT_TAIL = 80;
 export function describeStep(
 	loaded: Loaded,
 	extra: Record<string, HeaderValue> = {},
+	note?: string,
 ): string {
 	const { task, config } = loaded;
 	const { progress } = task;
 	if (progress.status === "done") {
 		return render(
 			{ task: task.branch, step: progress.step, status: "done", ...extra },
-			`# Tâche terminée\n\nToutes les étapes de ${task.branch} sont closes.`,
+			[
+				`# Tâche terminée\n\nToutes les étapes de ${task.branch} sont closes.`,
+				...(task.prs?.length
+					? [`## PR\n\n${task.prs.map((p) => `- ${p}`).join("\n")}`]
+					: []),
+			].join("\n\n"),
 		);
 	}
 
@@ -54,7 +63,8 @@ export function describeStep(
 		`- Dossier des specs : ${config.specs_dir}`,
 	];
 	parts.push(`## Contexte\n\n${context.join("\n")}`);
-	if (step.type === "agent" || step.type === "reviews") {
+	if (note) parts.push(note);
+	if ((step.type === "agent" && !isPrStep(step)) || step.type === "reviews") {
 		parts.push("## Quand c'est fait\n\nLancez `factory done`.");
 	}
 	return render(header, parts.join("\n\n"));
@@ -72,7 +82,9 @@ function instructions(
 					`agent introuvable dans le preset ${preset.name} : ${step.target}`,
 				);
 			const agent = readAgent(file);
-			return [`Rôle : ${agent.role}`, agent.prompt];
+			const lines = [`Rôle : ${agent.role}`, agent.prompt];
+			if (isPrStep(step)) lines.push(prSection(task, config));
+			return lines;
 		}
 		case "script":
 			return [
@@ -125,4 +137,14 @@ function reportSection(path: string): string {
 	const cut =
 		lines.length > REPORT_TAIL ? `(${REPORT_TAIL} dernières lignes)\n\n` : "";
 	return `## Rapport à corriger\n\nRapport complet : ${path}\n\n${cut}${lines.slice(-REPORT_TAIL).join("\n")}`;
+}
+
+function prSection(task: Task, config: Config): string {
+	const modified = modifiedRepos(task, config);
+	if (modified.length === 0) {
+		return "## Repos modifiés\n\nAucun repo modifié : aucune PR à ouvrir. Lancez `factory done`.";
+	}
+	const list = modified.map((m) => `- ${m.name} : ${m.path}`).join("\n");
+	const args = modified.map(() => "--pr <adresse>").join(" ");
+	return `## Repos modifiés\n\nUne PR par repo, de ${task.branch} vers ${config.base_branch} :\n\n${list}\n\nQuand elles sont ouvertes : \`factory done ${args}\`, dans l'ordre de la liste.`;
 }

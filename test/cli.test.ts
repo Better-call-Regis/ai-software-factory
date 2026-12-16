@@ -166,6 +166,21 @@ describe("factory", () => {
 		expect(g.err).toContain("n'est pas humaine");
 	});
 
+	test("done --pr enregistre les adresses des PR", () => {
+		const { root, home } = demoProject({
+			".factory/config.yaml": "preset: ./p\n",
+			"p/process.yaml": "steps:\n  - id: pr\n    agent: pr\n",
+		});
+		run(["start", "demande", "--branch", "feat/x"], root, home);
+		const wt = join(home, "worktrees/demo/feat/x/demo");
+		Bun.spawnSync(["sh", "-c", "echo x > f && git add f && git commit -qm f"], {
+			cwd: wt,
+		});
+		const r = run(["done", "--pr", "https://example.com/pr/1"], root, home);
+		expect(r.err).toBe("");
+		expect(r.out).toContain("- https://example.com/pr/1");
+	});
+
 	test("une commande prévue mais pas encore livrée le dit", () => {
 		const r = run(["add-preset", "x"], project(), tmp());
 		expect(r.code).toBe(2);

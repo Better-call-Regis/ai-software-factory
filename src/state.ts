@@ -46,6 +46,8 @@ export interface Task {
 	last_report: string | null;
 	/** Retours du développeur, affichés jusqu'à la fin de l'étape qui les traite. */
 	feedback?: Feedback | null;
+	/** Adresses des PR ouvertes par l'agent à l'étape pr. */
+	prs?: string[];
 	history: HistoryEntry[];
 	created_at: string;
 	updated_at: string;

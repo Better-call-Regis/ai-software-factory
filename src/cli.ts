@@ -16,7 +16,7 @@ const USAGE = `Usage :
   factory add-preset <dossier|git>                ajoute un preset (J5)
   factory start "<demande>" --branch <nom>        crée une tâche et son worktree
   factory step [--branch <nom>]                   renvoie l'étape à faire
-  factory done [--branch <nom>]                   clôt l'étape et lance les scripts
+  factory done [--branch <nom>] [--pr <adresse>…] clôt l'étape, lance scripts et reviews
   factory approve [--branch <nom>]                valide l'étape humaine, ou continue une tâche bloquée
   factory feedback "<retours>" [--goto <étape>]   transmet les retours du développeur
   factory status                                  liste les tâches en cours
@@ -28,7 +28,11 @@ function args(argv: string[]) {
 	return parseArgs({
 		args: argv,
 		allowPositionals: true,
-		options: { branch: { type: "string" }, goto: { type: "string" } },
+		options: {
+			branch: { type: "string" },
+			goto: { type: "string" },
+			pr: { type: "string", multiple: true },
+		},
 	});
 }
 
@@ -58,8 +62,10 @@ export function main(argv: string[]): number {
 			}
 			case "step":
 				return print(step(ctx, args(rest).values.branch));
-			case "done":
-				return print(done(ctx, args(rest).values.branch));
+			case "done": {
+				const { values } = args(rest);
+				return print(done(ctx, values.branch, values.pr ?? []));
+			}
 			case "approve":
 				return print(approve(ctx, args(rest).values.branch));
 			case "feedback": {

@@ -1,6 +1,7 @@
 import { readFileSync, rmSync } from "node:fs";
 import { describeStep } from "../describe";
 import type { HeaderValue } from "../output";
+import { assertPrUrl, isPrStep, modifiedRepos } from "../pr";
 import { advance, findStep, type Progress, type Step } from "../process";
 import {
 	pendingReviewFile,
@@ -22,7 +23,7 @@ interface Outcome {
 }
 
 /** Clôt l'étape courante, lance les scripts et reviews qui suivent, et renvoie la suite. */
-export function done(ctx: Ctx, branch?: string): string {
+export function done(ctx: Ctx, branch?: string, prs: string[] = []): string {
 	const loaded = resolveTask(ctx, branch);
 	const { config, process } = loaded;
 	const task = loaded.task;
@@ -38,8 +39,34 @@ export function done(ctx: Ctx, branch?: string): string {
 			`${current.id} est une étape humaine : utilisez factory approve ou factory feedback`,
 		);
 	}
+	let recordedPrs = task.prs;
+	if (prs.length > 0 && !isPrStep(current)) {
+		throw new TaskError("--pr n'est accepté qu'à l'étape pr");
+	}
+	if (isPrStep(current)) {
+		const modified = modifiedRepos(task, config);
+		if (prs.length !== modified.length) {
+			const names = modified.map((m) => m.name).join(", ");
+			throw new TaskError(
+				`l'étape pr attend une adresse par PR : ${modified.length} repos modifiés (${names}), ${prs.length} adresse reçue(s). Passez-les avec --pr <adresse>`,
+			);
+		}
+		for (const url of prs) {
+			try {
+				assertPrUrl(url);
+			} catch (e) {
+				throw new TaskError((e as Error).message);
+			}
+		}
+		recordedPrs = prs;
+	}
 	if (current.type === "agent") {
-		history.push({ at: now(), step: current.id, outcome: "ok" });
+		history.push({
+			at: now(),
+			step: current.id,
+			outcome: "ok",
+			...(prs.length > 0 ? { detail: prs.join(" ") } : {}),
+		});
 		progress = advance(process, progress, "ok", config.max_failed_reviews);
 		last = { step: current.id, outcome: "ok" };
 		report = null;
@@ -86,6 +113,7 @@ export function done(ctx: Ctx, branch?: string): string {
 		progress,
 		last_report: report,
 		feedback,
+		...(recordedPrs ? { prs: recordedPrs } : {}),
 		history: [...task.history, ...history],
 	});
 	const extra: Record<string, HeaderValue> = last
@@ -104,6 +132,7 @@ function env(task: Task, step: string): Record<string, string> {
 		FACTORY_BRANCH: task.branch,
 		FACTORY_TASK_DIR: task.task_dir,
 		FACTORY_STEP: step,
+		FACTORY_WORKTREES: task.worktrees.map((w) => w.path).join(":"),
 	};
 }
 

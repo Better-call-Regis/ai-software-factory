@@ -30,6 +30,7 @@ Recommence avec la sortie suivante jusqu'à `status: done`.
 - Si l'en-tête contient `report`, corrige d'abord chaque point du rapport : c'est la raison du retour.
 - Si l'étape montre « Retours du développeur », traite-les en priorité.
 - Si `status: blocked`, montre au développeur le récap des reviews en échec et demande-lui s'il continue. S'il continue : `factory approve`. Sinon, arrête-toi là.
+- À l'étape `pr`, ouvre une PR par repo listé dans « Repos modifiés », vers la branche d'origine indiquée, avec tes propres outils (par exemple `gh pr create`). Chaque PR donne les liens des autres. Puis lance `factory done --pr <adresse> --pr <adresse>`, dans l'ordre de la liste.
 - Quand la tâche est terminée, donne au développeur les liens des PR.
 
 ## Reprendre une tâche
@@ -38,6 +39,6 @@ Après une session fermée : `factory status` liste les tâches en cours, puis `
 
 ## Règles
 
-- Travaille dans les worktrees de la tâche, jamais dans le repo principal.
+- Travaille dans les worktrees de la tâche, jamais dans les repos d'origine. Une tâche peut avoir un worktree par repo de la stack : ils sont listés dans « Contexte ».
 - Tu peux lancer les tests pendant le build, mais c'est `factory done` qui décide si le contrôle passe.
 - Si le CLI renvoie une erreur, lis le message et corrige la cause ; ne contourne pas le processus.
