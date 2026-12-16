@@ -1,5 +1,4 @@
 ---
-
 name: spec
 role: Writes the spec of the requested feature
 coding_agent: claude-code

@@ -1,7 +1,6 @@
 ---
-
 name: factory
-description: Takes a feature request through the factory process, from spec to PR, by following the `factory` CLI. Use when the developer types /factory "<request>", /factory init, asks to set up a project for factory, or to resume a factory task.
+description: Takes a feature request through the factory process, from spec to PR, by following the `factory` CLI. Use when the developer types /factory followed by a request in quotes, or /factory init, asks to set up a project for factory, or to resume a factory task.
 ---
 
 # factory

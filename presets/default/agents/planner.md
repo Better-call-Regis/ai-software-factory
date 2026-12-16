@@ -1,5 +1,4 @@
 ---
-
 name: planner
 role: Breaks the approved spec into an implementation plan
 coding_agent: claude-code

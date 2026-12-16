@@ -1,5 +1,4 @@
 ---
-
 name: builder
 role: Implements the approved plan
 coding_agent: claude-code

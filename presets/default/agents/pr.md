@@ -1,5 +1,4 @@
 ---
-
 name: pr
 role: Opens one PR per changed repo
 coding_agent: claude-code

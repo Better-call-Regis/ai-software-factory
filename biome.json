@@ -10,7 +10,8 @@
 	},
 	"formatter": {
 		"enabled": true,
-		"indentStyle": "tab"
+		"indentStyle": "tab",
+		"includes": ["**", "!presets/**/*.md", "!skill/**/*.md"]
 	},
 	"linter": {
 		"enabled": true,

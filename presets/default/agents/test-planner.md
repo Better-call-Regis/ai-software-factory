@@ -1,5 +1,4 @@
 ---
-
 name: test-planner
 role: Prepares the human test plan
 coding_agent: claude-code

@@ -27,6 +27,27 @@ describe("files embedded in the binary", () => {
 		}
 	});
 
+	test("skill and agents start with a standard YAML front matter", () => {
+		const docs = {
+			"skill/factory/SKILL.md": SKILL_CONTENT,
+			...Object.fromEntries(
+				Object.entries(EMBEDDED_PRESET).filter(([rel]) => rel.endsWith(".md")),
+			),
+		};
+		for (const [rel, content] of Object.entries(docs)) {
+			expect({ rel, start: content.slice(0, 10) }).toEqual({
+				rel,
+				start: "---\nname: ",
+			});
+		}
+	});
+
+	test("the skill description has no angle brackets, which Claude Code escapes", () => {
+		const description = SKILL_CONTENT.match(/^description: (.*)$/m)?.[1];
+		expect(description).toBeDefined();
+		expect(description).not.toMatch(/[<>]/);
+	});
+
 	test("the embedded skill is the repo's", () => {
 		expect(SKILL_CONTENT).toBe(
 			readFileSync(join(ROOT, "skill/factory/SKILL.md"), "utf8"),
