@@ -1,0 +1,90 @@
+import { beforeAll, describe, expect, test } from "bun:test";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import pkg from "../package.json";
+import { binaryName, build, currentTarget, TARGETS } from "../scripts/build";
+import { demoProject, tmp } from "./helpers";
+
+describe("build targets", () => {
+	test("cover macOS and Linux, on arm64 and x64", () => {
+		expect(TARGETS).toEqual([
+			"bun-darwin-arm64",
+			"bun-darwin-x64",
+			"bun-linux-x64",
+			"bun-linux-arm64",
+		]);
+	});
+
+	test("binaryName drops the bun- prefix", () => {
+		expect(binaryName("bun-darwin-arm64")).toBe("factory-darwin-arm64");
+	});
+
+	test("currentTarget matches this machine", () => {
+		expect(currentTarget() as string).toBe(
+			`bun-${process.platform}-${process.arch}`,
+		);
+	});
+});
+
+describe("compiled binary", () => {
+	let bin = "";
+	beforeAll(async () => {
+		const out = tmp("factory-dist-");
+		[bin] = (await build([currentTarget()], out)) as [string];
+	}, 120_000);
+
+	const run = (
+		args: string[],
+		cwd: string,
+		home: string,
+		extra: Record<string, string> = {},
+	) => {
+		const env: Record<string, string> = {
+			...(process.env as Record<string, string>),
+			FACTORY_HOME: home,
+			FACTORY_CLAUDE_DIR: join(home, "claude"),
+		};
+		delete env.CLAUDECODE;
+		Object.assign(env, extra);
+		const proc = Bun.spawnSync([bin, ...args], { cwd, env });
+		return {
+			code: proc.exitCode,
+			out: proc.stdout.toString(),
+			err: proc.stderr.toString(),
+		};
+	};
+
+	test("prints the package version", () => {
+		expect(run(["--version"], tmp(), tmp()).out.trim()).toBe(pkg.version);
+	});
+
+	test("starts a task with the embedded default preset, outside the repo", () => {
+		const { root, home } = demoProject();
+		const r = run(
+			["start", "add a PDF export", "--branch", "feat/x"],
+			root,
+			home,
+		);
+		expect(r.err).toBe("");
+		expect(r.code).toBe(0);
+		expect(r.out).toContain("# Step: spec");
+		expect(r.out).toContain("Writes the spec of the requested feature");
+		expect(
+			existsSync(
+				join(home, `cache/default-preset-${pkg.version}/process.yaml`),
+			),
+		).toBe(true);
+	});
+
+	test("installs the embedded skill", () => {
+		const { root, home } = demoProject();
+		const r = run(["--init"], root, home, { CLAUDECODE: "1" });
+		expect(r.code).toBe(0);
+		expect(r.out).toContain("type: init");
+		expect(
+			readFileSync(join(home, "claude/skills/factory/SKILL.md"), "utf8"),
+		).toBe(
+			readFileSync(join(import.meta.dir, "../skill/factory/SKILL.md"), "utf8"),
+		);
+	});
+});

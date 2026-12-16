@@ -1,36 +1,167 @@
-# factory — Local Software Factory
+# factory: Local Software Factory
 
-`factory` fait passer une demande de fonctionnalité par un processus complet, de la spec à la PR, piloté depuis Claude Code. Le CLI tient le processus, l'état, les worktrees et les gates ; un skill apprend la boucle à Claude Code.
+`factory` takes a feature request through a full process, from spec to pull request, with Claude Code doing the work. You type `/factory "add a PDF export"` in Claude Code; factory writes the spec, waits for your approval, plans, builds, runs your tests and code reviews, prepares a test plan for you, and opens the PRs.
 
-Projet open source (Apache-2.0) porté par Diag n'Grow. **En développement : v0.1, jalon J5.** Toutes les commandes de la v0.1 sont là ; reste la release (J6).
+The `factory` CLI holds the process, the state, the git worktrees and the gates. A Claude Code skill teaches Claude the loop. Everything runs on your machine, in your repos.
 
-## Développer
+Open source (Apache-2.0), by Diag n'Grow.
 
-```bash
-bun install
-bun test          # tests (TDD : le test d'abord)
-bun run lint      # Biome
-bun run typecheck # TypeScript
-bun src/cli.ts status
+## Install with Claude Code
+
+Paste this prompt into Claude Code, from the repo of your project:
+
+```text
+Install the factory CLI from the GitHub releases of diagngrow/ai-software-factory, then set it up for this project:
+
+1. Detect the platform with `uname -s` and `uname -m`: darwin or linux, arm64 (also for aarch64) or x64 (for x86_64). Stop and tell me if it is anything else.
+2. Download the matching binary with the GitHub CLI: `gh release download --repo diagngrow/ai-software-factory --pattern 'factory-<os>-<arch>' --dir /tmp/factory-install --clobber`. If `gh` is missing or not signed in, stop and tell me.
+3. Install it: `mkdir -p ~/.local/bin && mv /tmp/factory-install/factory-<os>-<arch> ~/.local/bin/factory && chmod +x ~/.local/bin/factory`.
+4. On macOS only: run `xattr -d com.apple.quarantine ~/.local/bin/factory 2>/dev/null || true`.
+5. Check that `~/.local/bin` is in my PATH. If not, tell me which line to add to my shell profile, and use the full path for the next steps.
+6. Run `factory --version` to check the install.
+7. Run `factory --init` and follow the document it returns, step by step, asking me the questions it lists.
 ```
 
-## Essayer avant la release (installation à la main)
+The init installs the `/factory` skill for your user, then asks you about the repos of your stack, the specs folder, the files to copy into worktrees and the control script. It writes `.factory/config.yaml` and `.factory/control.sh` and commits them.
+
+## Install by hand
+
+Download the binary for your platform from the [releases](https://github.com/diagngrow/ai-software-factory/releases): `factory-darwin-arm64` (Apple Silicon), `factory-darwin-x64` (Intel Mac), `factory-linux-x64` or `factory-linux-arm64`. With the GitHub CLI:
 
 ```bash
-ln -s "$PWD/src/cli.ts" ~/.local/bin/factory   # le CLI dans le PATH
-cd <votre projet> && factory --init             # installe le skill /factory et ouvre l'init dans Claude Code
+gh release download --repo diagngrow/ai-software-factory --pattern 'factory-darwin-arm64' --dir /tmp/factory-install
 ```
 
-Puis, dans Claude Code : `/factory "<demande>"`. Pour une démo sans toucher un vrai projet, `examples/demo-setup.sh` crée une stack d'exemple (`demo-notes` + `notes-api`) déjà configurée.
+```bash
+mkdir -p ~/.local/bin && mv /tmp/factory-install/factory-darwin-arm64 ~/.local/bin/factory && chmod +x ~/.local/bin/factory
+```
 
-## Organisation
+If macOS refuses to open it, remove the quarantine flag:
 
-| Dossier            | Contenu                                                                                      |
-| ------------------ | -------------------------------------------------------------------------------------------- |
-| `src/config.ts`    | Lecture et validation de `.factory/config.yaml` ou `factory.yaml`                            |
-| `src/preset.ts`    | Résolution du preset, repli fichier par fichier sur le preset par défaut                     |
-| `src/process.ts`   | Lecture de `process.yaml` et moteur : étape suivante, `on_fail`, `goto`, compteur de reviews |
-| `src/state.ts`     | Un fichier JSON par tâche dans `~/.factory/tasks/` (ou `$FACTORY_HOME`)                      |
-| `src/output.ts`    | Sorties Markdown avec en-tête YAML                                                           |
-| `src/commands/`    | Une commande du CLI par fichier                                                              |
-| `presets/default/` | Le processus, les reviews et les agents par défaut                                           |
+```bash
+xattr -d com.apple.quarantine ~/.local/bin/factory
+```
+
+Make sure `~/.local/bin` is in your `PATH`, then set up your project from its main repo:
+
+```bash
+factory --init
+```
+
+In a terminal, `factory --init` opens a Claude Code session that walks you through the setup. Each release also ships a `checksums.txt` with the SHA-256 of every binary.
+
+## Use
+
+In Claude Code, from the project repo:
+
+```text
+/factory "add a PDF export to the reports page"
+```
+
+Claude creates a branch and one worktree per repo of your stack, then follows the process. It stops at each human step and shows you the deliverable:
+
+- **Spec and plan validation.** Approve, or give feedback: Claude reworks the document and comes back.
+- **Human test.** Claude gives you a test plan. Report a bug and it goes back to the build; ask for a change and it goes back to the spec.
+- **Blocked task.** After too many failed reviews in a row (15 by default), Claude asks you whether to continue.
+
+When everything passes, Claude opens one PR per changed repo, each linking to the others. Your original repos are never touched: all work happens in the worktrees.
+
+To resume after closing Claude Code, ask Claude to resume the factory task, or run `factory status`.
+
+## The default process
+
+| Step              | Type    | What happens                                                             |
+| ----------------- | ------- | ------------------------------------------------------------------------ |
+| `spec`            | agent   | Writes the spec in your specs folder                                     |
+| `spec-validation` | human   | You approve or give feedback                                             |
+| `plan`            | agent   | Writes the implementation plan                                           |
+| `plan-validation` | human   | You approve or give feedback                                             |
+| `build`           | agent   | Implements the plan, with tests                                          |
+| `control`         | script  | Runs `.factory/control.sh`; on failure, back to `build` with the report  |
+| `reviews`         | reviews | Runs the full tests and `/code-review high`; on failure, back to `build` |
+| `test-plan`       | agent   | Writes the test plan you will follow by hand                             |
+| `human-test`      | human   | You test; feedback goes back to `build` or `spec`                        |
+| `pr`              | agent   | Opens one PR per changed repo                                            |
+
+## Commands
+
+You rarely type these yourself: Claude does, through the skill. They are useful to check on a task.
+
+| Command                                        | What it does                                                 |
+| ---------------------------------------------- | ------------------------------------------------------------ |
+| `factory --init [--project]`                   | Sets up the project. Runs by itself when no config is found. |
+| `factory start "<request>" --branch <name>`    | Creates a task and its worktrees                             |
+| `factory step [--branch <name>]`               | Shows the step to do now, without changing anything          |
+| `factory done [--branch <name>] [--pr <url>…]` | Closes the step, runs scripts and reviews                    |
+| `factory approve [--branch <name>]`            | Approves a human step, or continues a blocked task           |
+| `factory feedback "<text>" [--goto <step>]`    | Passes on your feedback                                      |
+| `factory status`                               | Lists open tasks, for this project or for all projects       |
+| `factory add-preset <folder or git URL>`       | Adds a preset and selects it for the project                 |
+
+Every command prints Markdown with a YAML header, readable by you and by Claude.
+
+## Configuration
+
+`.factory/config.yaml` (or `factory.yaml` at the repo root, with `factory --init --project`):
+
+```yaml
+base_branch: main # branch the worktrees start from, and the PRs target
+repos: # the repos of your stack; the first one holds the config
+  - path: .
+    copy: [.env] # git-ignored files to copy into each new worktree
+  - path: ../api
+    copy: [.env]
+specs_dir: specs/ # where specs, plans and test plans go
+reports_dir: null # default: ~/.factory/reports/<project>/<branch>/
+max_failed_reviews: 15 # failed reviews in a row before asking you
+preset: null # default preset; see below
+```
+
+`.factory/control.sh` is your control script: it runs your fast checks (lint, unit tests) and gets `--all` for the full test suite at the review step. It runs in the main worktree with these variables: `FACTORY_PROJECT`, `FACTORY_BRANCH`, `FACTORY_STEP`, `FACTORY_TASK_DIR` and `FACTORY_WORKTREES` (colon-separated).
+
+## Presets
+
+A preset changes the process, the reviews or the agent prompts. It is a folder with any of `process.yaml`, `reviews.yaml` and `agents/<name>.md`; every missing file falls back to the default preset.
+
+```bash
+factory add-preset ./presets/house                       # a folder in your repo
+factory add-preset git@github.com:my-team/factory-preset.git   # a shared git repo
+```
+
+A git preset is cloned into `~/.factory/presets/<name>`; adding it again pulls the latest version. The default preset is in [`presets/default/`](presets/default/): start from a copy.
+
+## Where files live
+
+| Path                                       | Content                               |
+| ------------------------------------------ | ------------------------------------- |
+| `~/.factory/tasks/`                        | One JSON file per task                |
+| `~/.factory/worktrees/<project>/<branch>/` | The task's worktrees, one per repo    |
+| `~/.factory/reports/`                      | Step reports: control output, reviews |
+| `~/.factory/presets/`                      | Presets added from git                |
+| `~/.claude/skills/factory/`                | The Claude Code skill                 |
+
+Set `FACTORY_HOME` to move `~/.factory`.
+
+## Update and uninstall
+
+To update, download the new binary in place of the old one, then run `factory --init` in a project to update the skill.
+
+To uninstall:
+
+```bash
+rm ~/.local/bin/factory
+```
+
+```bash
+rm -rf ~/.claude/skills/factory ~/.factory
+```
+
+The second command also deletes open tasks and their worktrees: remove worktrees first with `git worktree prune` in your repos if you remove `~/.factory` while tasks are open.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+[Apache-2.0](LICENSE)
