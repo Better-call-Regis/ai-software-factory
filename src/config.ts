@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 export interface RepoConfig {
@@ -125,4 +125,14 @@ function parseRepos(
 		}
 		return { path: path as string, copy: copy as string[] };
 	});
+}
+
+/** Choisit le preset dans le fichier de config, en gardant le reste du fichier tel quel. */
+export function setPresetInConfig(file: string, value: string): void {
+	const text = readFileSync(file, "utf8");
+	const line = `preset: ${value}`;
+	const next = /^preset:.*$/m.test(text)
+		? text.replace(/^preset:.*$/m, line)
+		: `${line}\n${text}`;
+	writeFileSync(file, next);
 }

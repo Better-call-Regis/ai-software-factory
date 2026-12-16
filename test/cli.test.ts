@@ -5,11 +5,20 @@ import { demoProject, tmp, writeTree } from "./helpers";
 
 const CLI = join(import.meta.dir, "../src/cli.ts");
 
-function run(args: string[], cwd: string, home: string) {
-	const proc = Bun.spawnSync(["bun", CLI, ...args], {
-		cwd,
-		env: { ...process.env, FACTORY_HOME: home },
-	});
+function run(
+	args: string[],
+	cwd: string,
+	home: string,
+	extra: Record<string, string> = {},
+) {
+	const env: Record<string, string | undefined> = {
+		...process.env,
+		FACTORY_HOME: home,
+		FACTORY_CLAUDE_DIR: join(home, "claude"),
+		...extra,
+	};
+	if (!("CLAUDECODE" in extra)) delete env.CLAUDECODE;
+	const proc = Bun.spawnSync(["bun", CLI, ...args], { cwd, env });
 	return {
 		code: proc.exitCode,
 		out: proc.stdout.toString(),
@@ -180,10 +189,92 @@ describe("factory", () => {
 		expect(r.err).toBe("");
 		expect(r.out).toContain("- https://example.com/pr/1");
 	});
+});
 
-	test("une commande prévue mais pas encore livrée le dit", () => {
-		const r = run(["add-preset", "x"], project(), tmp());
-		expect(r.code).toBe(2);
-		expect(r.err).toContain("factory add-preset n'est pas encore disponible");
+describe("factory add-preset", () => {
+	test("ajoute un preset local depuis le terminal", () => {
+		const { root, home } = demoProject({
+			"p/agents/builder.md": "---\nname: builder\nrole: Construit\n---\nx\n",
+		});
+		const r = run(["add-preset", "p"], root, home);
+		expect(r.err).toBe("");
+		expect(r.out).toContain("# Preset p ajouté");
+	});
+
+	test("sans dossier, donne l'usage", () => {
+		const { root, home } = demoProject();
+		const r = run(["add-preset"], root, home);
+		expect(r.code).toBe(1);
+		expect(r.err).toContain("factory add-preset <dossier ou URL git>");
+	});
+});
+
+describe("factory --init", () => {
+	const fakeClaude = () => {
+		const dir = tmp();
+		const bin = join(dir, "claude");
+		writeTree(dir, {
+			claude: `#!/bin/sh\nprintf '%s' "$1" > "${dir}/prompt.txt"\n`,
+		});
+		Bun.spawnSync(["chmod", "+x", bin]);
+		return { bin, prompt: join(dir, "prompt.txt") };
+	};
+
+	test("dans Claude Code, renvoie le prompt d'init et installe le skill", () => {
+		const { root, home } = demoProject();
+		const r = run(["--init"], root, home, { CLAUDECODE: "1" });
+		expect(r.code).toBe(0);
+		expect(r.out).toContain("type: init\n");
+		expect(r.out).toContain("# Initialisation de factory");
+		expect(
+			Bun.file(join(home, "claude/skills/factory/SKILL.md")).size,
+		).toBeGreaterThan(0);
+	});
+
+	test("depuis un terminal, ouvre une session Claude Code avec le prompt", () => {
+		const { root, home } = demoProject();
+		const claude = fakeClaude();
+		const r = run(["--init", "--project"], root, home, {
+			FACTORY_CLAUDE_BIN: claude.bin,
+		});
+		expect(r.code).toBe(0);
+		expect(require("node:fs").readFileSync(claude.prompt, "utf8")).toContain(
+			"# Initialisation de factory",
+		);
+	});
+
+	test("une commande lancée sans config démarre l'init", () => {
+		const root = join(tmp(), "neuf");
+		require("./helpers").initRepo(root);
+		const home = tmp();
+		const r = run(["start", "demande", "--branch", "feat/x"], root, home, {
+			CLAUDECODE: "1",
+		});
+		expect(r.code).toBe(0);
+		expect(r.out).toContain("type: init\n");
+		expect(r.out).toContain("reason: aucune config factory trouvée\n");
+		const claude = fakeClaude();
+		expect(run([], root, home, { FACTORY_CLAUDE_BIN: claude.bin }).code).toBe(
+			0,
+		);
+		expect(require("node:fs").readFileSync(claude.prompt, "utf8")).toContain(
+			"Initialisation",
+		);
+	});
+
+	test("sans argument, avec une config, affiche l'aide", () => {
+		const { root, home } = demoProject();
+		expect(run([], root, home).out).toContain("Usage");
+	});
+
+	test("une session Claude Code introuvable donne une erreur lisible", () => {
+		const { root, home } = demoProject();
+		const r = run(["--init"], root, home, {
+			FACTORY_CLAUDE_BIN: "/absent/claude",
+		});
+		expect(r.code).toBe(1);
+		expect(r.err).toContain(
+			"impossible de lancer Claude Code (/absent/claude)",
+		);
 	});
 });

@@ -1,20 +1,23 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
 import pkg from "../package.json";
+import { addPreset } from "./commands/add-preset";
 import { approve } from "./commands/approve";
 import { done } from "./commands/done";
 import { feedback } from "./commands/feedback";
+import { init } from "./commands/init";
 import { start } from "./commands/start";
 import { status } from "./commands/status";
 import { step } from "./commands/step";
 import { loadConfig } from "./config";
-import { factoryHome } from "./state";
-import type { Ctx } from "./task";
+import { claudeDir } from "./skill";
+import { factoryHome, listTasks } from "./state";
+import { type Ctx, isInside } from "./task";
 
 const USAGE = `Usage :
-  factory --init [--project]                      prépare le projet (J5)
-  factory add-preset <dossier|git>                ajoute un preset (J5)
-  factory start "<demande>" --branch <nom>        crée une tâche et son worktree
+  factory --init [--project]                      prépare le projet (lancé tout seul sans config)
+  factory add-preset <dossier|URL git>            ajoute un preset et le choisit pour le projet
+  factory start "<demande>" --branch <nom>        crée une tâche et ses worktrees
   factory step [--branch <nom>]                   renvoie l'étape à faire
   factory done [--branch <nom>] [--pr <adresse>…] clôt l'étape, lance scripts et reviews
   factory approve [--branch <nom>]                valide l'étape humaine, ou continue une tâche bloquée
@@ -22,7 +25,16 @@ const USAGE = `Usage :
   factory status                                  liste les tâches en cours
   factory --version`;
 
-const PLANNED = ["--init", "add-preset"];
+/** Commandes qui démarrent l'init quand aucune config n'est trouvée. */
+const NEED_CONFIG = [
+	undefined,
+	"start",
+	"step",
+	"done",
+	"approve",
+	"feedback",
+	"add-preset",
+];
 
 function args(argv: string[]) {
 	return parseArgs({
@@ -32,8 +44,40 @@ function args(argv: string[]) {
 			branch: { type: "string" },
 			goto: { type: "string" },
 			pr: { type: "string", multiple: true },
+			project: { type: "boolean" },
 		},
 	});
+}
+
+function needsInit(ctx: Ctx): boolean {
+	if (loadConfig(ctx.cwd)) return false;
+	return !listTasks(ctx.home).some((t) => isInside(ctx.cwd, t.task_dir));
+}
+
+/** Lance l'init : prompt renvoyé à l'agent dans Claude Code, session Claude Code ouverte sinon. */
+function runInit(ctx: Ctx, project: boolean, reason?: string): number {
+	const result = init(ctx, {
+		project,
+		claudeDir: claudeDir(),
+		insideClaude: process.env.CLAUDECODE === "1",
+		reason,
+	});
+	if (result.mode === "print") {
+		process.stdout.write(result.output);
+		return 0;
+	}
+	const bin = process.env.FACTORY_CLAUDE_BIN || "claude";
+	try {
+		const proc = Bun.spawnSync([bin, result.output], {
+			cwd: ctx.cwd,
+			stdio: ["inherit", "inherit", "inherit"],
+		});
+		return proc.exitCode ?? 1;
+	} catch (e) {
+		throw new Error(
+			`impossible de lancer Claude Code (${bin}) : ${(e as Error).message}`,
+		);
+	}
 }
 
 export function main(argv: string[]): number {
@@ -44,16 +88,31 @@ export function main(argv: string[]): number {
 		return 0;
 	};
 	try {
+		if (command === "--version" || command === "-v") {
+			console.log(pkg.version);
+			return 0;
+		}
+		if (command === "--help" || command === "-h") {
+			console.log(USAGE);
+			return 0;
+		}
+		if (command === "--init")
+			return runInit(ctx, args(rest).values.project ?? false);
+		if (NEED_CONFIG.includes(command) && needsInit(ctx)) {
+			return runInit(ctx, false, "aucune config factory trouvée");
+		}
 		switch (command) {
-			case "--version":
-			case "-v":
-				console.log(pkg.version);
-				return 0;
 			case undefined:
-			case "--help":
-			case "-h":
 				console.log(USAGE);
 				return 0;
+			case "add-preset": {
+				const [source] = args(rest).positionals;
+				if (!source)
+					throw new Error(
+						"précisez le preset : factory add-preset <dossier ou URL git>",
+					);
+				return print(addPreset(ctx, source));
+			}
 			case "status":
 				return print(status(loadConfig(ctx.cwd), ctx.home));
 			case "start": {
@@ -74,12 +133,6 @@ export function main(argv: string[]): number {
 					feedback(ctx, positionals.join(" "), values.goto, values.branch),
 				);
 			}
-		}
-		if (PLANNED.includes(command)) {
-			console.error(
-				`factory ${command} n'est pas encore disponible dans cette version.`,
-			);
-			return 2;
 		}
 		console.error(`commande inconnue : ${command}\n\n${USAGE}`);
 		return 2;

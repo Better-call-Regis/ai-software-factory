@@ -1,18 +1,22 @@
 ---
 
 name: factory
-description: Fait passer une demande de fonctionnalité par le processus factory, de la spec à la PR, en suivant le CLI `factory`. Utiliser quand le développeur tape /factory "<demande>", /factory init, ou demande de reprendre une tâche factory.
+description: Fait passer une demande de fonctionnalité par le processus factory, de la spec à la PR, en suivant le CLI `factory`. Utiliser quand le développeur tape /factory "<demande>", /factory init, demande de préparer un projet pour factory, ou de reprendre une tâche factory.
 ---
 
 # factory
 
 Le CLI `factory` tient le processus, l'état et les gates ; toi, tu exécutes les étapes. La suite vient toujours de `factory step` ou de `factory done` : ne saute pas d'étape et ne devine pas la suivante.
 
+## Préparer un projet : `/factory init`
+
+Lance `factory --init` (ou `factory --init --project` si le développeur veut la config dans `factory.yaml` à la racine). Le CLI renvoie un document `type: init` : suis-le étape par étape, en posant tes questions au développeur. Toute commande `factory` lancée dans un projet sans config renvoie ce même document : suis-le, puis reprends ce que tu faisais.
+
 ## Démarrer une tâche : `/factory "<demande>"`
 
 1. Choisis un nom de branche court d'après la demande : `feat/<sujet>` pour une fonctionnalité, `fix/<sujet>` pour une correction (minuscules, tirets).
 2. Lance `factory start "<demande>" --branch <nom>` depuis le repo du projet.
-3. Si le CLI répond qu'aucune config n'existe, propose au développeur de lancer `factory --init`.
+3. Si le CLI renvoie `type: init`, le projet n'a pas encore de config : fais l'init d'abord, puis relance `factory start`.
 
 ## La boucle
 

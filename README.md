@@ -2,7 +2,7 @@
 
 `factory` fait passer une demande de fonctionnalité par un processus complet, de la spec à la PR, piloté depuis Claude Code. Le CLI tient le processus, l'état, les worktrees et les gates ; un skill apprend la boucle à Claude Code.
 
-Projet open source (Apache-2.0) porté par Diag n'Grow. **En développement : v0.1, jalon J4.** Disponible : `start`, `step`, `done`, `approve`, `feedback`, `status` ; tout le processus par défaut, sur une stack de plusieurs repos, jusqu'aux PR.
+Projet open source (Apache-2.0) porté par Diag n'Grow. **En développement : v0.1, jalon J5.** Toutes les commandes de la v0.1 sont là ; reste la release (J6).
 
 ## Développer
 
@@ -17,12 +17,11 @@ bun src/cli.ts status
 ## Essayer avant la release (installation à la main)
 
 ```bash
-ln -s "$PWD/src/cli.ts" ~/.local/bin/factory           # le CLI dans le PATH
-mkdir -p ~/.claude/skills && ln -s "$PWD/skill/factory" ~/.claude/skills/factory   # le skill, au niveau utilisateur
-examples/demo-setup.sh                                  # stack d'exemple (notes + notes-api), affiche le dossier du repo principal
+ln -s "$PWD/src/cli.ts" ~/.local/bin/factory   # le CLI dans le PATH
+cd <votre projet> && factory --init             # installe le skill /factory et ouvre l'init dans Claude Code
 ```
 
-Dans Claude Code, ouvert dans le dossier affiché : `/factory "ajoute la suppression d'une note"`.
+Puis, dans Claude Code : `/factory "<demande>"`. Pour une démo sans toucher un vrai projet, `examples/demo-setup.sh` crée une stack d'exemple (`demo-notes` + `notes-api`) déjà configurée.
 
 ## Organisation
 

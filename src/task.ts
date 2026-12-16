@@ -39,7 +39,7 @@ export function loadProcess(preset: Preset): Process {
 
 const real = (path: string) => (existsSync(path) ? realpathSync(path) : path);
 
-function isInside(path: string, dir: string): boolean {
+export function isInside(path: string, dir: string): boolean {
 	const p = real(path);
 	const d = real(dir);
 	return p === d || p.startsWith(d + sep);
