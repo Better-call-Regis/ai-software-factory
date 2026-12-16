@@ -1,10 +1,24 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
+import pkg from "../package.json";
+import { materializePreset } from "./embedded";
+import { factoryHome } from "./state";
 
-/** Preset livré avec factory. TODO(J6) : l'embarquer dans le binaire compilé. */
-export const DEFAULT_PRESET_DIR = resolve(
-	import.meta.dir,
-	"../presets/default",
+const SOURCE_PRESET_DIR = resolve(import.meta.dir, "../presets/default");
+
+/**
+ * Dossier du preset par défaut : celui du repo quand factory tourne depuis ses sources,
+ * sinon le preset embarqué dans le binaire, écrit dans un cache propre à la version.
+ */
+export function defaultPresetDir(source: string, cache: string): string {
+	return existsSync(join(source, "process.yaml"))
+		? source
+		: materializePreset(cache);
+}
+
+export const DEFAULT_PRESET_DIR = defaultPresetDir(
+	SOURCE_PRESET_DIR,
+	join(factoryHome(), "cache", `default-preset-${pkg.version}`),
 );
 
 export interface Preset {

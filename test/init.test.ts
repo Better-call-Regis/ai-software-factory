@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { init } from "../src/commands/init";
+import { SKILL_CONTENT } from "../src/embedded";
 import {
 	defaultBranch,
 	detectBootstrap,
@@ -9,7 +10,7 @@ import {
 	detectSpecs,
 	initPrompt,
 } from "../src/init";
-import { BUNDLED_SKILL, installSkill } from "../src/skill";
+import { installSkill } from "../src/skill";
 import { demoProject, git, initRepo, tmp, writeTree } from "./helpers";
 
 describe("détections", () => {
@@ -100,15 +101,11 @@ describe("installSkill", () => {
 		const claude = tmp();
 		const file = join(claude, "skills/factory/SKILL.md");
 		expect(installSkill(claude)).toBe("installé");
-		expect(readFileSync(file, "utf8")).toBe(
-			readFileSync(BUNDLED_SKILL, "utf8"),
-		);
+		expect(readFileSync(file, "utf8")).toBe(SKILL_CONTENT);
 		expect(installSkill(claude)).toBe("déjà à jour");
 		writeFileSync(file, "ancienne version");
 		expect(installSkill(claude)).toBe("mis à jour");
-		expect(readFileSync(file, "utf8")).toBe(
-			readFileSync(BUNDLED_SKILL, "utf8"),
-		);
+		expect(readFileSync(file, "utf8")).toBe(SKILL_CONTENT);
 	});
 });
 
