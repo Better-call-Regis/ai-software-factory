@@ -2,8 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import pkg from "../package.json";
 import { signal } from "../src/commands/signal";
+import { projectDir } from "../src/cost";
 import { createTask, saveTask } from "../src/state";
-import { taskDetail, uiState } from "../src/ui/data";
+import { pastTasks, taskDetail, uiState } from "../src/ui/data";
 import { markdown } from "../src/ui/markdown";
 import { createHandler, type UiDeps } from "../src/ui/server";
 import { j3 } from "./fixture-j3";
@@ -251,6 +252,66 @@ describe("ui data", () => {
 			prs: ["https://example.test/pr/7"],
 		});
 		expect(state.finished).toBe(7);
+	});
+
+	test("counts how many times each step ran, and the failed review rounds", () => {
+		const { home, moveTo } = j3();
+		const h = (step: string, outcome: string) => ({
+			at: "2026-01-01T10:00:00.000Z",
+			step,
+			outcome,
+		});
+		moveTo("reviews", {
+			history: [
+				h("spec", "ok"),
+				h("spec-validation", "approve"),
+				h("build", "ok"),
+				h("reviews", "fail"),
+				h("build", "ok"),
+				h("reviews", "fail"),
+				h("build", "ok"),
+			],
+		});
+		const detail = taskDetail(home, "demo", "feat/x");
+		expect(detail?.runs.reviews).toEqual({ count: 2, failed: 2 });
+		expect(detail?.runs.build).toEqual({ count: 3, failed: 0 });
+		expect(detail?.runs.pr).toBeUndefined();
+	});
+
+	test("the task detail has its API cost per step; finished tasks have their total", () => {
+		const { home, root, moveTo } = j3();
+		moveTo("pr", {
+			created_at: "2026-01-01T10:00:00.000Z",
+			progress: { step: "pr", status: "done", failed_reviews: 0 },
+			history: [
+				{ at: "2026-01-01T10:10:00.000Z", step: "spec", outcome: "ok" },
+				{ at: "2026-01-01T10:20:00.000Z", step: "pr", outcome: "ok" },
+			],
+		});
+		const claude = join(home, "claude");
+		writeTree(projectDir(claude, root), {
+			"s.jsonl": [
+				JSON.stringify({ type: "user", message: { content: "feat/x" } }),
+				JSON.stringify({
+					type: "assistant",
+					timestamp: "2026-01-01T10:05:00.000Z",
+					message: {
+						id: "m1",
+						model: "claude-opus-5-5",
+						usage: { output_tokens: 100_000 },
+					},
+				}),
+			].join("\n"),
+		});
+		const detail = taskDetail(home, "demo", "feat/x", claude);
+		expect(detail?.cost?.total).toBeCloseTo(2);
+		expect(detail?.cost?.steps[0]?.step).toBe("spec");
+		const past = pastTasks(home, { claudeDir: claude });
+		expect(past[0]?.total_cost).toBeCloseTo(2);
+		expect(taskDetail(home, "demo", "feat/x")?.cost).toBeNull();
+		expect(
+			pastTasks(home, { claudeDir: join(home, "none") })[0]?.total_cost,
+		).toBeUndefined();
 	});
 
 	test("unknown task: null", () => {

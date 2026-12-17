@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { readSignal, type Signal } from "../commands/signal";
+import { type TaskCost, taskCost } from "../cost";
 import type { Step } from "../process";
 import { pendingReviewFile, reportsDir } from "../reports";
 import { loadReviews, readVerdict } from "../reviews";
@@ -27,6 +28,8 @@ export interface TaskSummary {
 	max_failed_reviews: number;
 	updated_at: string;
 	prs: string[];
+	/** Total API cost in dollars: finished tasks on the history list only. */
+	total_cost?: number;
 }
 
 export interface UpdateState {
@@ -97,6 +100,10 @@ export interface TaskDetail extends TaskSummary {
 	reviews: ReviewInfo[];
 	reports: { name: string; path: string }[];
 	history: HistoryEntry[];
+	/** How many times each step ran, and how many of those runs failed (review rounds). */
+	runs: Record<string, { count: number; failed: number }>;
+	/** API cost from the Claude Code transcripts; null without a Claude folder. */
+	cost: TaskCost | null;
 	prs: string[];
 }
 
@@ -159,6 +166,7 @@ export function uiState(
 		latest: string | null;
 		skills: string[];
 		checks?: boolean;
+		claudeDir?: string;
 	},
 ): UiState {
 	const all = listTasks(home);
@@ -166,7 +174,7 @@ export function uiState(
 		all.filter((t) => t.progress.status !== "done"),
 		home,
 	);
-	const done = pastTasks(home, all);
+	const done = pastTasks(home, { all, claudeDir: info.claudeDir });
 	const projects = [...new Set(all.map((t) => t.project))].sort();
 	return {
 		update: updateState(info),
@@ -189,12 +197,38 @@ function summaries(tasks: Task[], home: string): TaskSummary[] {
 	return out;
 }
 
-/** Finished tasks, most recently finished first, for the history page. */
-export function pastTasks(home: string, all = listTasks(home)): TaskSummary[] {
-	return summaries(
-		all.filter((t) => t.progress.status === "done"),
-		home,
-	);
+function runs(task: Task): TaskDetail["runs"] {
+	const out: TaskDetail["runs"] = {};
+	for (const h of task.history) {
+		const r = out[h.step] ?? { count: 0, failed: 0 };
+		r.count++;
+		if (h.outcome === "fail") r.failed++;
+		out[h.step] = r;
+	}
+	return out;
+}
+
+/** Finished tasks, most recently finished first, with their API cost. */
+export function pastTasks(
+	home: string,
+	options: { claudeDir?: string; all?: Task[] } = {},
+): TaskSummary[] {
+	const all = options.all ?? listTasks(home);
+	const done = all.filter((t) => t.progress.status === "done");
+	const list = summaries(done, home);
+	if (options.claudeDir) {
+		const claude = options.claudeDir;
+		for (const s of list) {
+			const t = done.find(
+				(d) => d.project === s.project && d.branch === s.branch,
+			);
+			if (!t) continue;
+			const cost = taskCost(claude, t);
+			// No session found: unknown, not free.
+			if (cost.sessions > 0) s.total_cost = cost.total;
+		}
+	}
+	return list;
 }
 
 const DOC_ORDER = ["spec.md", "plan.md", "test-plan.md"];
@@ -272,6 +306,7 @@ export function taskDetail(
 	home: string,
 	project: string,
 	branch: string,
+	claudeDir?: string,
 ): TaskDetail | null {
 	const task = readTask(home, project, branch);
 	if (!task) return null;
@@ -348,6 +383,8 @@ export function taskDetail(
 		reviews: reviews(loaded, current),
 		reports,
 		history: task.history,
+		runs: runs(task),
+		cost: claudeDir ? taskCost(claudeDir, task) : null,
 		prs: task.prs ?? [],
 	};
 }

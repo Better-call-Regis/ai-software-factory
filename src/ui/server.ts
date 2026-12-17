@@ -67,6 +67,7 @@ export function createHandler(
 			version: deps.version,
 			latest,
 			skills: outdatedSkills(deps.claudeDir),
+			claudeDir: deps.claudeDir,
 			checks: deps.latest !== null,
 		});
 	};
@@ -81,7 +82,9 @@ export function createHandler(
 		} catch (e) {
 			return fail(400, (e as Error).message);
 		}
-		return json(taskDetail(deps.home, body.project, body.branch));
+		return json(
+			taskDetail(deps.home, body.project, body.branch, deps.claudeDir),
+		);
 	};
 
 	return async (req) => {
@@ -101,12 +104,14 @@ export function createHandler(
 				});
 			if (url.pathname === "/api/state") return json(state());
 			if (url.pathname === "/api/history")
-				return json({ tasks: pastTasks(deps.home) });
+				return json({
+					tasks: pastTasks(deps.home, { claudeDir: deps.claudeDir }),
+				});
 			if (url.pathname === "/api/task") {
 				const project = url.searchParams.get("project") ?? "";
 				const branch = url.searchParams.get("branch") ?? "";
 				try {
-					const detail = taskDetail(deps.home, project, branch);
+					const detail = taskDetail(deps.home, project, branch, deps.claudeDir);
 					return detail ? json(detail) : fail(404, "no such task");
 				} catch (e) {
 					return fail(500, (e as Error).message);
