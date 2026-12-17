@@ -146,7 +146,26 @@ ${specs}
 
 ${bootstrap} For each repo of the stack, suggest the list of git-ignored files to copy into the worktrees (\`.env\`, local config…), and have it confirmed.
 
-## 6. Config
+## 6. Worktree resources
+
+Each task runs in its own worktrees, and several tasks run at the same time: they must not share a local database. Look for one in the project (docker-compose, .env, ORM config, migrations) and ask the developer whether each worktree should get its own database, and whether other resources must not be shared (ports, queues, storage). If so, create \`.factory/setup.sh\` in the main repo. \`factory start\` runs it once, in the task's main worktree, after the worktrees are created and the bootstrap files copied, with \`FACTORY_PROJECT\`, \`FACTORY_BRANCH\`, \`FACTORY_TASK_DIR\`, \`FACTORY_WORKTREES\` (colon-separated) and \`FACTORY_SLUG\` (project and branch, lowercase, \`[a-z0-9_]\`). The script:
+
+- creates the task's own database, named from \`FACTORY_SLUG\`, and applies the migrations or the seed;
+- writes its connection settings into the worktrees' copied files (\`.env\`…), never into the main repo's;
+- can run again without failing when the database already exists;
+- exits with a non-zero code on failure: the task is then not created.
+
+Make it executable, add \`setup: .factory/setup.sh\` to the config, and run it once by hand with test values to check it.
+
+Then the local stack. At the human test, the agent starts the task's stack from its worktrees so the developer only has to open the app. Find how the project runs locally (package.json scripts, Makefile, docker-compose, Procfile…) and create \`.factory/stack.sh\` in the main repo, with the same variables. The script:
+
+- starts every service of the stack from the worktrees in \`FACTORY_WORKTREES\`, never from the main repo, with the task's database;
+- uses ports no other task uses (free ports, or ports derived from \`FACTORY_SLUG\`), so that two tasks can be tested at the same time;
+- prints the URLs to open once the stack is ready, and keeps running in the foreground until it is stopped.
+
+Make it executable, add \`stack: .factory/stack.sh\` to the config, and run it once by hand to check it.
+
+## 7. Config
 
 Write ${config}:
 
@@ -161,13 +180,15 @@ repos:
 specs_dir: specs/
 reports_dir: null   # null = reports stay local
 max_failed_reviews: 15
+setup: null        # .factory/setup.sh when worktrees need their own database
+stack: null        # .factory/stack.sh, started by the agent for the human test
 \`\`\`
 
 Then run \`factory status\`: it must answer without error. Otherwise, fix the config.
 
-## 7. Commit
+## 8. Commit
 
-Worktrees start from the base branch: the config and the control script must be committed there. Offer the developer to make this commit on the base branch ${info.baseBranch}, and make it if they agree.
+Worktrees start from the base branch: the config and the control, setup and stack scripts must be committed there. Offer the developer to make this commit on the base branch ${info.baseBranch}, and make it if they agree.
 
 ## Done
 

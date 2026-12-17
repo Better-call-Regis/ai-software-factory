@@ -21,6 +21,8 @@ describe("loadConfig", () => {
 			specs_dir: "specs/",
 			reports_dir: null,
 			max_failed_reviews: 15,
+			setup: null,
+			stack: null,
 		});
 	});
 

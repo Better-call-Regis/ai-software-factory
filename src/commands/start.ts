@@ -3,6 +3,7 @@ import { basename, join, resolve } from "node:path";
 import { type BootstrapResult, bootstrap } from "../bootstrap";
 import { repoBaseBranch } from "../config";
 import { describeStep } from "../describe";
+import { taskEnv } from "../env";
 import {
 	addWorktree,
 	assertValidBranch,
@@ -12,7 +13,8 @@ import {
 } from "../git";
 import { resolvePreset } from "../preset";
 import { firstStep } from "../process";
-import { createTask, deleteTask, type Worktree } from "../state";
+import { runScript } from "../runner";
+import { createTask, deleteTask, type Task, type Worktree } from "../state";
 import { type Ctx, load, loadProcess, requireConfig, TaskError } from "../task";
 
 interface StackRepo {
@@ -85,6 +87,7 @@ export function start(
 
 	const created: StackRepo[] = [];
 	const copies: BootstrapResult[] = [];
+	let setup: string | undefined;
 	try {
 		for (const [i, r] of repos.entries()) {
 			const path = (worktrees[i] as Worktree).path;
@@ -92,6 +95,7 @@ export function start(
 			created.push(r);
 			copies.push(bootstrap(r.abs, path, r.copy));
 		}
+		if (config.setup) setup = runSetup(config.setup, task);
 	} catch (e) {
 		for (const r of created)
 			removeWorktree(r.abs, join(taskDir, r.name), branch);
@@ -99,11 +103,25 @@ export function start(
 		if (existsSync(taskDir)) rmSync(taskDir, { recursive: true, force: true });
 		throw e;
 	}
+	const extra = [bootstrapSection(repos, copies), setup].filter(Boolean);
 	return describeStep(
 		load(task, ctx.home),
 		{},
-		bootstrapSection(repos, copies),
+		extra.length > 0 ? extra.join("\n\n") : undefined,
 	);
+}
+
+/** Runs the config's setup script in the main worktree; throws with its output on failure. */
+function runSetup(script: string, task: Task): string {
+	const main = (task.worktrees[0] as Worktree).path;
+	const r = runScript(script, main, taskEnv(task));
+	const output = r.output.trimEnd();
+	if (!r.ok) {
+		throw new TaskError(
+			`setup script failed: ${script} (exit ${r.code}) in ${main}\n\n${output}`,
+		);
+	}
+	return `## Setup\n\n${script}\n\n\`\`\`\n${output}\n\`\`\``;
 }
 
 function bootstrapSection(

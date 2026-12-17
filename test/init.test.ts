@@ -82,6 +82,14 @@ describe("init prompt", () => {
 		expect(prompt).toContain("chmod +x");
 		expect(prompt).toContain("If it already exists, keep it");
 		expect(prompt).toContain("factory status");
+		expect(prompt).toContain("## 6. Worktree resources");
+		expect(prompt).toContain("its own database");
+		expect(prompt).toContain("`FACTORY_SLUG`");
+		expect(prompt).toContain("setup: .factory/setup.sh");
+		expect(prompt).toContain("`.factory/stack.sh`");
+		expect(prompt).toContain("stack: .factory/stack.sh");
+		expect(prompt).toContain("stack: null");
+		expect(prompt).toContain("## 8. Commit");
 		expect(prompt).toMatch(/committed.*base branch/);
 	});
 

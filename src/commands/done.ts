@@ -1,5 +1,6 @@
 import { readFileSync, rmSync } from "node:fs";
 import { describeStep } from "../describe";
+import { taskEnv } from "../env";
 import type { HeaderValue } from "../output";
 import { assertPrUrl, isPrStep, modifiedRepos } from "../pr";
 import { advance, findStep, type Progress, type Step } from "../process";
@@ -127,13 +128,7 @@ function now(): string {
 }
 
 function env(task: Task, step: string): Record<string, string> {
-	return {
-		FACTORY_PROJECT: task.project,
-		FACTORY_BRANCH: task.branch,
-		FACTORY_TASK_DIR: task.task_dir,
-		FACTORY_STEP: step,
-		FACTORY_WORKTREES: task.worktrees.map((w) => w.path).join(":"),
-	};
+	return { ...taskEnv(task), FACTORY_STEP: step };
 }
 
 function mainWorktree(task: Task): string {

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { readAgent } from "./agent";
 import type { Config } from "./config";
+import { taskEnv } from "./env";
 import { type HeaderValue, render } from "./output";
 import { isPrStep, modifiedRepos } from "./pr";
 import { findStep, type Step } from "./process";
@@ -93,10 +94,13 @@ function instructions(
 				`Run \`factory done\`: the CLI runs the script itself (\`${step.target}\`) and returns what comes next.`,
 			];
 		case "human":
+			if (step.target === "approve")
+				return [
+					'Waiting for the developer. Show them the previous step\'s deliverable, then pass on their answer: `factory approve` if they approve, `factory feedback "<text>"` otherwise.',
+				];
 			return [
-				step.target === "approve"
-					? 'Waiting for the developer. Show them the previous step\'s deliverable, then pass on their answer: `factory approve` if they approve, `factory feedback "<text>"` otherwise.'
-					: 'Waiting for the developer. Show them the test plan, then pass on their answer: `factory approve` if they approve, `factory feedback "<text>" --goto build` for a bug, `--goto spec` for a change to the spec.',
+				'Waiting for the developer. Show them the test plan, then pass on their answer: `factory approve` if they approve, `factory feedback "<text>" --goto build` for a bug, `--goto spec` for a change to the spec.',
+				stackSection(task, config),
 			];
 		case "reviews": {
 			// The folder must exist for the agent to write its reports there.
@@ -112,6 +116,26 @@ function instructions(
 			return [`## Reviews\n\n${lines.join("\n")}`];
 		}
 	}
+}
+
+function shellQuote(value: string): string {
+	return /^[\w/.:@%+,=-]*$/.test(value)
+		? value
+		: `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+/** At the human test, the agent starts the task's own stack so the developer can test it. */
+function stackSection(task: Task, config: Config): string {
+	const main = task.worktrees[0]?.path ?? task.task_dir;
+	const stop =
+		"Stop it once the developer has answered, before running `factory approve` or `factory feedback`.";
+	if (!config.stack) {
+		return `## Local stack\n\nBefore showing the test plan, if the project runs locally, start it from the task's worktrees (never from the main repo), with the task's own database and on ports no other task uses, in the background. Give the developer the URLs. ${stop}`;
+	}
+	const vars = Object.entries(taskEnv(task))
+		.map(([k, v]) => `${k}=${shellQuote(v)}`)
+		.join(" ");
+	return `## Local stack\n\nBefore showing the test plan, start the task's local stack in the background (for example with the Bash tool's background mode):\n\n\`\`\`sh\ncd ${main} && ${vars} ${config.stack}\n\`\`\`\n\nWait until it is ready, then give the developer the URLs it prints. ${stop}`;
 }
 
 function blockedSummary({ task, config }: Loaded): string {

@@ -21,6 +21,10 @@ export interface Config {
 	specs_dir: string;
 	reports_dir: string | null;
 	max_failed_reviews: number;
+	/** Script run once per task after its worktrees are created (own database…). */
+	setup: string | null;
+	/** Script that starts the task's local stack for the human test. */
+	stack: string | null;
 }
 
 export class ConfigError extends Error {
@@ -36,6 +40,8 @@ const KEYS = [
 	"specs_dir",
 	"reports_dir",
 	"max_failed_reviews",
+	"setup",
+	"stack",
 ];
 
 /** Looks for the config in `dir`, then in its parents. Returns null when there is none. */
@@ -99,6 +105,8 @@ export function parseConfig(root: string, file: string, text: string): Config {
 		specs_dir: text_("specs_dir", "specs/") as string,
 		reports_dir: text_("reports_dir", null),
 		max_failed_reviews: max as number,
+		setup: text_("setup", null),
+		stack: text_("stack", null),
 	};
 }
 

@@ -131,9 +131,25 @@ specs_dir: specs/ # where specs, plans and test plans go
 reports_dir: null # default: ~/.factory/reports/<project>/<branch>/
 max_failed_reviews: 15 # failed reviews in a row before asking you
 preset: null # default preset; see below
+setup: .factory/setup.sh # optional: run once per task, after its worktrees are created
+stack: .factory/stack.sh # optional: started by the agent for the human test
 ```
 
-`.factory/control.sh` is your control script: it runs your fast checks (lint, unit tests) and gets `--all` for the full test suite at the review step. It runs in the main worktree with these variables: `FACTORY_PROJECT`, `FACTORY_BRANCH`, `FACTORY_STEP`, `FACTORY_TASK_DIR` and `FACTORY_WORKTREES` (colon-separated).
+`.factory/control.sh` is your control script: it runs your fast checks (lint, unit tests) and gets `--all` for the full test suite at the review step. It runs in the main worktree with these variables: `FACTORY_PROJECT`, `FACTORY_BRANCH`, `FACTORY_STEP`, `FACTORY_TASK_DIR`, `FACTORY_WORKTREES` (colon-separated) and `FACTORY_SLUG`.
+
+`.factory/setup.sh`, when `setup` names it, prepares the task's own resources so that parallel tasks share nothing, typically a local database per task. `factory start` runs it once in the main worktree, after the worktrees are created and the `copy` files copied, with `FACTORY_PROJECT`, `FACTORY_BRANCH`, `FACTORY_TASK_DIR`, `FACTORY_WORKTREES` and `FACTORY_SLUG` (project and branch, lowercase, `[a-z0-9_]`, e.g. `demo_feat_pdf_export`). If it fails, the task is not created. `factory --init` offers to write it. Example:
+
+```sh
+#!/bin/sh
+set -e
+createdb "$FACTORY_SLUG" 2>/dev/null || true   # already there: keep it
+echo "DATABASE_URL=postgres://localhost/$FACTORY_SLUG" >> .env
+bun run db:migrate
+```
+
+factory does not remove worktrees, so it does not drop the database either: `dropdb <slug>` when you delete the task's worktrees.
+
+`.factory/stack.sh`, when `stack` names it, starts the task's local stack for the human test: before showing you the test plan, the agent runs it in the background from the task's main worktree, with the same variables, gives you the URLs it prints, and stops it once you have answered. It starts the services from the worktrees in `FACTORY_WORKTREES`, never from your main repo, on ports no other task uses. Without it, the agent still starts the project from the worktrees when it runs locally. `factory --init` offers to write it.
 
 ## Specs
 
