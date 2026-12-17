@@ -98,20 +98,20 @@ Claude may also ask you something in Claude Code in the middle of a step, for ex
 
 You rarely type these yourself: Claude does, through the skill. They are useful to check on a task.
 
-| Command                                        | What it does                                                      |
-| ---------------------------------------------- | ----------------------------------------------------------------- |
-| `factory --init [--project]`                   | Sets up the project. Runs by itself when no config is found.      |
-| `factory start "<request>" --branch <name>`    | Creates a task and its worktrees                                  |
-| `factory step [--branch <name>]`               | Shows the step to do now, without changing anything               |
-| `factory done [--branch <name>] [--pr <url>…]` | Closes the step, runs scripts and reviews                         |
-| `factory wait [--branch <name>]`               | Waits for your answer in `factory ui`, then returns the next step |
-| `factory approve [--branch <name>]`            | Approves a human step, or continues a blocked task                |
-| `factory feedback "<text>" [--goto <step>]`    | Passes on your feedback                                           |
-| `factory status`                               | Lists open tasks, for this project or for all projects            |
-| `factory add-preset <folder or git URL>`       | Adds a preset and selects it for the project                      |
-| `factory graph [process.yaml] [--default]`     | Draws a process: the file, the default preset's or the project's  |
-| `factory ui [--port <n>] [--no-open]`          | Opens the local dashboard in the browser                          |
-| `factory update`                               | Updates the CLI and the skills to the latest release              |
+| Command                                                       | What it does                                                                   |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `factory --init [--project]`                                  | Sets up the project. Runs by itself when no config is found.                   |
+| `factory start "<request>" --branch <name> --title "<title>"` | Creates a task and its worktrees; the agent picks the branch and a short title |
+| `factory step [--branch <name>]`                              | Shows the step to do now, without changing anything                            |
+| `factory done [--branch <name>] [--pr <url>…]`                | Closes the step, runs scripts and reviews                                      |
+| `factory wait [--branch <name>]`                              | Waits for your answer in `factory ui`, then returns the next step              |
+| `factory approve [--branch <name>]`                           | Approves a human step, or continues a blocked task                             |
+| `factory feedback "<text>" [--goto <step>]`                   | Passes on your feedback                                                        |
+| `factory status`                                              | Lists open tasks, for this project or for all projects                         |
+| `factory add-preset <folder or git URL>`                      | Adds a preset and selects it for the project                                   |
+| `factory graph [process.yaml] [--default]`                    | Draws a process: the file, the default preset's or the project's               |
+| `factory ui [--port <n>] [--no-open]`                         | Opens the local dashboard in the browser                                       |
+| `factory update`                                              | Updates the CLI and the skills to the latest release                           |
 
 Every command prints Markdown with a YAML header, readable by you and by Claude.
 

@@ -16,6 +16,7 @@ import { firstStep } from "../process";
 import { runScript } from "../runner";
 import { createTask, deleteTask, type Task, type Worktree } from "../state";
 import { type Ctx, load, loadProcess, requireConfig, TaskError } from "../task";
+import { checkTitle } from "../title";
 
 interface StackRepo {
 	repo: string;
@@ -29,6 +30,7 @@ export function start(
 	ctx: Ctx,
 	request: string,
 	branch: string | undefined,
+	title?: string,
 ): string {
 	if (request.trim() === "") throw new TaskError("the request is empty");
 	if (!branch)
@@ -36,6 +38,12 @@ export function start(
 			"the branch name is required: --branch <name>, chosen by the agent",
 		);
 	assertValidBranch(branch);
+	let checked: string | undefined;
+	try {
+		checked = title === undefined ? undefined : checkTitle(title);
+	} catch (e) {
+		throw new TaskError((e as Error).message);
+	}
 
 	const config = requireConfig(ctx.cwd);
 	const repos: StackRepo[] = config.repos.map((r) => {
@@ -78,6 +86,7 @@ export function start(
 		project_root: config.root,
 		branch,
 		request: request.trim(),
+		...(checked ? { title: checked } : {}),
 		preset: preset.name,
 		progress: firstStep(process),
 		task_dir: taskDir,

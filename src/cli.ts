@@ -30,7 +30,8 @@ import {
 const USAGE = `Usage:
   factory --init [--project]                     sets up the project (runs by itself when no config is found)
   factory add-preset <folder|git URL>            adds a preset and selects it for the project
-  factory start "<request>" --branch <name>      creates a task and its worktrees
+  factory start "<request>" --branch <name> --title "<title>"
+                                                 creates a task and its worktrees
   factory step [--branch <name>]                 returns the step to do now
   factory done [--branch <name>] [--pr <url>…]   closes the step, runs scripts and reviews
   factory wait [--branch <name>]                 waits for the developer's answer (in factory ui), then returns the next step
@@ -60,6 +61,7 @@ function args(argv: string[]) {
 		allowPositionals: true,
 		options: {
 			branch: { type: "string" },
+			title: { type: "string" },
 			goto: { type: "string" },
 			pr: { type: "string", multiple: true },
 			project: { type: "boolean" },
@@ -225,7 +227,9 @@ export function main(argv: string[]): number | null {
 			}
 			case "start": {
 				const { values, positionals } = args(rest);
-				return print(start(ctx, positionals.join(" "), values.branch));
+				return print(
+					start(ctx, positionals.join(" "), values.branch, values.title),
+				);
 			}
 			case "step":
 				return print(step(ctx, args(rest).values.branch));

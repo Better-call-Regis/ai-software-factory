@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import pkg from "../package.json";
 import { installSkill } from "../src/skill";
-import { createTask } from "../src/state";
+import { createTask, readTask } from "../src/state";
 import { demoProject, tmp, writeTree } from "./helpers";
 
 const CLI = join(import.meta.dir, "../src/cli.ts");
@@ -87,7 +87,7 @@ describe("factory status", () => {
 		expect(r.out).toContain("tasks: 2\n");
 		expect(r.out).toContain(
 			[
-				"| Branch | Step | Status | Failed reviews | Request |",
+				"| Branch | Step | Status | Failed reviews | Title |",
 				"| --- | --- | --- | --- | --- |",
 				"| feat/b | build | blocked: the developer decides whether to continue | 10/10 | request feat/b |",
 				"| feat/a | build | in progress | 3/10 | request feat/a |",
@@ -146,6 +146,24 @@ describe("factory", () => {
 		expect(d.code).toBe(0);
 		expect(d.out).toContain("step: doc\n");
 		expect(d.out).toContain("last_step: build\n");
+	});
+
+	test("start keeps the --title", () => {
+		const { root, home } = demoProject();
+		const r = run(
+			[
+				"start",
+				"a long request",
+				"--branch",
+				"feat/x",
+				"--title",
+				"Short title",
+			],
+			root,
+			home,
+		);
+		expect(r.code).toBe(0);
+		expect(readTask(home, "demo", "feat/x")?.title).toBe("Short title");
 	});
 
 	test("start without --branch fails with exit code 1", () => {

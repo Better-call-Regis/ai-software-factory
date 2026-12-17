@@ -3,6 +3,7 @@ import { render, table } from "../output";
 import { resolvePreset } from "../preset";
 import type { Progress } from "../process";
 import { listTasks } from "../state";
+import { taskTitle } from "../title";
 
 const STATUS_LABEL: Record<Progress["status"], string> = {
 	active: "in progress",
@@ -29,13 +30,13 @@ export function status(config: Config | null, home: string): string {
 
 	const reviews = (failed: number) =>
 		config ? `${failed}/${config.max_failed_reviews}` : `${failed}`;
-	const columns = ["Branch", "Step", "Status", "Failed reviews", "Request"];
+	const columns = ["Branch", "Step", "Status", "Failed reviews", "Title"];
 	const rows = tasks.map((t) => [
 		t.branch,
 		t.progress.step,
 		STATUS_LABEL[t.progress.status],
 		reviews(t.progress.failed_reviews),
-		t.request,
+		taskTitle(t),
 	]);
 	const body = config
 		? table(columns, rows)

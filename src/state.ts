@@ -37,6 +37,8 @@ export interface Task {
 	project_root: string;
 	branch: string;
 	request: string;
+	/** Short title chosen by the agent at start; absent on older tasks. */
+	title?: string;
 	preset: string;
 	progress: Progress;
 	/** Task folder: one worktree per repo of the stack. */

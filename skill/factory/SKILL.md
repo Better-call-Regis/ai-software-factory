@@ -14,7 +14,7 @@ Run `factory --init` (or `factory --init --project` if the developer wants the c
 ## Start a task: `/factory "<request>"`
 
 1. Pick a short branch name from the request: `feat/<topic>` for a feature, `fix/<topic>` for a fix (lowercase, hyphens).
-2. Run `factory start "<request>" --branch <name>` from the project's repo.
+2. Run `factory start "<request>" --branch <name> --title "<title>"` from the project's repo. Pass the request as the developer wrote it. Choose the title yourself: a few words that sum up the request, in the request's language, on one line, 80 characters at most (for example "MCP tools for audits"). The dashboard shows it in place of the full request.
 3. If the CLI returns `type: init`, the project has no config yet: do the init first, then run `factory start` again.
 
 ## The loop

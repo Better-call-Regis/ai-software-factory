@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { readSignal, type Signal } from "../commands/signal";
 import { repoBaseBranch } from "../config";
@@ -8,6 +8,7 @@ import { pendingReviewFile, reportsDir } from "../reports";
 import { loadReviews, readVerdict } from "../reviews";
 import { type HistoryEntry, listTasks, readTask, type Task } from "../state";
 import { type Loaded, load } from "../task";
+import { taskTitle } from "../title";
 import { compareVersions } from "../update";
 
 /** What a task waits for: the developer at a human step, an agent, or the developer after too many failed reviews. */
@@ -17,6 +18,8 @@ export type Waiting = "human" | "agent" | "blocked" | "done" | "claude";
 export interface TaskSummary {
 	project: string;
 	branch: string;
+	/** Short title: the one chosen at start, or one cut from the request. */
+	title: string;
 	request: string;
 	step: string;
 	/** Position of the current step, from 1. */
@@ -60,6 +63,8 @@ export interface Document {
 	/** Path inside the main worktree. */
 	rel: string;
 	content: string;
+	/** How the task changed it against the repo's base branch; null when unchanged. */
+	change: "added" | "modified" | null;
 }
 
 export interface WorktreeInfo {
@@ -94,6 +99,8 @@ export interface TaskDetail extends TaskSummary {
 	/** specs_dir inside the main worktree. */
 	specs_rel: string;
 	documents: Document[];
+	/** Factory's documents not written yet; empty when the project uses its own spec layout. */
+	expected_documents: string[];
 	/** Document to read at a human step: the one written by the agent step before it. */
 	review_document: string | null;
 	/** What the developer does at a human step: validate a document, or test the feature by hand (a step with goto). */
@@ -148,6 +155,7 @@ function summary(loaded: Loaded): TaskSummary {
 	return {
 		project: task.project,
 		branch: task.branch,
+		title: taskTitle(task),
 		request: task.request,
 		step: task.progress.step,
 		step_index: index + 1,
@@ -236,21 +244,125 @@ export function pastTasks(
 
 const DOC_ORDER = ["spec.md", "plan.md", "test-plan.md"];
 
-function documents(dir: string, root: string): Document[] {
-	if (!existsSync(dir)) return [];
-	const names = readdirSync(dir).filter((f) => f.endsWith(".md"));
+type Change = "added" | "modified";
+
+function gitOut(cwd: string, args: string[]): string | null {
+	const proc = Bun.spawnSync(["git", ...args], { cwd, stderr: "ignore" });
+	return proc.exitCode === 0 ? proc.stdout.toString() : null;
+}
+
+/** Files under `dir` that the worktree added or modified against `base`, committed or not. */
+function changedFiles(
+	worktree: string,
+	base: string,
+	dir: string,
+): Map<string, Change> {
+	const changes = new Map<string, Change>();
+	const rel = relative(worktree, dir) || ".";
+	const fork = gitOut(worktree, ["merge-base", base, "HEAD"])?.trim();
+	const diff = fork
+		? gitOut(worktree, [
+				"diff",
+				"--name-status",
+				"--no-renames",
+				fork,
+				"--",
+				rel,
+			])
+		: null;
+	for (const line of (diff ?? "").split("\n")) {
+		const [status, file] = line.split("\t");
+		if (!file) continue;
+		if (status === "A") changes.set(join(worktree, file), "added");
+		if (status === "M") changes.set(join(worktree, file), "modified");
+	}
+	const untracked = gitOut(worktree, [
+		"ls-files",
+		"--others",
+		"--exclude-standard",
+		"--",
+		rel,
+	]);
+	for (const file of (untracked ?? "").split("\n").filter(Boolean)) {
+		changes.set(join(worktree, file), "added");
+	}
+	return changes;
+}
+
+function readText(path: string): string | null {
+	if (!existsSync(path) || !statSync(path).isFile()) return null;
+	const text = readFileSync(path, "utf8");
+	return text.includes("\0") ? null : text;
+}
+
+interface SpecDocuments {
+	documents: Document[];
+	/** Documents outside factory's own task folder: the project's own layout. */
+	own: Document[];
+	specs_dir: string;
+	specs_rel: string;
+	expected: string[];
+}
+
+/** Factory's task folder, plus every other spec file the task added or modified. */
+function specDocuments(
+	worktree: string,
+	base: string,
+	specsRoot: string,
+	taskFolder: string,
+): SpecDocuments {
+	const changes = changedFiles(worktree, base, specsRoot);
+	const doc = (path: string, name: string): Document | null => {
+		const content = readText(path);
+		if (content === null) return null;
+		return {
+			name,
+			path,
+			rel: relative(worktree, path),
+			content,
+			change: changes.get(path) ?? null,
+		};
+	};
 	const rank = (n: string) => {
 		const i = DOC_ORDER.indexOf(n);
 		return i === -1 ? DOC_ORDER.length : i;
 	};
-	return names
-		.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
-		.map((name) => ({
-			name,
-			path: join(dir, name),
-			rel: relative(root, join(dir, name)),
-			content: readFileSync(join(dir, name), "utf8"),
-		}));
+	const folder = existsSync(taskFolder)
+		? readdirSync(taskFolder)
+				.filter((f) => f.endsWith(".md"))
+				.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+				.map((name) => doc(join(taskFolder, name), name))
+				.filter((d): d is Document => d !== null)
+		: [];
+	const own = [...changes.keys()]
+		.filter((path) => !path.startsWith(`${taskFolder}/`))
+		.map((path) => doc(path, relative(specsRoot, path)))
+		.filter((d): d is Document => d !== null)
+		.sort(
+			(a, b) =>
+				(a.change === "added" ? 0 : 1) - (b.change === "added" ? 0 : 1) ||
+				a.name.localeCompare(b.name),
+		);
+	const ownLayout = own.length > 0;
+	const shown = ownLayout ? specsRoot : taskFolder;
+	return {
+		documents: [...folder, ...own],
+		own,
+		specs_dir: shown,
+		specs_rel: relative(worktree, shown),
+		expected: ownLayout
+			? []
+			: DOC_ORDER.filter((n) => !folder.some((d) => d.name === n)),
+	};
+}
+
+/** Newest added document, else newest modified one. */
+function newest(docs: Document[]): string | null {
+	const pick = (change: Change) =>
+		docs
+			.filter((d) => d.change === change)
+			.sort((a, b) => statSync(b.path).mtimeMs - statSync(a.path).mtimeMs)[0];
+	return (pick("added") ?? pick("modified"))?.name ?? null;
 }
 
 /** Checkbox lines of the plan: `- [x] T1 text`. */
@@ -319,10 +431,15 @@ export function taskDetail(
 	if (!current) return null;
 
 	const main = task.worktrees.find((w) => w.repo === ".") ?? task.worktrees[0];
-	const specsDir = main
-		? join(main.path, config.specs_dir, task.branch.replaceAll("/", "-"))
-		: "";
-	const docs = main && specsDir ? documents(specsDir, main.path) : [];
+	const specs = main
+		? specDocuments(
+				main.path,
+				repoBaseBranch(config, main.repo),
+				join(main.path, config.specs_dir),
+				join(main.path, config.specs_dir, task.branch.replaceAll("/", "-")),
+			)
+		: null;
+	const docs = specs?.documents ?? [];
 
 	let review: string | null = null;
 	if (current.type === "human") {
@@ -332,7 +449,11 @@ export function taskDetail(
 			.reverse()
 			.find((s) => s.type === "agent");
 		const name = before ? `${before.id}.md` : null;
-		review = docs.some((d) => d.name === name) ? name : null;
+		review = docs.some((d) => d.name === name)
+			? name
+			: specs && specs.own.length > 0
+				? newest(specs.own)
+				: null;
 	}
 	const plan = docs.find((d) => d.name === "plan.md");
 
@@ -356,9 +477,10 @@ export function taskDetail(
 		current,
 		goto: current.goto ?? [],
 		feedback: task.feedback ?? null,
-		specs_dir: specsDir,
-		specs_rel: main ? relative(main.path, specsDir) : "",
+		specs_dir: specs?.specs_dir ?? "",
+		specs_rel: specs?.specs_rel ?? "",
 		documents: docs,
+		expected_documents: specs?.expected ?? [],
 		review_document: review,
 		human:
 			current.type !== "human"
