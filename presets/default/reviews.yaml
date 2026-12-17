@@ -1,8 +1,12 @@
 # Reviews run after the control script.
 # script: run by the CLI. agent: done by the agent, the CLI reads its verdict.
+# levels: values of {level} in the command, one per round of the reviews step
+# (first round, second round…); the last one is kept for the rounds after.
+# The count starts again after the developer's feedback at a human step.
 reviews:
   - id: full-tests
     script: .factory/control.sh --all
   - id: code-review
     agent: claude-code
-    command: /code-review high
+    command: /code-review {level}
+    levels: [high, medium, low]

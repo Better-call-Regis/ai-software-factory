@@ -6,7 +6,7 @@ import { type HeaderValue, render } from "./output";
 import { isPrStep, modifiedRepos } from "./pr";
 import { findStep, type Step } from "./process";
 import { pendingReviewFile } from "./reports";
-import { loadReviews } from "./reviews";
+import { loadReviews, reviewCommand, reviewRound } from "./reviews";
 import type { Task } from "./state";
 import type { Loaded } from "./task";
 
@@ -41,6 +41,8 @@ export function describeStep(
 		status: progress.status,
 		failed_reviews: `${progress.failed_reviews}/${config.max_failed_reviews}`,
 	};
+	if (step.type === "reviews")
+		header.review_round = reviewRound(task.history, step.id);
 	if (task.last_report) header.report = task.last_report;
 	Object.assign(header, extra);
 
@@ -101,10 +103,11 @@ function instructions(
 			mkdirSync(dirname(pendingReviewFile(home, config, task, "x")), {
 				recursive: true,
 			});
+			const round = reviewRound(task.history, step.id);
 			const lines = loadReviews(preset, step).map((r) =>
 				r.kind === "script"
 					? `- ${r.id}: \`${r.run}\`, run by the CLI.`
-					: `- ${r.id}: run \`${r.run}\` in the worktree, then write its report to ${pendingReviewFile(home, config, task, r.id)}, with a YAML header \`verdict: pass\` (nothing to fix) or \`verdict: fail\`.`,
+					: `- ${r.id}: run \`${reviewCommand(r, round)}\` in the worktree, then write its report to ${pendingReviewFile(home, config, task, r.id)}, with a YAML header \`verdict: pass\` (nothing to fix) or \`verdict: fail\`.`,
 			);
 			return [`## Reviews\n\n${lines.join("\n")}`];
 		}

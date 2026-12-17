@@ -80,19 +80,19 @@ Claude may also ask you something in Claude Code in the middle of a step, for ex
 
 ## The default process
 
-| Step              | Type    | What happens                                                             |
-| ----------------- | ------- | ------------------------------------------------------------------------ |
-| `spec`            | agent   | Writes the spec in your specs folder                                     |
-| `spec-validation` | human   | You approve or give feedback                                             |
-| `plan`            | agent   | Writes the implementation plan                                           |
-| `plan-validation` | human   | You approve or give feedback                                             |
-| `tests`           | agent   | Writes the failing tests of the plan, before any code (TDD)              |
-| `build`           | agent   | Writes the code until the failing tests pass                             |
-| `control`         | script  | Runs `.factory/control.sh`; on failure, back to `build` with the report  |
-| `reviews`         | reviews | Runs the full tests and `/code-review high`; on failure, back to `build` |
-| `test-plan`       | agent   | Writes the test plan you will follow by hand                             |
-| `human-test`      | human   | You test; feedback goes back to `build` or `spec`                        |
-| `pr`              | agent   | Opens one PR per changed repo                                            |
+| Step              | Type    | What happens                                                                                                                           |
+| ----------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `spec`            | agent   | Writes the spec in your specs folder                                                                                                   |
+| `spec-validation` | human   | You approve or give feedback                                                                                                           |
+| `plan`            | agent   | Writes the implementation plan                                                                                                         |
+| `plan-validation` | human   | You approve or give feedback                                                                                                           |
+| `tests`           | agent   | Writes the failing tests of the plan, before any code (TDD)                                                                            |
+| `build`           | agent   | Writes the code until the failing tests pass                                                                                           |
+| `control`         | script  | Runs `.factory/control.sh`; on failure, back to `build` with the report                                                                |
+| `reviews`         | reviews | Runs the full tests and `/code-review`, at `high` on the first round, `medium` on the second, `low` after; on failure, back to `build` |
+| `test-plan`       | agent   | Writes the test plan you will follow by hand                                                                                           |
+| `human-test`      | human   | You test; feedback goes back to `build` or `spec`                                                                                      |
+| `pr`              | agent   | Opens one PR per changed repo                                                                                                          |
 
 ## Commands
 
@@ -152,6 +152,17 @@ factory add-preset git@github.com:my-team/factory-preset.git   # a shared git re
 ```
 
 A git preset is cloned into `~/.factory/presets/<name>`; adding it again pulls the latest version. The default preset is in [`presets/default/`](presets/default/): start from a copy.
+
+An agent review can lower its level round after round. In `reviews.yaml`, `{level}` in the command takes one value of `levels` per round of the reviews step, and the last value stays for the rounds after; the count starts again after your feedback at a human step. The default preset does:
+
+```yaml
+- id: code-review
+  agent: claude-code
+  command: /code-review {level}
+  levels: [high, medium, low]
+```
+
+To keep one level, write it in the command and leave out `levels` (`command: /code-review high`); to change the steps, give your own list (`levels: [xhigh, high, medium]`).
 
 ## Where files live
 

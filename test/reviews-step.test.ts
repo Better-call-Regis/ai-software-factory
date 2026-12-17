@@ -56,6 +56,30 @@ describe("reviews step", () => {
 		expect(task().last_report).toBe(join(reports, "01-reviews.md"));
 	});
 
+	test("each round lowers the review level, down to the last one", () => {
+		const f = j3({
+			reviews:
+				"reviews:\n  - id: code-review\n    agent: claude-code\n    command: /code-review {level}\n    levels: [high, medium, low]\n",
+			config: "preset: ./p\nmax_failed_reviews: 5\n",
+		});
+		f.moveTo("build");
+		const pending = join(f.reports, "review-code-review.md");
+		const fail = () => {
+			writeFileSync(pending, "---\nverdict: fail\n---\nTo fix.\n");
+			done(f.ctx); // reviews fail: back to build
+			return done(f.ctx); // build done: reviews again
+		};
+		let out = done(f.ctx);
+		expect(out).toContain("review_round: 1\n");
+		expect(out).toContain("run `/code-review high`");
+		out = fail();
+		expect(out).toContain("review_round: 2\n");
+		expect(out).toContain("run `/code-review medium`");
+		out = fail();
+		expect(out).toContain("review_round: 3\n");
+		expect(out).toContain("run `/code-review low`");
+	});
+
 	test("a failing review script fails the step", () => {
 		const { ctx, review, task } = atReviews();
 		review("pass");

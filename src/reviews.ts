@@ -1,16 +1,26 @@
 import { readFileSync } from "node:fs";
 import { type Preset, presetFile } from "./preset";
 import type { Step } from "./process";
+import type { HistoryEntry } from "./state";
 
 export type Review =
 	| { id: string; kind: "script"; run: string }
-	| { id: string; kind: "agent"; agent: string; run: string };
+	| {
+			id: string;
+			kind: "agent";
+			agent: string;
+			run: string;
+			/** Values of `{level}` in the command, one per round; the last one stays. */
+			levels?: string[];
+	  };
+
+const LEVEL = "{level}";
 
 export class ReviewsError extends Error {
 	override name = "ReviewsError";
 }
 
-const KEYS = ["id", "script", "agent", "command"];
+const KEYS = ["id", "script", "agent", "command", "levels"];
 
 export function parseReviews(text: string, file: string): Review[] {
 	const fail = (message: string): never => {
@@ -36,7 +46,7 @@ export function parseReviews(text: string, file: string): Review[] {
 		for (const key of Object.keys(data)) {
 			if (!KEYS.includes(key)) fail(`review ${id}: unknown key: ${key}`);
 		}
-		const { script, agent, command } = data;
+		const { script, agent, command, levels } = data;
 		if (script === undefined && agent === undefined)
 			fail(`review ${id}: script or agent is required`);
 		if (script !== undefined && agent !== undefined)
@@ -44,14 +54,59 @@ export function parseReviews(text: string, file: string): Review[] {
 		if (script !== undefined) {
 			if (typeof script !== "string")
 				fail(`review ${id}: script must be a string`);
+			if (levels !== undefined)
+				fail(`review ${id}: levels is only for an agent review`);
 			return { id, kind: "script", run: script as string };
 		}
 		if (typeof agent !== "string")
 			return fail(`review ${id}: agent must be a string`);
 		if (typeof command !== "string")
 			return fail(`review ${id}: command is required for an agent review`);
-		return { id, kind: "agent", agent, run: command };
+		const usesLevel = command.includes(LEVEL);
+		if (levels === undefined) {
+			if (usesLevel)
+				fail(`review ${id}: the command uses ${LEVEL}, so levels is required`);
+			return { id, kind: "agent", agent, run: command };
+		}
+		if (
+			!Array.isArray(levels) ||
+			levels.length === 0 ||
+			!levels.every((l) => typeof l === "string" && l !== "")
+		)
+			fail(`review ${id}: levels must be a non-empty list of strings`);
+		if (!usesLevel)
+			fail(`review ${id}: levels is set, so the command must use ${LEVEL}`);
+		return {
+			id,
+			kind: "agent",
+			agent,
+			run: command,
+			levels: levels as string[],
+		};
 	});
+}
+
+/** Command of a review for the given round (1 for the first): `{level}` takes that round's level, and the last level once the list runs out. */
+export function reviewCommand(review: Review, round: number): string {
+	if (review.kind !== "agent" || !review.levels) return review.run;
+	const level =
+		review.levels[Math.min(round, review.levels.length) - 1] ??
+		review.levels[0];
+	return review.run.replaceAll(LEVEL, level as string);
+}
+
+/** Round of a reviews step about to run: 1 + the rounds already finished since the developer's last feedback. */
+export function reviewRound(history: HistoryEntry[], stepId: string): number {
+	let rounds = 0;
+	for (const entry of history) {
+		if (entry.outcome === "feedback") rounds = 0;
+		else if (
+			entry.step === stepId &&
+			(entry.outcome === "ok" || entry.outcome === "fail")
+		)
+			rounds++;
+	}
+	return rounds + 1;
 }
 
 /** Verdict of a review report written by the agent: YAML header `verdict: pass|fail`. */
