@@ -108,6 +108,14 @@ describe("default preset", () => {
 		expect(builder).toMatch(/make the failing tests pass/i);
 	});
 
+	test("the PR agent credits Claude Code and the factory in every PR", async () => {
+		const preset = resolvePreset(null, "/project", home);
+		const pr = await Bun.file(preset.agents.pr as string).text();
+		expect(pr).toContain(
+			"🤖 Generated with [Claude Code](https://claude.com/claude-code) and [Local Software Factory](https://github.com/diagngrow/ai-software-factory)",
+		);
+	});
+
 	test("each agent has a header with name and role", async () => {
 		const preset = resolvePreset(null, "/project", home);
 		for (const [name, path] of Object.entries(preset.agents)) {
