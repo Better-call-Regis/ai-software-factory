@@ -1,0 +1,438 @@
+import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
+import pkg from "../package.json";
+import { saveTask } from "../src/state";
+import { taskDetail, uiState } from "../src/ui/data";
+import { markdown } from "../src/ui/markdown";
+import { createHandler, type UiDeps } from "../src/ui/server";
+import { j3 } from "./fixture-j3";
+import { git, writeTree } from "./helpers";
+
+const SPEC = "# Export notes as PDF\n\n## Acceptance criteria\n\n- AC-1: ...\n";
+const PLAN = `# Plan
+
+## Changes
+
+- [x] T1 Add the export endpoint
+- [ ] T2 Add the button
+`;
+
+function deps(home: string, extra: Partial<UiDeps> = {}): UiDeps {
+	return {
+		home,
+		port: 4317,
+		version: "0.1.2",
+		claudeDir: join(home, "claude"),
+		latest: () => "0.1.2",
+		...extra,
+	};
+}
+
+const BASE = "http://127.0.0.1:4317";
+const get = (path: string, headers: Record<string, string> = {}) =>
+	new Request(`${BASE}${path}`, { headers });
+const post = (path: string, body: unknown = {}, origin = BASE) =>
+	new Request(`${BASE}${path}`, {
+		method: "POST",
+		headers: { origin, "content-type": "application/json" },
+		body: JSON.stringify(body),
+	});
+
+describe("ui data", () => {
+	test("lists projects and tasks with what each one waits for", () => {
+		const { home, moveTo } = j3();
+		moveTo("spec-validation");
+		const state = uiState(home, {
+			version: "0.1.2",
+			latest: "0.1.3",
+			skills: [],
+		});
+		expect(state.projects).toEqual(["demo"]);
+		expect(state.update).toEqual({
+			current: "0.1.2",
+			latest: "0.1.3",
+			available: true,
+			skills: [],
+			checks: true,
+		});
+		expect(state.tasks).toHaveLength(1);
+		expect(state.tasks[0]).toMatchObject({
+			project: "demo",
+			branch: "feat/x",
+			request: "add a PDF export",
+			step: "spec-validation",
+			step_index: 2,
+			step_count: 6,
+			waiting: "human",
+			failed_reviews: 0,
+			max_failed_reviews: 2,
+		});
+	});
+
+	test("an agent step means an agent is working, a blocked task waits for the developer", () => {
+		const { home, task, moveTo } = j3();
+		const state = (latest: string | null) =>
+			uiState(home, { version: "0.1.2", latest, skills: [] });
+		expect(state(null).tasks[0]?.waiting).toBe("agent");
+		expect(state(null).update.available).toBe(false);
+		saveTask(home, {
+			...task(),
+			progress: { step: "build", status: "blocked", failed_reviews: 2 },
+		});
+		expect(state(null).tasks[0]?.waiting).toBe("blocked");
+		moveTo("pr", {
+			progress: { step: "pr", status: "done", failed_reviews: 0 },
+		});
+		expect(state(null).tasks).toHaveLength(0);
+	});
+
+	test("outdated skills alone make an update available", () => {
+		const { home } = j3();
+		const state = uiState(home, {
+			version: "0.1.2",
+			latest: "0.1.2",
+			skills: ["factory"],
+		});
+		expect(state.update.available).toBe(true);
+	});
+
+	test("task detail: steps, the document to approve, plan tasks and worktree changes", () => {
+		const { home, worktree, moveTo } = j3();
+		writeTree(worktree, {
+			"specs/feat-x/spec.md": SPEC,
+			"specs/feat-x/plan.md": PLAN,
+			"src/export.ts": "export const x = 1;\n",
+		});
+		git(worktree, "add", "-A");
+		moveTo("spec-validation");
+		const detail = taskDetail(home, "demo", "feat/x");
+		if (!detail) throw new Error("missing detail");
+		expect(detail.steps.map((s) => [s.id, s.type])).toEqual([
+			["spec", "agent"],
+			["spec-validation", "human"],
+			["build", "agent"],
+			["reviews", "reviews"],
+			["human-test", "human"],
+			["pr", "agent"],
+		]);
+		expect(detail.current).toMatchObject({
+			id: "spec-validation",
+			type: "human",
+			target: "approve",
+		});
+		expect(detail.review_document).toBe("spec.md");
+		expect(detail.documents.map((d) => d.name)).toEqual(["spec.md", "plan.md"]);
+		expect(detail.documents[0]?.content).toBe(SPEC);
+		expect(detail.documents[0]?.rel).toBe("specs/feat-x/spec.md");
+		expect(detail.specs_rel).toBe("specs/feat-x");
+		expect(detail.plan_tasks).toEqual([
+			{ id: "T1", text: "Add the export endpoint", done: true },
+			{ id: "T2", text: "Add the button", done: false },
+		]);
+		expect(detail.worktrees[0]).toMatchObject({
+			repo: ".",
+			files: 3,
+		});
+		expect(detail.worktrees[0]?.added).toBeGreaterThan(0);
+		expect(detail.goto).toEqual([]);
+	});
+
+	test("the human test offers its goto destinations and the test plan", () => {
+		const { home, worktree, moveTo } = j3();
+		writeTree(worktree, { "specs/feat-x/test-plan.md": "# Test plan\n" });
+		moveTo("human-test");
+		const detail = taskDetail(home, "demo", "feat/x");
+		expect(detail?.goto).toEqual(["build", "spec"]);
+		// the agent step before human-test is build: no build.md, so nothing to review
+		expect(detail?.review_document).toBeNull();
+	});
+
+	test("reviews step: agent verdicts already written, script reviews run at done", () => {
+		const { home, reports, moveTo } = j3();
+		writeTree(reports, {
+			"review-code-review.md": "---\nverdict: fail\n---\nDuplicates kept.\n",
+			"01-reviews.md": "# Reviews\n",
+		});
+		moveTo("reviews");
+		const detail = taskDetail(home, "demo", "feat/x");
+		expect(detail?.reviews).toEqual([
+			{ id: "tests", kind: "script", state: "at-done" },
+			{ id: "code-review", kind: "agent", state: "fail" },
+		]);
+		expect(detail?.reports.map((r) => r.name)).toEqual(["01-reviews.md"]);
+	});
+
+	test("a finished task is done, not waiting for an agent", () => {
+		const { home, task } = j3();
+		saveTask(home, {
+			...task(),
+			progress: { step: "pr", status: "done", failed_reviews: 0 },
+			prs: ["https://example.test/pr/1"],
+		});
+		const detail = taskDetail(home, "demo", "feat/x");
+		expect(detail?.waiting).toBe("done");
+		expect(detail?.prs).toEqual(["https://example.test/pr/1"]);
+	});
+
+	test("unknown task: null", () => {
+		const { home } = j3();
+		expect(taskDetail(home, "demo", "feat/nope")).toBeNull();
+	});
+});
+
+describe("ui server", () => {
+	test("serves the page and the state", async () => {
+		const { home } = j3();
+		const handle = createHandler(deps(home));
+		const page = await handle(get("/"));
+		expect(page.status).toBe(200);
+		expect(page.headers.get("content-type")).toContain("text/html");
+		expect(await page.text()).toContain("factory");
+		const state = await handle(get("/api/state"));
+		const json = await state.json();
+		expect(json.update.current).toBe("0.1.2");
+		expect(json.tasks[0].branch).toBe("feat/x");
+	});
+
+	test("serves a task's detail, 404 for an unknown one", async () => {
+		const { home } = j3();
+		const handle = createHandler(deps(home));
+		const ok = await handle(get("/api/task?project=demo&branch=feat%2Fx"));
+		expect(ok.status).toBe(200);
+		expect((await ok.json()).branch).toBe("feat/x");
+		const missing = await handle(get("/api/task?project=demo&branch=nope"));
+		expect(missing.status).toBe(404);
+	});
+
+	test("refuses another Host (DNS rebinding)", async () => {
+		const { home } = j3();
+		const handle = createHandler(deps(home));
+		const res = await handle(new Request("http://evil.example:4317/api/state"));
+		expect(res.status).toBe(403);
+	});
+
+	test("refuses an action from another origin", async () => {
+		const { home, task, moveTo } = j3();
+		moveTo("spec-validation");
+		const handle = createHandler(deps(home));
+		const res = await handle(
+			post(
+				"/api/approve",
+				{ project: "demo", branch: "feat/x" },
+				"https://evil.example",
+			),
+		);
+		expect(res.status).toBe(403);
+		expect(task().progress.step).toBe("spec-validation");
+	});
+
+	test("approves a human step", async () => {
+		const { home, task, moveTo } = j3();
+		moveTo("spec-validation");
+		const handle = createHandler(deps(home));
+		const res = await handle(
+			post("/api/approve", { project: "demo", branch: "feat/x" }),
+		);
+		expect(res.status).toBe(200);
+		expect(task().progress.step).toBe("build");
+	});
+
+	test("continues a blocked task", async () => {
+		const { home, task } = j3();
+		saveTask(home, {
+			...task(),
+			progress: { step: "build", status: "blocked", failed_reviews: 2 },
+		});
+		const handle = createHandler(deps(home));
+		await handle(post("/api/approve", { project: "demo", branch: "feat/x" }));
+		expect(task().progress).toEqual({
+			step: "build",
+			status: "active",
+			failed_reviews: 0,
+		});
+	});
+
+	test("passes feedback on, with a goto at the human test", async () => {
+		const { home, task, moveTo } = j3();
+		moveTo("spec-validation");
+		const handle = createHandler(deps(home));
+		await handle(
+			post("/api/feedback", {
+				project: "demo",
+				branch: "feat/x",
+				text: "add images",
+			}),
+		);
+		expect(task().progress.step).toBe("spec");
+		expect(task().feedback?.text).toBe("add images");
+
+		moveTo("human-test");
+		await handle(
+			post("/api/feedback", {
+				project: "demo",
+				branch: "feat/x",
+				text: "button is broken",
+				goto: "build",
+			}),
+		);
+		expect(task().progress.step).toBe("build");
+	});
+
+	test("a refused action answers 400 with the CLI's message", async () => {
+		const { home } = j3();
+		const handle = createHandler(deps(home));
+		const res = await handle(
+			post("/api/approve", { project: "demo", branch: "feat/x" }),
+		);
+		expect(res.status).toBe(400);
+		expect((await res.json()).error).toContain("not a human step");
+	});
+
+	test("check for updates asks again, without the daily cache", async () => {
+		const { home } = j3();
+		let calls = 0;
+		const handle = createHandler(
+			deps(home, {
+				latest: () => {
+					calls++;
+					return "0.2.0";
+				},
+			}),
+		);
+		await handle(get("/api/state"));
+		const res = await handle(post("/api/update-check"));
+		const json = await res.json();
+		expect(calls).toBe(2);
+		expect(json.update).toMatchObject({ latest: "0.2.0", available: true });
+	});
+
+	test("without an update source, the update state says checks are off", async () => {
+		const { home } = j3();
+		const handle = createHandler(deps(home, { latest: null }));
+		const json = await (await handle(get("/api/state"))).json();
+		expect(json.update.latest).toBeNull();
+		expect(json.update.checks).toBe(false);
+		const forced = await (await handle(post("/api/update-check"))).json();
+		expect(forced.update.checks).toBe(false);
+	});
+
+	test("with an update source, checks are on", async () => {
+		const { home } = j3();
+		const json = await (
+			await createHandler(deps(home))(get("/api/state"))
+		).json();
+		expect(json.update.checks).toBe(true);
+	});
+
+	test("serves the Markdown renderer as browser JavaScript", async () => {
+		const { home } = j3();
+		const res = await createHandler(deps(home))(get("/markdown.js"));
+		expect(res.headers.get("content-type")).toContain("javascript");
+		const js = await res.text();
+		expect(js).toContain("export function markdown");
+		expect(js).not.toContain(": string");
+	});
+});
+
+describe("markdown", () => {
+	test("renders headings, lists, checkboxes, code and tables", () => {
+		const html = markdown(
+			"# Title\n\nSome **bold** and `code`.\n\n- [x] T1 done\n- [ ] T2 open\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n```\nx < y\n```\n",
+		);
+		expect(html).toContain("<h1>Title</h1>");
+		expect(html).toContain(
+			"<p>Some <strong>bold</strong> and <code>code</code>.</p>",
+		);
+		expect(html).toContain("<li>☑ T1 done</li>");
+		expect(html).toContain("<li>☐ T2 open</li>");
+		expect(html).toContain("<th>A</th>");
+		expect(html).toContain("<td>2</td>");
+		expect(html).toContain("<pre><code>x &lt; y</code></pre>");
+	});
+
+	test("escapes HTML and only links http(s) URLs", () => {
+		const html = markdown(
+			'<script>alert(1)</script> [a](javascript:alert(1)) [b](https://example.test/"x)',
+		);
+		expect(html).not.toContain("<script>");
+		expect(html).not.toContain('href="javascript');
+		expect(html).toContain('href="https://example.test/&quot;x"');
+	});
+
+	test("a table of separator rows only does not throw", () => {
+		expect(() => markdown("|---|---|\n")).not.toThrow();
+	});
+
+	test("drops the YAML front matter", () => {
+		expect(markdown("---\nverdict: pass\n---\n# R\n")).toBe("<h1>R</h1>");
+	});
+});
+
+describe("factory ui", () => {
+	test("starts the local server and prints its address", async () => {
+		const { root, home } = j3();
+		const proc = Bun.spawn(
+			[
+				"bun",
+				join(import.meta.dir, "../src/cli.ts"),
+				"ui",
+				"--port",
+				"0",
+				"--no-open",
+			],
+			{
+				cwd: root,
+				env: {
+					...process.env,
+					FACTORY_HOME: home,
+					FACTORY_CLAUDE_DIR: join(home, "claude"),
+					FACTORY_LATEST_VERSION: pkg.version,
+				},
+				stdout: "pipe",
+			},
+		);
+		try {
+			const reader = proc.stdout.getReader();
+			let out = "";
+			while (!/http:\/\/127\.0\.0\.1:\d+/.test(out)) {
+				const { value, done } = await reader.read();
+				if (done) break;
+				out += new TextDecoder().decode(value);
+			}
+			const url = out.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+			expect(url).toBeDefined();
+			expect(out).toStartWith("---\ntype: ui\nurl: ");
+			const json = await (await fetch(`${url}/api/state`)).json();
+			expect(json.tasks[0].branch).toBe("feat/x");
+		} finally {
+			proc.kill();
+		}
+	});
+
+	test("refuses an empty or non-numeric port", () => {
+		const { root, home } = j3();
+		for (const port of ["", "abc", "70000", "1.5"]) {
+			const proc = Bun.spawnSync(
+				[
+					"bun",
+					join(import.meta.dir, "../src/cli.ts"),
+					"ui",
+					"--port",
+					port,
+					"--no-open",
+				],
+				{
+					cwd: root,
+					env: {
+						...process.env,
+						FACTORY_HOME: home,
+						FACTORY_CLAUDE_DIR: join(home, "claude"),
+					},
+					timeout: 5000,
+				},
+			);
+			expect(proc.exitCode).toBe(1);
+			expect(proc.stderr.toString()).toContain("invalid port");
+		}
+	});
+});

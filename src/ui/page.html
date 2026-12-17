@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>factory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--primary:#13744d;--on-primary:#fff;--primary-tint:#d9f5e7;--on-primary-tint:#0b4a33;--secondary:#ff6032;--secondary-text:#b93a12;--secondary-tint:#ffe7dd;--accent:#44d895;--on-accent:#093026;--ink:#093026;--text:#1f4237;--muted:#4a6a5f;--surface:#fff;--surface-soft:#f2f8f5;--sunken:#e5efea;--border:#0930261f;--border-strong:#09302640;--success:#2d7a3a;--success-tint:#e3f3e4;--warning:#8a5a00;--warning-tint:#fdf1d0;--error:#b0102f;--error-tint:#fde6ea;--shadow-sm:0 2px 20px #09302614;--shadow-glow:0 4px 24px #13744d33;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;--sans:"Nunito",system-ui,-apple-system,"Segoe UI",sans-serif;--hero:linear-gradient(135deg,#093026,#0e4a37);--brand:linear-gradient(45deg,#093026,#13744d)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface-soft);font-family:var(--sans);color:var(--text);font-size:16px;line-height:1.6}
+a{color:var(--primary);font-weight:700}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.wrap{max-width:1280px;margin:0 auto;padding:0 32px}
+header.top{background:var(--surface);border-bottom:1px solid var(--border)}
+header.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:24px;padding-top:12px;padding-bottom:12px}
+.brand{text-decoration:none;font-family:var(--mono);font-weight:800;font-size:20px;color:var(--ink);display:flex;align-items:center;gap:2px}
+.brand b{color:var(--primary)}
+.cursor{display:inline-block;width:12px;height:4px;border-radius:99px;background:var(--accent);margin:10px 0 0 2px}
+.pickers{display:flex;flex-wrap:wrap;gap:12px;flex-grow:1}
+.pickers label{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--muted)}
+select,textarea{font:inherit;color:var(--text);border:1px solid var(--border-strong);border-radius:8px;background:var(--surface)}
+select{font-size:14px;height:40px;padding:0 12px;min-width:220px}
+select:disabled{opacity:.38}
+textarea{font-size:15px;padding:12px;resize:vertical;width:100%}
+.updates{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+main{padding-top:32px;padding-bottom:64px;display:flex;flex-direction:column;gap:32px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow-sm)}
+.h{font-family:var(--mono);color:var(--ink);margin:0;font-weight:800}
+h1.h{font-size:38px;line-height:1.15}
+h2.h{font-size:28px;line-height:1.2}
+h3.h{font-size:18px;font-weight:700}
+.over{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mono{font-family:var(--mono);font-size:13px}
+.muted{color:var(--muted);font-size:14px}
+.btn{font:inherit;font-weight:700;font-size:14px;height:40px;padding:0 20px;border-radius:12px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.btn:disabled{opacity:.38;cursor:default}
+.btn-primary{background:var(--primary);color:var(--on-primary);box-shadow:var(--shadow-glow)}
+.btn-tonal{background:var(--primary-tint);color:var(--on-primary-tint)}
+.btn-outline{background:var(--surface);color:var(--primary);border:1px solid var(--border-strong)}
+.btn[hidden]{display:none}
+.btn-sm{height:32px;padding:0 14px;font-size:13px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:99px;font-size:13px;font-weight:700;white-space:nowrap}
+.b-wait{background:var(--secondary-tint);color:var(--secondary-text)}
+.b-work{background:var(--primary-tint);color:var(--on-primary-tint)}
+.b-pass{background:var(--success-tint);color:var(--success)}
+.b-fail{background:var(--error-tint);color:var(--error)}
+.b-neutral{background:var(--sunken);color:var(--ink)}
+.dot{width:8px;height:8px;border-radius:99px;display:inline-block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:24px}
+.hero{border:none;padding:40px;background:var(--hero);color:#fff;display:flex;flex-wrap:wrap;gap:32px;align-items:center;justify-content:space-between}
+.hero .h{color:#fff}
+.prompt{font-family:var(--mono);font-weight:700;color:var(--accent);font-size:13px}
+.stat{font-size:32px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat-label{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#d6f6e7}
+.tcard{padding:24px;display:flex;flex-direction:column;gap:10px}
+.tcard .row{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.cols{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start}
+.col-main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:24px}
+.col-side{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:24px}
+.side{padding:20px 24px}
+.side h2{font-family:var(--mono);color:var(--ink);font-size:18px;margin:0 0 12px}
+.side ul,.side ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:14px}
+.linkbtn{font:inherit;font-weight:700;color:var(--primary);background:none;border:none;padding:0;cursor:pointer;text-decoration:underline}
+.stepper{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;row-gap:16px}
+.stepper li{flex:1 1 0;min-width:84px;position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.stepper .mark{width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;border-radius:99px;background:var(--surface);color:var(--muted);border:2px solid var(--border-strong);position:relative;z-index:1}
+.stepper .human .mark{border-radius:8px}
+.stepper .done .mark{background:var(--primary);color:#fff;border-color:var(--primary)}
+.stepper .now .mark{background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:0 0 0 4px var(--primary-tint)}
+.stepper .name{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.stepper .done .name{color:var(--text)}
+.stepper .now .name{color:var(--ink);font-weight:800}
+.stepper li:not(:last-child)::after{content:"";position:absolute;top:15px;left:calc(50% + 20px);right:calc(-50% + 20px);height:2px;background:var(--border-strong)}
+.stepper li.done:not(:last-child)::after{background:var(--primary)}
+.running{padding:24px;background:var(--hero);color:#fff;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+.running .h{color:#fff}
+.bar{height:8px;border-radius:99px;background:var(--sunken);margin-top:8px}
+.bar>div{height:8px;border-radius:99px;background:var(--brand)}
+.metrics{padding:24px;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:24px}
+.metric .v{font-size:32px;font-weight:800;color:var(--ink);line-height:1.2;font-variant-numeric:tabular-nums}
+.check{display:flex;gap:12px;align-items:flex-start;font-size:15px}
+.box{flex:none;width:20px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;border:2px solid var(--border-strong);margin-top:2px}
+.box.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+.doc th,.doc td{border:1px solid var(--border);padding:6px 10px;text-align:left}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%;font-size:14px}
+.t th,.t td{border-bottom:1px solid var(--border);padding:12px 16px;text-align:left;vertical-align:middle}
+.t thead th{background:var(--surface-soft);font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.doc{padding:24px;background:var(--surface-soft);border:1px solid var(--border);border-radius:12px;font-size:15px;max-height:480px;overflow:auto}
+.doc h1,.doc h2,.doc h3,.doc h4{font-family:var(--mono);color:var(--ink);margin:18px 0 6px;line-height:1.3}
+.doc h1{font-size:20px;margin-top:0}.doc h2{font-size:17px}.doc h3,.doc h4{font-size:15px}
+.doc p,.doc ul,.doc ol,.doc table,.doc pre{margin:0 0 10px}
+.doc code{font-family:var(--mono);font-size:13px;background:var(--sunken);padding:1px 5px;border-radius:4px}
+.doc pre{background:var(--sunken);padding:12px;border-radius:8px;overflow:auto}
+.doc pre code{background:none;padding:0}
+.doc table{border-collapse:collapse;font-size:14px}
+.doc del{color:var(--muted)}
+.alert{padding:12px 16px;border-radius:12px;font-size:14px}
+.alert-error{background:var(--error-tint);color:var(--error)}
+.alert-info{background:var(--secondary-tint);color:var(--secondary-text)}
+.empty{padding:40px;text-align:center}
+code.cmd{font-family:var(--mono);background:var(--sunken);color:var(--ink);padding:10px 16px;border-radius:8px;font-size:14px}
+.needs-you{border:3px solid var(--secondary);animation:needs-you 1.6s ease-in-out infinite}
+@keyframes needs-you{0%,100%{border-color:#ff6032;box-shadow:0 0 0 4px #ff603240,var(--shadow-sm)}50%{border-color:#ff603233;box-shadow:0 0 0 0 #ff603200,var(--shadow-sm)}}
+@keyframes wave{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(35deg)}}
+@keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes blink{50%{opacity:0}}
+.wave-arm{transform-box:view-box;transform-origin:24px 27px;animation:wave .7s ease-in-out infinite}
+.hop{animation:hop 1.4s ease-in-out infinite}
+.cur{animation:blink 1s steps(1) infinite}
+@media (prefers-reduced-motion:reduce){.needs-you,.wave-arm,.hop,.cur{animation:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header class="top">
+<div class="wrap">
+<a class="brand" href="/"><b>&gt;</b> factory<span class="cursor cur" aria-hidden="true"></span></a>
+<div class="pickers">
+<label>Project <select id="project" aria-label="Project"></select></label>
+<label>Task <select id="task" aria-label="Task" style="min-width:320px"></select></label>
+</div>
+<div class="updates"><span id="update-status"></span><button type="button" class="btn btn-outline btn-sm" id="check">Check for updates</button></div>
+</div>
+</header>
+<main class="wrap" id="main" aria-live="polite"></main>
+<script type="module">
+import { esc, markdown } from "/markdown.js";
+
+const $ = (id) => document.getElementById(id);
+
+let state = null;
+let detail = null;
+let selected = { project: "", branch: "" };
+let viewDoc = null;
+let message = null;
+let detailError = null;
+let lastRender = "";
+
+const STICK = (w, h) => `<svg class="hop" width="${w}" height="${h}" viewBox="0 0 48 64" role="img" aria-label="Someone waving: factory needs you" style="flex:none;overflow:visible"><g fill="none" stroke="#ff6032" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="12" r="8"/><path d="M24 20v22M24 42l-9 18M24 42l9 18M24 27l-11 11"/><path class="wave-arm" d="M24 27l9-3l5-13"/></g></svg>`;
+
+function ago(iso) {
+	const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+	if (s < 60) return "just now";
+	if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+	if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+	return `${Math.floor(s / 86400)} d ago`;
+}
+function duration(iso) {
+	const m = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+	return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+const time = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+const BADGE = {
+	human: '<span class="badge b-wait"><span class="dot" style="background:var(--secondary)"></span>Waiting for you</span>',
+	blocked: '<span class="badge b-wait"><span class="dot" style="background:var(--secondary)"></span>Blocked: your call</span>',
+	agent: '<span class="badge b-work"><span class="dot cur" style="background:var(--accent)"></span>Agent working</span>',
+	done: '<span class="badge b-pass">✓ Done</span>',
+};
+const LABEL = { human: "Waiting for you", blocked: "Blocked", agent: "Agent working", done: "Done" };
+
+// ---------- Data ----------
+async function api(path, body) {
+	const res = await fetch(path, body === undefined ? {} : {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify(body),
+	});
+	const data = await res.json().catch(() => ({}));
+	if (!res.ok) {
+		const err = new Error(data.error || `HTTP ${res.status}`);
+		err.status = res.status;
+		throw err;
+	}
+	return data;
+}
+
+function readHash() {
+	const p = new URLSearchParams(location.hash.slice(1));
+	selected = { project: p.get("project") || "", branch: p.get("branch") || "" };
+}
+function writeHash() {
+	const p = new URLSearchParams();
+	if (selected.project) p.set("project", selected.project);
+	if (selected.branch) p.set("branch", selected.branch);
+	const h = p.toString();
+	if (location.hash.slice(1) !== h) history.replaceState(null, "", h ? `#${h}` : location.pathname);
+}
+
+async function refresh() {
+	try {
+		state = await api("/api/state");
+		if (selected.project && selected.branch) {
+			try {
+				detail = await api(`/api/task?project=${encodeURIComponent(selected.project)}&branch=${encodeURIComponent(selected.branch)}`);
+				detailError = null;
+			} catch (e) {
+				detail = null;
+				detailError = e.status === 404 ? null : e.message;
+			}
+		} else detail = null;
+	} catch (e) {
+		message = { kind: "error", text: `Cannot reach factory ui: ${e.message}` };
+	}
+	render();
+}
+
+// ---------- Header ----------
+function renderHeader() {
+	const u = state.update;
+	let status;
+	if (u.available) {
+		const parts = [];
+		if (u.latest && u.latest !== u.current) parts.push(`Update available: ${esc(u.latest)} (installed ${esc(u.current)})`);
+		if (u.skills.length) parts.push(`skills ${esc(u.skills.join(", "))} out of date`);
+		status = `<span class="badge b-wait"><span class="dot" style="background:var(--secondary)"></span>${parts.join(", ")} · run <code class="mono" style="font-size:12px">factory update</code></span>`;
+	} else if (u.latest) status = `<span class="mono">factory ${esc(u.current)}</span> · <span style="color:var(--success);font-weight:700">✓ up to date</span>`;
+	else if (!u.checks) status = `<span class="mono">factory ${esc(u.current)}</span> · update checks are off`;
+	else status = `<span class="mono">factory ${esc(u.current)}</span> · could not check for updates`;
+	$("update-status").innerHTML = status;
+	$("check").hidden = !u.checks;
+
+	const projects = state.projects;
+	if (selected.project && !projects.includes(selected.project)) selected = { project: "", branch: "" };
+	$("project").innerHTML = (selected.project ? "" : '<option value="" selected>Choose a project</option>') +
+		projects.map((p) => `<option value="${esc(p)}"${p === selected.project ? " selected" : ""}>${esc(p)}</option>`).join("");
+	$("project").disabled = projects.length === 0;
+
+	const tasks = state.tasks.filter((t) => t.project === selected.project);
+	// A task that just finished leaves the open tasks: keep it listed while it is shown.
+	if (detail && detail.project === selected.project && !tasks.some((t) => t.branch === detail.branch)) tasks.push(detail);
+	if (selected.branch && !tasks.some((t) => t.branch === selected.branch) && !detail) selected.branch = "";
+	if (!selected.project) $("task").innerHTML = '<option value="" selected>Choose a project first</option>';
+	else $("task").innerHTML = (selected.branch ? "" : '<option value="" selected>Choose a task</option>') +
+		tasks.map((t) => `<option value="${esc(t.branch)}"${t.branch === selected.branch ? " selected" : ""}>${esc(t.branch)} · ${LABEL[t.waiting]}</option>`).join("");
+	$("task").disabled = !selected.project;
+}
+
+// ---------- Home ----------
+function taskCard(t) {
+	const human = t.waiting !== "agent";
+	const text = t.waiting === "blocked"
+		? `${t.failed_reviews} failed reviews in a row: continue or stop.`
+		: human ? `<span class="mono">${esc(t.step)}</span> waits for you.`
+		: `<span class="mono">${esc(t.step)} · ${t.step_index}/${t.step_count}</span> · nothing for you to do yet.`;
+	return `<div class="card tcard${human ? " needs-you" : ""}">
+<div class="row"><span class="mono muted">${esc(t.project)} / ${esc(t.branch)}</span>${BADGE[t.waiting]}</div>
+<h3 class="h">${esc(t.request)}</h3>
+<div style="font-size:14px">${text}</div>
+<div style="margin-top:6px"><button type="button" class="btn ${human ? "btn-primary" : "btn-tonal"}" data-project="${esc(t.project)}" data-branch="${esc(t.branch)}">${human ? "Open the task →" : "Follow the task"}</button></div></div>`;
+}
+function renderHome() {
+	const tasks = state.tasks;
+	const waiting = tasks.filter((t) => t.waiting !== "agent");
+	const working = tasks.filter((t) => t.waiting === "agent");
+	let html = `<section class="card hero">
+<div style="display:flex;flex-direction:column;gap:12px;flex:1 1 520px">
+<div class="prompt">&gt; no task selected<span class="cur">_</span></div>
+<h1 class="h">Pick a project and a task</h1>
+<p style="margin:0;color:#d6f6e7;max-width:640px">Choose them in the two lists above to follow a task step by step and answer the steps that wait for you.</p>
+</div>
+<div style="display:flex;gap:32px;flex-wrap:wrap">
+<div><div class="stat">${waiting.length}</div><div class="stat-label">Waiting for you</div></div>
+<div><div class="stat">${working.length}</div><div class="stat-label">Agent working</div></div>
+<div><div class="stat">${state.projects.length}</div><div class="stat-label">Projects</div></div>
+</div></section>`;
+	if (waiting.length) html += `<section style="display:flex;flex-direction:column;gap:16px"><div style="display:flex;align-items:center;gap:12px">${STICK(36, 48)}<h2 class="h">Waiting for you</h2></div><div class="grid">${waiting.map(taskCard).join("")}</div></section>`;
+	if (working.length) html += `<section style="display:flex;flex-direction:column;gap:16px"><h2 class="h">Agents working</h2><div class="grid">${working.map(taskCard).join("")}</div></section>`;
+	if (!tasks.length) html += `<section class="card empty"><h2 class="h">No open task</h2><p class="muted">Start one from Claude Code, in a project folder.</p></section>`;
+	html += `<section class="card" style="padding:24px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between">
+<div><h3 class="h">Start a new task</h3><div class="muted">Tasks start from Claude Code, in the project folder.</div></div>
+<code class="cmd">/factory "your request"</code></section>`;
+	return html;
+}
+
+// ---------- Task ----------
+function stepper(d) {
+	const idx = d.waiting === "done" ? d.steps.length : d.step_index - 1;
+	return `<section class="card" style="padding:24px" aria-label="Process"><ol class="stepper">${d.steps.map((s, i) => {
+		const cls = [i < idx ? "done" : i === idx ? "now" : "", s.type === "human" ? "human" : ""].join(" ");
+		return `<li class="${cls}"${i === idx ? ' aria-current="step"' : ""}><span class="mark">${i < idx ? "✓" : i + 1}</span><span class="name">${esc(s.id)}</span></li>`;
+	}).join("")}</ol>
+<div class="muted" style="margin-top:16px">Round marks: agent and script steps · square marks: your steps</div></section>`;
+}
+function feedbackNote(d) {
+	if (!d.feedback) return "";
+	return `<div class="alert alert-info"><strong>Your feedback at ${esc(d.feedback.step)}</strong>, passed on to this step: ${esc(d.feedback.text)}</div>`;
+}
+function humanPanel(d) {
+	const doc = d.documents.find((x) => x.name === d.review_document);
+	const isTest = d.goto.length > 0;
+	const title = doc ? `Approve ${esc(doc.name.replace(/\.md$/, ""))}` : isTest ? "Test the feature" : `Your step: ${esc(d.step)}`;
+	const gotos = d.goto.map((g, i) => `<label style="display:inline-flex;gap:6px;align-items:center;font-size:14px;margin-right:16px"><input type="radio" name="goto" value="${esc(g)}"${i === 0 ? " checked" : ""}> back to <span class="mono">${esc(g)}</span></label>`).join("");
+	return `<section class="card needs-you" style="overflow:clip" aria-labelledby="todo">
+<div style="padding:24px 24px 0;display:flex;gap:16px;align-items:center">
+<div style="display:flex;flex-direction:column;gap:6px;flex:1">
+<div class="over" style="color:var(--secondary-text)">Your step</div>
+<h2 id="todo" class="h">${title}</h2>
+<div class="mono muted">${doc ? esc(doc.rel) : isTest ? "Follow the test plan, then approve or report what is wrong." : "Read the step, then approve or send feedback."}</div>
+</div>${STICK(56, 74)}<span style="font-family:var(--mono);font-weight:800;font-size:14px;color:var(--secondary-text);max-width:90px;line-height:1.3">Hey, your turn!</span></div>
+${doc ? `<article class="doc" style="margin:20px 24px">${markdown(doc.content)}</article>` : '<div style="height:20px"></div>'}
+<div style="padding:0 24px 24px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+<button type="button" class="btn btn-primary" data-act="approve">${doc ? `Approve ${esc(doc.name.replace(/\.md$/, ""))}` : "Approve"} →</button></div>
+<label for="fb" style="font-size:14px;font-weight:700;color:var(--ink);margin-top:8px">Or send feedback${isTest ? "" : " to the previous agent step"}</label>
+<textarea id="fb" rows="3" placeholder="What should change?"></textarea>
+${gotos ? `<div>${gotos}</div>` : ""}
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+<button type="button" class="btn btn-tonal" data-act="feedback">Send feedback</button>
+<span class="muted">The task goes back; Claude picks it up at its next <code class="mono">factory step</code>.</span></div>
+</div></section>`;
+}
+function blockedPanel(d) {
+	return `<section class="card needs-you" style="padding:24px;display:flex;flex-wrap:wrap;gap:24px;align-items:center">
+${STICK(56, 74)}
+<div style="flex:1 1 420px;display:flex;flex-direction:column;gap:6px">
+<div class="over" style="color:var(--secondary-text)">Task blocked</div>
+<h2 class="h">${d.failed_reviews} failed reviews in a row (maximum: ${d.max_failed_reviews})</h2>
+<div class="muted">Continue resets the counter and sends the task back to the build with the last report. To stop, leave it blocked and finish by hand in its worktrees.</div></div>
+<button type="button" class="btn btn-primary" data-act="approve">Continue: ${d.max_failed_reviews} more rounds →</button></section>`;
+}
+function donePanel(d) {
+	const prs = d.prs.length ? `<ul style="margin:0;padding-left:20px">${d.prs.map((p) => `<li><a href="${esc(p)}" target="_blank" rel="noopener">${esc(p)}</a></li>`).join("")}</ul>` : '<p class="muted" style="margin:0">No PR recorded.</p>';
+	return `<section class="card" style="padding:24px;display:flex;flex-direction:column;gap:12px" aria-labelledby="done">
+<div class="over" style="color:var(--success)">Task done</div>
+<h2 id="done" class="h">All steps are closed</h2>
+<div class="muted">The worktrees stay until you remove them.</div>
+<h3 class="h">Pull requests</h3>${prs}</section>`;
+}
+function workingPanel(d) {
+	const done = d.plan_tasks.filter((t) => t.done).length;
+	const files = d.worktrees.reduce((n, w) => n + w.files, 0);
+	const added = d.worktrees.reduce((n, w) => n + w.added, 0);
+	const removed = d.worktrees.reduce((n, w) => n + w.removed, 0);
+	const what = d.current.type === "reviews" ? "reviews running" : d.current.type === "script" ? `running ${d.current.target}` : `${d.current.target} at work`;
+	let html = `<section class="card" style="overflow:clip" aria-label="Current step">
+<div class="running"><div style="display:flex;flex-direction:column;gap:6px">
+<div class="prompt">&gt; ${esc(what)}<span class="cur">_</span></div>
+<h2 class="h">Step ${esc(d.step)}</h2>
+<div style="font-size:15px;color:#d6f6e7">Nothing for you to do: Claude Code runs this step. This page follows the plan and the worktrees as they change.</div></div>
+<div style="text-align:right"><div class="stat">${duration(d.step_since)}</div><div class="stat-label">on this step</div></div></div>`;
+	if (d.current.type === "reviews") {
+		const state = { pass: '<span class="badge b-pass">✓ pass</span>', fail: '<span class="badge b-fail">✗ fail</span>', pending: '<span class="badge b-work"><span class="dot cur" style="background:var(--accent)"></span>running</span>', "at-done": '<span class="badge b-neutral">runs at factory done</span>' };
+		html += `<div style="overflow-x:auto"><table class="t"><thead><tr><th scope="col" style="width:40%">Reviewer</th><th scope="col" style="width:25%">Kind</th><th scope="col" style="width:35%">Status</th></tr></thead><tbody>${d.reviews.map((r) => `<tr><th scope="row" class="mono" style="color:var(--ink)">${esc(r.id)}</th><td class="muted">${r.kind}</td><td>${state[r.state]}</td></tr>`).join("")}</tbody></table></div>
+<div style="padding:16px 24px;border-top:1px solid var(--border);font-size:14px;color:var(--muted)">Failed rounds in a row <strong class="mono" style="color:var(--ink)">${d.failed_reviews} / ${d.max_failed_reviews}</strong></div>`;
+	} else {
+		html += `<div class="metrics">
+${d.plan_tasks.length ? `<div class="metric"><div class="over">Plan tasks done</div><div class="v">${done} / ${d.plan_tasks.length}</div><div class="bar"><div style="width:${Math.round((100 * done) / d.plan_tasks.length)}%"></div></div></div>` : ""}
+<div class="metric"><div class="over">Files changed</div><div class="v">${files}</div><div class="mono muted"><span style="color:var(--success)">+${added}</span> <span style="color:var(--error)">−${removed}</span> in ${d.worktrees.length} repo${d.worktrees.length > 1 ? "s" : ""}</div></div>
+<div class="metric"><div class="over">Step</div><div class="v">${d.step_index} / ${d.step_count}</div><div class="bar"><div style="width:${Math.round((100 * d.step_index) / d.step_count)}%"></div></div></div>
+</div>`;
+	}
+	html += "</section>";
+	if (d.plan_tasks.length) {
+		html += `<section class="card" style="padding:24px" aria-labelledby="plan"><h2 id="plan" class="h" style="font-size:18px;margin-bottom:16px">Plan tasks</h2>
+<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px">${d.plan_tasks.map((t) => `<li class="check"><span class="box${t.done ? " on" : ""}" aria-hidden="true">${t.done ? "✓" : ""}</span><span><span class="mono" style="font-weight:700;color:var(--ink)">${esc(t.id)}</span> ${esc(t.text)}<span class="sr">${t.done ? " (done)" : " (to do)"}</span></span></li>`).join("")}</ul></section>`;
+	}
+	return html;
+}
+function docViewer(d) {
+	const doc = viewDoc && d.documents.find((x) => x.name === viewDoc);
+	if (!doc || doc.name === d.review_document && d.waiting === "human") return "";
+	return `<section class="card" style="padding:24px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><h2 class="h" style="font-size:18px">${esc(doc.name)}</h2><button type="button" class="btn btn-outline btn-sm" data-doc="">Close</button></div><div class="mono muted">${esc(doc.rel)}</div><article class="doc">${markdown(doc.content)}</article></section>`;
+}
+function sidebar(d) {
+	const names = ["spec.md", "plan.md", "test-plan.md"];
+	const docs = [...d.documents.map((x) => x.name), ...names.filter((n) => !d.documents.some((x) => x.name === n))];
+	const docRow = (n) => {
+		const exists = d.documents.some((x) => x.name === n);
+		const status = n === d.review_document && d.waiting === "human" ? '<span style="color:var(--secondary-text);font-weight:700">to approve</span>' : exists ? "" : '<span class="muted">not yet</span>';
+		return `<li style="display:flex;justify-content:space-between;gap:8px">${exists ? `<button type="button" class="linkbtn" data-doc="${esc(n)}">${esc(n)}</button>` : `<span>${esc(n)}</span>`}${status}</li>`;
+	};
+	return `<aside class="col-side">
+<section class="card side" aria-labelledby="docs"><h2 id="docs">Documents</h2><ul>${docs.map(docRow).join("")}</ul><div class="mono muted" style="margin-top:12px;font-size:12px;word-break:break-all" title="${esc(d.specs_dir)}">${esc(d.specs_rel)}/</div></section>
+<section class="card side" aria-labelledby="wt"><h2 id="wt">Worktrees</h2><ul>${d.worktrees.map((w) => `<li><div style="font-weight:700;color:var(--ink)">${esc(w.repo)}</div><div class="mono muted" style="font-size:12px;word-break:break-all">${esc(w.path)}</div><div class="muted" style="font-size:13px">${w.files ? `${w.files} files changed · +${w.added} −${w.removed}` : "no changes yet"}</div></li>`).join("")}</ul></section>
+${d.prs.length ? `<section class="card side" aria-labelledby="prs"><h2 id="prs">Pull requests</h2><ul>${d.prs.map((p) => `<li><a href="${esc(p)}" target="_blank" rel="noopener">${esc(p)}</a></li>`).join("")}</ul></section>` : ""}
+${d.reports.length ? `<section class="card side" aria-labelledby="rep"><h2 id="rep">Reports</h2><ul>${d.reports.slice(-6).reverse().map((r) => `<li class="mono" title="${esc(r.path)}">${esc(r.name)}</li>`).join("")}</ul></section>` : ""}
+<section class="card side" aria-labelledby="hist"><h2 id="hist">History</h2><ol>${d.history.length ? d.history.slice(-8).reverse().map((h) => `<li style="display:flex;gap:12px"><span class="mono muted" style="min-width:44px">${time(h.at)}</span><span><span class="mono">${esc(h.step)}</span> ${esc(h.outcome)}${h.detail ? `: ${esc(h.detail)}` : ""}</span></li>`).join("") : `<li class="muted">Started ${ago(d.created_at)}</li>`}</ol></section>
+</aside>`;
+}
+function renderTask(d) {
+	const main = d.waiting === "done" ? donePanel(d) : d.waiting === "human" ? humanPanel(d) : d.waiting === "blocked" ? blockedPanel(d) : workingPanel(d);
+	return `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px">
+<div style="display:flex;flex-direction:column;gap:8px"><div class="mono muted">${esc(d.project)} / ${esc(d.branch)}</div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:16px"><h1 class="h">${esc(d.request)}</h1>${BADGE[d.waiting]}</div></div>
+<div style="display:flex;gap:24px;font-size:14px;color:var(--muted);flex-wrap:wrap"><span>Preset <strong style="color:var(--text)">${esc(d.preset)}</strong></span><span>Base <strong style="color:var(--text)">${esc(d.base_branch)}</strong></span><span>Started <strong style="color:var(--text)">${ago(d.created_at)}</strong></span></div></div>
+${stepper(d)}
+<div class="cols"><div class="col-main">${feedbackNote(d)}${main}${docViewer(d)}</div>${sidebar(d)}</div>`;
+}
+
+// ---------- Render ----------
+function render() {
+	if (!state) return;
+	renderHeader();
+	writeHash();
+	let html = message ? `<div class="alert ${message.kind === "error" ? "alert-error" : "alert-info"}" role="status">${esc(message.text)}</div>` : "";
+	if (selected.project && selected.branch && detail) html += renderTask(detail);
+	else if (selected.project && selected.branch && detailError) html += `<section class="card empty"><h2 class="h">Cannot read this task</h2><p class="alert alert-error" style="text-align:left">${esc(detailError)}</p><p class="muted">The page tries again every few seconds.</p></section>`;
+	else if (selected.project && selected.branch) html += `<section class="card empty"><h2 class="h">Task not found</h2><p class="muted">It may have been removed. Pick another one above.</p></section>`;
+	else html += renderHome();
+	if (html === lastRender) return;
+	// Keep what the developer is typing across refreshes.
+	const fb = $("fb");
+	const typed = fb ? fb.value : "";
+	const focused = document.activeElement === fb;
+	const goto = document.querySelector('input[name="goto"]:checked')?.value;
+	$("main").innerHTML = html;
+	lastRender = html;
+	const fb2 = $("fb");
+	if (fb2) { fb2.value = typed; if (focused) fb2.focus(); }
+	if (goto) { const r = document.querySelector(`input[name="goto"][value="${CSS.escape(goto)}"]`); if (r) r.checked = true; }
+}
+
+async function act(kind) {
+	const body = { project: selected.project, branch: selected.branch };
+	if (kind === "feedback") {
+		body.text = $("fb").value;
+		const g = document.querySelector('input[name="goto"]:checked');
+		if (g) body.goto = g.value;
+	}
+	for (const b of document.querySelectorAll("[data-act]")) b.disabled = true;
+	try {
+		detail = await api(`/api/${kind}`, body);
+		const fb = $("fb");
+		if (fb) fb.value = "";
+		message = { kind: "info", text: kind === "approve" ? "Approved. Claude picks the task up at its next factory step." : "Feedback sent. Claude picks the task up at its next factory step." };
+	} catch (e) {
+		message = { kind: "error", text: e.message };
+	}
+	lastRender = "";
+	await refresh();
+}
+
+$("project").addEventListener("change", (e) => { selected = { project: e.target.value, branch: "" }; viewDoc = null; message = null; detail = null; lastRender = ""; refresh(); });
+$("task").addEventListener("change", (e) => { selected.branch = e.target.value; viewDoc = null; message = null; lastRender = ""; refresh(); });
+$("check").addEventListener("click", async (e) => {
+	e.target.disabled = true;
+	e.target.textContent = "Checking…";
+	try { state = await api("/api/update-check", {}); message = null; }
+	catch (err) { message = { kind: "error", text: err.message }; }
+	e.target.disabled = false;
+	e.target.textContent = "Check for updates";
+	lastRender = "";
+	render();
+});
+document.querySelector(".brand").addEventListener("click", (e) => { e.preventDefault(); selected = { project: "", branch: "" }; viewDoc = null; message = null; lastRender = ""; refresh(); });
+$("main").addEventListener("click", (e) => {
+	const t = e.target.closest("button");
+	if (!t) return;
+	if (t.dataset.project !== undefined) {
+		selected = { project: t.dataset.project, branch: t.dataset.branch }; viewDoc = null; message = null; lastRender = ""; refresh();
+	} else if (t.dataset.act) act(t.dataset.act);
+	else if (t.dataset.doc !== undefined) { viewDoc = t.dataset.doc || null; lastRender = ""; render(); }
+});
+window.addEventListener("hashchange", () => { readHash(); lastRender = ""; refresh(); });
+
+readHash();
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

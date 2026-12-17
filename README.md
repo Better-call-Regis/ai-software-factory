@@ -68,6 +68,14 @@ When everything passes, Claude opens one PR per changed repo, each linking to th
 
 To resume after closing Claude Code, ask Claude to resume the factory task, or run `factory status`.
 
+### Local dashboard
+
+```bash
+factory ui
+```
+
+Opens a dashboard in your browser, served on `127.0.0.1:4317` and nowhere else. Pick a project and a task in the two lists at the top to follow it step by step: the document to approve, the plan tasks ticked by the builder, the changes in each worktree, the reviewers' verdicts and the history. A panel blinks orange when a task waits for you; approve or send feedback from the page, and Claude picks the task up at its next `factory step`. The header says whether an update is available and has a button to check again. `--port <n>` picks another port, `--no-open` does not open the browser.
+
 ## The default process
 
 | Step              | Type    | What happens                                                             |
@@ -98,6 +106,7 @@ You rarely type these yourself: Claude does, through the skill. They are useful 
 | `factory feedback "<text>" [--goto <step>]`    | Passes on your feedback                                      |
 | `factory status`                               | Lists open tasks, for this project or for all projects       |
 | `factory add-preset <folder or git URL>`       | Adds a preset and selects it for the project                 |
+| `factory ui [--port <n>] [--no-open]`          | Opens the local dashboard in the browser                     |
 | `factory update`                               | Updates the CLI and the skills to the latest release         |
 
 Every command prints Markdown with a YAML header, readable by you and by Claude.

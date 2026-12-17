@@ -77,6 +77,38 @@ describe("compiled binary", () => {
 		).toBe(true);
 	});
 
+	test("serves the embedded dashboard page", async () => {
+		const home = tmp();
+		const proc = Bun.spawn([bin, "ui", "--port", "0", "--no-open"], {
+			cwd: tmp(),
+			env: {
+				...(process.env as Record<string, string>),
+				FACTORY_HOME: home,
+				FACTORY_CLAUDE_DIR: join(home, "claude"),
+				FACTORY_LATEST_VERSION: pkg.version,
+			},
+			stdout: "pipe",
+		});
+		try {
+			const reader = proc.stdout.getReader();
+			let out = "";
+			while (!/http:\/\/127\.0\.0\.1:\d+/.test(out)) {
+				const { value, done } = await reader.read();
+				if (done) break;
+				out += new TextDecoder().decode(value);
+			}
+			const url = out.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
+			const page = await (await fetch(`${url}/`)).text();
+			expect(page).toBe(
+				readFileSync(join(import.meta.dir, "../src/ui/page.html"), "utf8"),
+			);
+			const js = await (await fetch(`${url}/markdown.js`)).text();
+			expect(js).toContain("export function markdown");
+		} finally {
+			proc.kill();
+		}
+	});
+
 	test("installs the embedded skill", () => {
 		const { root, home } = demoProject();
 		const r = run(["--init"], root, home, { CLAUDECODE: "1" });

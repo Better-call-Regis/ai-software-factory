@@ -73,6 +73,16 @@ describe("latestVersion", () => {
 		expect(calls).toBe(1);
 	});
 
+	test("a failed check is asked again after an hour, not a day", () => {
+		const home = tmp();
+		let answer: string | null = null;
+		const fetch = () => answer;
+		expect(latestVersion(home, fetch, 0)).toBeNull();
+		answer = "0.2.0";
+		expect(latestVersion(home, fetch, 60 * 60 * 1000 - 1)).toBeNull();
+		expect(latestVersion(home, fetch, 60 * 60 * 1000)).toBe("0.2.0");
+	});
+
 	test("ignores an unreadable cache", () => {
 		const home = tmp();
 		writeFileSync(join(home, "update-check.json"), "{oops");

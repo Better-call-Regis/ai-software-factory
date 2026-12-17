@@ -11,9 +11,11 @@ import { status } from "./commands/status";
 import { step } from "./commands/step";
 import { realUpdateDeps, update } from "./commands/update";
 import { loadConfig } from "./config";
+import { render } from "./output";
 import { claudeDir } from "./skill";
 import { factoryHome, listTasks } from "./state";
 import { type Ctx, isInside } from "./task";
+import { startUi } from "./ui/server";
 import {
 	latestSource,
 	latestVersion,
@@ -30,6 +32,7 @@ const USAGE = `Usage:
   factory approve [--branch <name>]              approves the human step, or continues a blocked task
   factory feedback "<text>" [--goto <step>]      passes on the developer's feedback
   factory status                                 lists open tasks
+  factory ui [--port <n>] [--no-open]            opens the local dashboard in the browser
   factory update                                 updates the CLI and the skills to the latest release
   factory --version`;
 
@@ -54,6 +57,8 @@ function args(argv: string[]) {
 			pr: { type: "string", multiple: true },
 			project: { type: "boolean" },
 			skills: { type: "boolean" },
+			port: { type: "string" },
+			"no-open": { type: "boolean" },
 		},
 	});
 }
@@ -90,7 +95,7 @@ function runInit(ctx: Ctx, project: boolean, reason?: string): number {
 }
 
 /** Commands that print no update notice. */
-const NO_NOTICE = ["--version", "-v", "update"];
+const NO_NOTICE = ["--version", "-v", "update", "ui"];
 
 /** Prints the update notice, if any, as the first line of the output. */
 function printUpdateNotice(home: string): void {
@@ -107,7 +112,42 @@ function printUpdateNotice(home: string): void {
 	}
 }
 
-export function main(argv: string[]): number {
+/** Starts `factory ui`; the server keeps the process alive. */
+function runUi(home: string, rest: string[]): null {
+	const { values } = args(rest);
+	const raw = values.port ?? "4317";
+	const port = Number(raw);
+	if (!/^\d+$/.test(raw) || port > 65535)
+		throw new Error(`invalid port: "${raw}" (a number from 0 to 65535)`);
+	const server = startUi(
+		{
+			home,
+			version: pkg.version,
+			claudeDir: claudeDir(),
+			latest: latestSource(),
+		},
+		port,
+	);
+	const url = `http://127.0.0.1:${server.port}`;
+	process.stdout.write(
+		render(
+			{ type: "ui", url },
+			`# factory ui\n\nDashboard served on ${url}, on this machine only. Ctrl+C stops it.`,
+		),
+	);
+	if (!values["no-open"]) {
+		const opener = process.platform === "darwin" ? "open" : "xdg-open";
+		try {
+			Bun.spawn([opener, url], { stdio: ["ignore", "ignore", "ignore"] });
+		} catch {
+			// no browser to open: the address is printed
+		}
+	}
+	return null;
+}
+
+/** Exit code, or null when the command keeps running (factory ui). */
+export function main(argv: string[]): number | null {
 	const [command, ...rest] = argv;
 	const ctx: Ctx = { cwd: process.cwd(), home: factoryHome() };
 	if (!NO_NOTICE.includes(command ?? "")) printUpdateNotice(ctx.home);
@@ -152,6 +192,8 @@ export function main(argv: string[]): number {
 						{ skillsOnly: args(rest).values.skills ?? false },
 					),
 				);
+			case "ui":
+				return runUi(ctx.home, rest);
 			case "status":
 				return print(status(loadConfig(ctx.cwd), ctx.home));
 			case "start": {
@@ -181,4 +223,7 @@ export function main(argv: string[]): number {
 	}
 }
 
-if (import.meta.main) process.exit(main(Bun.argv.slice(2)));
+if (import.meta.main) {
+	const code = main(Bun.argv.slice(2));
+	if (code !== null) process.exit(code);
+}

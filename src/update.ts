@@ -4,6 +4,8 @@ import { EMBEDDED_SKILLS } from "./embedded";
 
 export const REPO = "diagngrow/ai-software-factory";
 const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
+/** A failed check (offline, no GitHub CLI) is asked again sooner. */
+const RETRY_FAILED_MS = 60 * 60 * 1000;
 
 /** Compares two x.y.z versions, with or without a leading "v": 1, 0 or -1. */
 export function compareVersions(a: string, b: string): number {
@@ -46,13 +48,26 @@ export function latestVersion(
 	const file = join(home, "update-check.json");
 	try {
 		const cache = JSON.parse(readFileSync(file, "utf8"));
-		if (now - cache.checked_at < CHECK_EVERY_MS) return cache.latest ?? null;
+		const ttl = cache.latest ? CHECK_EVERY_MS : RETRY_FAILED_MS;
+		if (now - cache.checked_at < ttl) return cache.latest ?? null;
 	} catch {
 		// no cache, or unreadable: check again
 	}
+	return refreshLatest(home, fetch, now);
+}
+
+/** Asks for the latest release now, whatever the cache says, and caches the answer. */
+export function refreshLatest(
+	home: string,
+	fetch: LatestFetch,
+	now = Date.now(),
+): string | null {
 	const latest = fetch();
 	mkdirSync(home, { recursive: true });
-	writeFileSync(file, JSON.stringify({ checked_at: now, latest }));
+	writeFileSync(
+		join(home, "update-check.json"),
+		JSON.stringify({ checked_at: now, latest }),
+	);
 	return latest;
 }
 
