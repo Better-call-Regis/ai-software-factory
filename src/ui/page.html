@@ -137,6 +137,9 @@ let selected = { project: "", branch: "" };
 let viewDoc = null;
 let message = null;
 let detailError = null;
+/** "history" shows the finished tasks; empty shows home or the selected task. */
+let view = "";
+let past = [];
 let lastRender = "";
 
 const STICK = (w, h) => `<svg class="hop" width="${w}" height="${h}" viewBox="0 0 48 64" role="img" aria-label="Someone waving: factory needs you" style="flex:none;overflow:visible"><g fill="none" stroke="#ff6032" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="12" r="8"/><path d="M24 20v22M24 42l-9 18M24 42l9 18M24 27l-11 11"/><path class="wave-arm" d="M24 27l9-3l5-13"/></g></svg>`;
@@ -182,13 +185,16 @@ async function api(path, body) {
 function readHash() {
 	const p = new URLSearchParams(location.hash.slice(1));
 	selected = { project: p.get("project") || "", branch: p.get("branch") || "" };
+	view = p.get("view") || "";
 }
-function writeHash() {
+function writeHash(push = false) {
 	const p = new URLSearchParams();
 	if (selected.project) p.set("project", selected.project);
 	if (selected.branch) p.set("branch", selected.branch);
+	if (view && !selected.branch) p.set("view", view);
 	const h = p.toString();
-	if (location.hash.slice(1) !== h) history.replaceState(null, "", h ? `#${h}` : location.pathname);
+	// A move the developer makes gets its own history entry, so Back returns to the list.
+	if (location.hash.slice(1) !== h) history[push ? "pushState" : "replaceState"](null, "", h ? `#${h}` : location.pathname);
 }
 
 async function refresh() {
@@ -203,6 +209,7 @@ async function refresh() {
 				detailError = e.status === 404 ? null : e.message;
 			}
 		} else detail = null;
+		if (view === "history" && !selected.branch) past = (await api("/api/history")).tasks;
 	} catch (e) {
 		message = { kind: "error", text: `Cannot reach factory ui: ${e.message}` };
 	}
@@ -273,10 +280,31 @@ function renderHome() {
 	if (waiting.length) html += `<section style="display:flex;flex-direction:column;gap:16px"><div style="display:flex;align-items:center;gap:12px">${STICK(36, 48)}<h2 class="h">Waiting for you</h2></div><div class="grid">${waiting.map(taskCard).join("")}</div></section>`;
 	if (working.length) html += `<section style="display:flex;flex-direction:column;gap:16px"><h2 class="h">Agents working</h2><div class="grid">${working.map(taskCard).join("")}</div></section>`;
 	if (!tasks.length) html += `<section class="card empty"><h2 class="h">No open task</h2><p class="muted">Start one from Claude Code, in a project folder.</p></section>`;
+	if (state.recent.length) html += `<section style="display:flex;flex-direction:column;gap:16px" aria-labelledby="recent">
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;justify-content:space-between"><h2 id="recent" class="h">Recently finished</h2>
+<button type="button" class="linkbtn" data-view="history">See all ${state.finished} finished task${state.finished > 1 ? "s" : ""} →</button></div>
+${pastTable(state.recent)}</section>`;
 	html += `<section class="card" style="padding:24px;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between">
 <div><h3 class="h">Start a new task</h3><div class="muted">Tasks start from Claude Code, in the project folder.</div></div>
 <code class="cmd">/factory "your request"</code></section>`;
 	return html;
+}
+
+// ---------- History ----------
+const day = (iso) => new Date(iso).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+function pastTable(tasks) {
+	const prs = (t) => t.prs.length ? t.prs.map((p, i) => `<a href="${esc(p)}" target="_blank" rel="noopener">${t.prs.length > 1 ? `PR ${i + 1}` : "PR"}</a>`).join(" ") : '<span class="muted">none</span>';
+	return `<div class="card" style="overflow-x:auto"><table class="t" style="min-width:720px">
+<thead><tr><th scope="col" style="width:14%">Project</th><th scope="col" style="width:22%">Branch</th><th scope="col" style="width:38%">Request</th><th scope="col" style="width:14%">Finished</th><th scope="col" style="width:12%">PRs</th></tr></thead>
+<tbody>${tasks.map((t) => `<tr><td class="mono">${esc(t.project)}</td><th scope="row" style="font-weight:700"><button type="button" class="linkbtn mono" data-project="${esc(t.project)}" data-branch="${esc(t.branch)}">${esc(t.branch)}</button></th><td>${esc(t.request)}</td><td class="muted" title="${esc(t.updated_at)}">${day(t.updated_at)}</td><td>${prs(t)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function renderHistory() {
+	const tasks = selected.project ? past.filter((t) => t.project === selected.project) : past;
+	return `<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between">
+<div style="display:flex;flex-direction:column;gap:8px"><button type="button" class="linkbtn" data-view="" style="align-self:flex-start">← Back to the tasks</button>
+<h1 class="h">Finished tasks</h1></div>
+<span class="muted">${tasks.length} task${tasks.length === 1 ? "" : "s"}${selected.project ? ` in ${esc(selected.project)}` : ""}, newest first</span></div>
+${tasks.length ? pastTable(tasks) : '<section class="card empty"><h2 class="h">No finished task yet</h2></section>'}`;
 }
 
 // ---------- Task ----------
@@ -418,6 +446,7 @@ function render() {
 	if (selected.project && selected.branch && detail) html += renderTask(detail);
 	else if (selected.project && selected.branch && detailError) html += `<section class="card empty"><h2 class="h">Cannot read this task</h2><p class="alert alert-error" style="text-align:left">${esc(detailError)}</p><p class="muted">The page tries again every few seconds.</p></section>`;
 	else if (selected.project && selected.branch) html += `<section class="card empty"><h2 class="h">Task not found</h2><p class="muted">It may have been removed. Pick another one above.</p></section>`;
+	else if (view === "history") html += renderHistory();
 	else html += renderHome();
 	if (html === lastRender) return;
 	// Keep what the developer is typing across refreshes.
@@ -452,7 +481,7 @@ async function act(kind) {
 	await refresh();
 }
 
-$("project").addEventListener("change", (e) => { selected = { project: e.target.value, branch: "" }; viewDoc = null; message = null; detail = null; lastRender = ""; refresh(); });
+$("project").addEventListener("change", (e) => { selected = { project: e.target.value, branch: "" }; if (view === "history") { lastRender = ""; writeHash(); render(); return; } viewDoc = null; message = null; detail = null; lastRender = ""; refresh(); });
 $("task").addEventListener("change", (e) => { selected.branch = e.target.value; viewDoc = null; message = null; lastRender = ""; refresh(); });
 $("check").addEventListener("click", async (e) => {
 	e.target.disabled = true;
@@ -464,12 +493,14 @@ $("check").addEventListener("click", async (e) => {
 	lastRender = "";
 	render();
 });
-document.querySelector(".brand").addEventListener("click", (e) => { e.preventDefault(); selected = { project: "", branch: "" }; viewDoc = null; message = null; lastRender = ""; refresh(); });
+document.querySelector(".brand").addEventListener("click", (e) => { e.preventDefault(); view = ""; selected = { project: "", branch: "" }; viewDoc = null; message = null; lastRender = ""; refresh(); });
 $("main").addEventListener("click", (e) => {
 	const t = e.target.closest("button");
 	if (!t) return;
-	if (t.dataset.project !== undefined) {
-		selected = { project: t.dataset.project, branch: t.dataset.branch }; viewDoc = null; message = null; lastRender = ""; refresh();
+	if (t.dataset.view !== undefined) {
+		view = t.dataset.view; selected = { project: view ? selected.project : "", branch: "" }; viewDoc = null; message = null; lastRender = ""; writeHash(true); scrollTo(0, 0); refresh();
+	} else if (t.dataset.project !== undefined) {
+		selected = { project: t.dataset.project, branch: t.dataset.branch }; writeHash(true); viewDoc = null; message = null; lastRender = ""; refresh();
 	} else if (t.dataset.act) act(t.dataset.act);
 	else if (t.dataset.doc !== undefined) { viewDoc = t.dataset.doc || null; lastRender = ""; render(); }
 });

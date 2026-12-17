@@ -26,6 +26,7 @@ export interface TaskSummary {
 	failed_reviews: number;
 	max_failed_reviews: number;
 	updated_at: string;
+	prs: string[];
 }
 
 export interface UpdateState {
@@ -39,8 +40,14 @@ export interface UpdateState {
 
 export interface UiState {
 	update: UpdateState;
+	/** Projects with tasks, open or finished. */
 	projects: string[];
+	/** Open tasks. */
 	tasks: TaskSummary[];
+	/** The 5 most recently finished tasks. */
+	recent: TaskSummary[];
+	/** How many tasks are finished in all. */
+	finished: number;
 }
 
 export interface Document {
@@ -140,6 +147,7 @@ function summary(loaded: Loaded): TaskSummary {
 		failed_reviews: task.progress.failed_reviews,
 		max_failed_reviews: config.max_failed_reviews,
 		updated_at: task.updated_at,
+		prs: task.prs ?? [],
 	};
 }
 
@@ -153,17 +161,40 @@ export function uiState(
 		checks?: boolean;
 	},
 ): UiState {
-	const tasks: TaskSummary[] = [];
-	for (const task of listTasks(home)) {
-		if (task.progress.status === "done") continue;
+	const all = listTasks(home);
+	const tasks = summaries(
+		all.filter((t) => t.progress.status !== "done"),
+		home,
+	);
+	const done = pastTasks(home, all);
+	const projects = [...new Set(all.map((t) => t.project))].sort();
+	return {
+		update: updateState(info),
+		projects,
+		tasks,
+		recent: done.slice(0, 5),
+		finished: done.length,
+	};
+}
+
+function summaries(tasks: Task[], home: string): TaskSummary[] {
+	const out: TaskSummary[] = [];
+	for (const task of tasks) {
 		try {
-			tasks.push(summary(load(task, home)));
+			out.push(summary(load(task, home)));
 		} catch {
 			// a task whose project or preset can no longer be read is left out
 		}
 	}
-	const projects = [...new Set(tasks.map((t) => t.project))].sort();
-	return { update: updateState(info), projects, tasks };
+	return out;
+}
+
+/** Finished tasks, most recently finished first, for the history page. */
+export function pastTasks(home: string, all = listTasks(home)): TaskSummary[] {
+	return summaries(
+		all.filter((t) => t.progress.status === "done"),
+		home,
+	);
 }
 
 const DOC_ORDER = ["spec.md", "plan.md", "test-plan.md"];

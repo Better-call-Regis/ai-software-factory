@@ -7,7 +7,7 @@ import {
 	outdatedSkills,
 	refreshLatest,
 } from "../update";
-import { taskDetail, uiState } from "./data";
+import { pastTasks, taskDetail, uiState } from "./data";
 // @ts-expect-error: read as text to send it to the browser, not imported as a module
 import markdownSource from "./markdown.ts" with { type: "text" };
 import pageFile from "./page.html" with { type: "text" };
@@ -100,6 +100,8 @@ export function createHandler(
 					headers: { "content-type": "text/javascript; charset=utf-8" },
 				});
 			if (url.pathname === "/api/state") return json(state());
+			if (url.pathname === "/api/history")
+				return json({ tasks: pastTasks(deps.home) });
 			if (url.pathname === "/api/task") {
 				const project = url.searchParams.get("project") ?? "";
 				const branch = url.searchParams.get("branch") ?? "";

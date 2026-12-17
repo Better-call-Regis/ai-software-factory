@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import pkg from "../package.json";
 import { signal } from "../src/commands/signal";
-import { saveTask } from "../src/state";
+import { createTask, saveTask } from "../src/state";
 import { taskDetail, uiState } from "../src/ui/data";
 import { markdown } from "../src/ui/markdown";
 import { createHandler, type UiDeps } from "../src/ui/server";
@@ -222,6 +222,37 @@ describe("ui data", () => {
 		expect(detail?.prs).toEqual(["https://example.test/pr/1"]);
 	});
 
+	test("the home lists the 5 most recently finished tasks, newest first", () => {
+		const { home, task } = j3();
+		const base = task();
+		for (let i = 1; i <= 7; i++) {
+			createTask(
+				home,
+				{
+					...base,
+					branch: `feat/old-${i}`,
+					progress: { step: "pr", status: "done", failed_reviews: 0 },
+					prs: [`https://example.test/pr/${i}`],
+				},
+				new Date(Date.UTC(2026, 0, i)),
+			);
+		}
+		const state = uiState(home, { version: "0.1.2", latest: null, skills: [] });
+		expect(state.tasks.map((t) => t.branch)).toEqual(["feat/x"]);
+		expect(state.recent.map((t) => t.branch)).toEqual([
+			"feat/old-7",
+			"feat/old-6",
+			"feat/old-5",
+			"feat/old-4",
+			"feat/old-3",
+		]);
+		expect(state.recent[0]).toMatchObject({
+			waiting: "done",
+			prs: ["https://example.test/pr/7"],
+		});
+		expect(state.finished).toBe(7);
+	});
+
 	test("unknown task: null", () => {
 		const { home } = j3();
 		expect(taskDetail(home, "demo", "feat/nope")).toBeNull();
@@ -250,6 +281,26 @@ describe("ui server", () => {
 		expect((await ok.json()).branch).toBe("feat/x");
 		const missing = await handle(get("/api/task?project=demo&branch=nope"));
 		expect(missing.status).toBe(404);
+	});
+
+	test("serves every finished task for the history page", async () => {
+		const { home, task } = j3();
+		for (let i = 1; i <= 7; i++) {
+			createTask(
+				home,
+				{
+					...task(),
+					branch: `feat/old-${i}`,
+					progress: { step: "pr", status: "done", failed_reviews: 0 },
+				},
+				new Date(Date.UTC(2026, 0, i)),
+			);
+		}
+		const json = await (
+			await createHandler(deps(home))(get("/api/history"))
+		).json();
+		expect(json.tasks).toHaveLength(7);
+		expect(json.tasks[0].branch).toBe("feat/old-7");
 	});
 
 	test("refuses another Host (DNS rebinding)", async () => {
