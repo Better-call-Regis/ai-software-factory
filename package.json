@@ -16,7 +16,8 @@
 		"build": "bun scripts/build.ts",
 		"build:all": "bun scripts/build.ts --all",
 		"desktop:dev": "bun scripts/desktop-sidecar.ts && cd desktop && tauri dev",
-		"desktop:build": "bun scripts/desktop-sidecar.ts && cd desktop && tauri build"
+		"desktop:build": "bun scripts/desktop-sidecar.ts && cd desktop && tauri build",
+		"desktop:release": "bun scripts/desktop-release.ts"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.11",

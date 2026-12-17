@@ -37,7 +37,10 @@ Every command but `--version` and `update` prints a notice on its first line whe
 
 1. Set the version in `package.json` and commit.
 2. Tag and push: `git tag v<version> && git push origin v<version>`.
-3. The release workflow runs the checks, builds the four binaries and publishes the GitHub release with `checksums.txt`.
+3. The release workflow runs the checks, builds the four binaries and publishes the GitHub release with `checksums.txt` and `install.sh`, then builds the Linux desktop app (`ai-factory-linux-x64.AppImage`) and adds it to the release.
+4. On a Mac with Apple Silicon, once the release is published: `bun run desktop:release`. It builds the desktop app, zips it as `ai-factory-darwin-arm64.zip` and uploads it to the release (`--no-upload` only builds `dist/ai-factory-darwin-arm64.zip`). Until then, `factory update` on macOS says the app is not in the release yet and updates the CLI alone.
+
+The desktop app needs [Rust](https://rustup.rs) 1.92 or later. It is signed ad hoc, not with an Apple Developer ID: downloaded with the GitHub CLI it opens without a warning; downloaded with a browser, remove the quarantine flag with `xattr -dr com.apple.quarantine`.
 
 ## Layout
 

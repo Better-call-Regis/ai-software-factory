@@ -106,6 +106,27 @@ describe("latestSource", () => {
 });
 
 describe("updateNotice", () => {
+	test("announces a newer desktop app", () => {
+		expect(
+			updateNotice({
+				current: "0.2.0",
+				latest: "0.2.0",
+				skills: [],
+				app: "0.1.0",
+			}),
+		).toBe(
+			"> **Update available:** AI Factory app 0.2.0 (installed: 0.1.0). Run `factory update`.",
+		);
+		expect(
+			updateNotice({
+				current: "0.2.0",
+				latest: "0.2.0",
+				skills: [],
+				app: "0.2.0",
+			}),
+		).toBeNull();
+	});
+
 	test("says nothing when everything is up to date", () => {
 		expect(
 			updateNotice({ current: "0.1.0", latest: "0.1.0", skills: [] }),

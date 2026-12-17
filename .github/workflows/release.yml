@@ -20,7 +20,25 @@ jobs:
           test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
       - run: bun scripts/build.ts --all --outdir dist
       - run: cd dist && sha256sum factory-* > checksums.txt
+      - run: cp install.sh dist/
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --title "$GITHUB_REF_NAME"
+  # The macOS app is built and uploaded by hand on a Mac: bun run desktop:release
+  desktop-linux:
+    needs: release
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install the Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2 file
+      - run: bun install --frozen-lockfile
+      - name: Build the AppImage and upload it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/desktop-release.ts
