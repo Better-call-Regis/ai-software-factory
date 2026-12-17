@@ -346,6 +346,8 @@ function feedbackNote(d) {
 }
 function humanPanel(d) {
 	const doc = d.documents.find((x) => x.name === d.review_document);
+	// A document opened from the Documents list takes the place of the one to review.
+	const opened = viewDoc && viewDoc !== d.review_document ? d.documents.find((x) => x.name === viewDoc) : null;
 	const isTest = d.human.kind === "test";
 	const title = esc(d.human.title);
 	const gotos = d.goto.map((g, i) => `<label style="display:inline-flex;gap:6px;align-items:center;font-size:14px;margin-right:16px"><input type="radio" name="goto" value="${esc(g)}"${i === 0 ? " checked" : ""}> back to <span class="mono">${esc(g)}</span></label>`).join("");
@@ -356,7 +358,8 @@ function humanPanel(d) {
 <h2 id="todo" class="h">${title}</h2>
 <div class="muted">${isTest ? `Follow the test plan${doc ? ` (<span class="mono">${esc(doc.rel)}</span>)` : ""}, then say whether everything works or report what is wrong.` : doc ? `<span class="mono">${esc(doc.rel)}</span>` : "Read the step, then approve or send feedback."}</div>
 </div>${STICK(56, 74)}<span style="font-family:var(--mono);font-weight:800;font-size:14px;color:var(--secondary-text);max-width:90px;line-height:1.3">Hey, your turn!</span></div>
-${doc ? `${isTest ? '<div class="over" style="margin:20px 24px 0">Checks to run</div>' : ""}<article class="doc" style="margin:${isTest ? "8px" : "20px"} 24px 20px">${markdown(doc.content)}</article>` : '<div style="height:20px"></div>'}
+${opened ? `<div id="shown-doc" style="margin:20px 24px 0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center"><div><div class="over">Open document</div><div class="mono muted" style="font-size:13px">${esc(opened.rel)}</div></div>${doc ? `<button type="button" class="btn btn-outline btn-sm" data-doc="">Back to ${esc(doc.name)}</button>` : '<button type="button" class="btn btn-outline btn-sm" data-doc="">Close</button>'}</div><article class="doc" style="margin:8px 24px 20px">${markdown(opened.content)}</article>`
+	: doc ? `${isTest ? '<div id="shown-doc" class="over" style="margin:20px 24px 0">Checks to run</div>' : '<div id="shown-doc"></div>'}<article class="doc" style="margin:${isTest ? "8px" : "20px"} 24px 20px">${markdown(doc.content)}</article>` : '<div style="height:20px"></div>'}
 <div style="padding:0 24px 24px;display:flex;flex-direction:column;gap:14px">
 <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
 <button type="button" class="btn btn-primary" data-act="approve">${esc(d.human.approve)} →</button></div>
@@ -432,16 +435,19 @@ ${d.plan_tasks.length ? `<div class="metric"><div class="over">Plan tasks done</
 }
 function docViewer(d) {
 	const doc = viewDoc && d.documents.find((x) => x.name === viewDoc);
-	if (!doc || doc.name === d.review_document && d.waiting === "human") return "";
-	return `<section class="card" style="padding:24px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><h2 class="h" style="font-size:18px">${esc(doc.name)}</h2><button type="button" class="btn btn-outline btn-sm" data-doc="">Close</button></div><div class="mono muted">${esc(doc.rel)}</div><article class="doc">${markdown(doc.content)}</article></section>`;
+	// At a human step, the step panel shows the open document.
+	if (!doc || d.waiting === "human") return "";
+	return `<section id="shown-doc" class="card" style="padding:24px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;gap:12px;align-items:center"><h2 class="h" style="font-size:18px">${esc(doc.name)}</h2><button type="button" class="btn btn-outline btn-sm" data-doc="">Close</button></div><div class="mono muted">${esc(doc.rel)}</div><article class="doc">${markdown(doc.content)}</article></section>`;
 }
 function sidebar(d) {
 	const docs = [...d.documents.map((x) => x.name), ...d.expected_documents];
+	const shownDoc = viewDoc ?? (d.waiting === "human" ? d.review_document : null);
 	const CHANGE = { added: "new", modified: "modified" };
 	const docRow = (n) => {
 		const doc = d.documents.find((x) => x.name === n);
+		const open = n === shownDoc;
 		const status = n === d.review_document && d.waiting === "human" ? `<span style="color:var(--secondary-text);font-weight:700">${d.human?.kind === "test" ? "to follow" : "to approve"}</span>` : !doc ? '<span class="muted">not yet</span>' : doc.change ? `<span class="muted">${CHANGE[doc.change]}</span>` : "";
-		return `<li style="display:flex;justify-content:space-between;gap:8px">${doc ? `<button type="button" class="linkbtn" style="text-align:left;word-break:break-word" data-doc="${esc(n)}" title="${esc(doc.rel)}">${esc(n)}</button>` : `<span>${esc(n)}</span>`}${status}</li>`;
+		return `<li style="display:flex;justify-content:space-between;gap:8px">${doc ? `<button type="button" class="linkbtn" style="text-align:left;word-break:break-word${open ? ";font-weight:800" : ""}" data-doc="${esc(n)}" title="${esc(doc.rel)}"${open ? ' aria-current="true"' : ""}>${esc(n)}</button>` : `<span>${esc(n)}</span>`}${status}</li>`;
 	};
 	return `<aside class="col-side">
 <section class="card side" aria-labelledby="docs"><h2 id="docs">Documents</h2><ul>${docs.length ? docs.map(docRow).join("") : '<li class="muted">No spec file changed yet</li>'}</ul><div class="mono muted" style="margin-top:12px;font-size:12px;word-break:break-all" title="${esc(d.specs_dir)}">${esc(d.specs_rel)}/</div></section>
@@ -527,7 +533,7 @@ $("main").addEventListener("click", (e) => {
 	} else if (t.dataset.project !== undefined) {
 		selected = { project: t.dataset.project, branch: t.dataset.branch }; writeHash(true); viewDoc = null; message = null; lastRender = ""; refresh();
 	} else if (t.dataset.act) act(t.dataset.act);
-	else if (t.dataset.doc !== undefined) { viewDoc = t.dataset.doc || null; lastRender = ""; render(); }
+	else if (t.dataset.doc !== undefined) { viewDoc = t.dataset.doc || null; lastRender = ""; render(); document.getElementById("shown-doc")?.scrollIntoView({ block: "start", behavior: "smooth" }); }
 });
 window.addEventListener("hashchange", () => { readHash(); lastRender = ""; refresh(); });
 

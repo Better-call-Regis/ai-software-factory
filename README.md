@@ -128,6 +128,7 @@ repos: # the repos of your stack; the first one holds the config
     copy: [.env]
     base_branch: develop # optional: this repo starts from and targets another branch
 specs_dir: specs/ # where specs, plans and test plans go
+plans_dir: null # optional: where plans go, when not with the specs (e.g. tasks/)
 reports_dir: null # default: ~/.factory/reports/<project>/<branch>/
 max_failed_reviews: 15 # failed reviews in a row before asking you
 preset: null # default preset; see below

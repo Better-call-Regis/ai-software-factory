@@ -64,6 +64,7 @@ export function describeStep(
 			(w) => `- Worktree ${w.path.split("/").at(-1)}: ${w.path}`,
 		),
 		`- Specs folder: ${config.specs_dir}`,
+		...(config.plans_dir ? [`- Plans folder: ${config.plans_dir}`] : []),
 	];
 	parts.push(`## Context\n\n${context.join("\n")}`);
 	if (note) parts.push(note);

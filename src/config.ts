@@ -19,6 +19,8 @@ export interface Config {
 	base_branch: string;
 	repos: RepoConfig[];
 	specs_dir: string;
+	/** Where the project keeps its implementation plans, when not with the specs. */
+	plans_dir: string | null;
 	reports_dir: string | null;
 	max_failed_reviews: number;
 	/** Script run once per task after its worktrees are created (own database…). */
@@ -38,6 +40,7 @@ const KEYS = [
 	"base_branch",
 	"repos",
 	"specs_dir",
+	"plans_dir",
 	"reports_dir",
 	"max_failed_reviews",
 	"setup",
@@ -103,6 +106,7 @@ export function parseConfig(root: string, file: string, text: string): Config {
 		base_branch: text_("base_branch", "main") as string,
 		repos: parseRepos(data.repos, fail),
 		specs_dir: text_("specs_dir", "specs/") as string,
+		plans_dir: text_("plans_dir", null),
 		reports_dir: text_("reports_dir", null),
 		max_failed_reviews: max as number,
 		setup: text_("setup", null),

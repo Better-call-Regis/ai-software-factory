@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { utimesSync } from "node:fs";
 import { join } from "node:path";
 import { messageCost, projectDir, taskCost } from "../src/cost";
 import { j3 } from "./fixture-j3";
@@ -122,5 +123,24 @@ describe("API cost", () => {
 		const cost = taskCost(join(tmp(), "nothing"), task());
 		expect(cost.total).toBe(0);
 		expect(cost.steps).toEqual([]);
+	});
+
+	test("skips transcripts last written before the task started, without reading them", () => {
+		const { root, moveTo, task } = j3();
+		moveTo("build", { created_at: "2026-01-01T10:00:00.000Z", history: [] });
+		const claude = tmp();
+		const dir = projectDir(claude, root);
+		const transcript = [
+			line({ type: "user", message: { content: "task: feat/x" } }),
+			assistant("2026-01-01T10:05:00.000Z", "m1", "claude-opus-5-5", {
+				output_tokens: 1_000_000,
+			}),
+		].join("\n");
+		writeTree(dir, { "old.jsonl": transcript, "new.jsonl": transcript });
+		const before = new Date("2025-12-31T00:00:00Z");
+		utimesSync(join(dir, "old.jsonl"), before, before);
+		const cost = taskCost(claude, task());
+		expect(cost.sessions).toBe(1);
+		expect(cost.total).toBeCloseTo(20);
 	});
 });

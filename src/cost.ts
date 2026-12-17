@@ -101,19 +101,18 @@ interface Entry {
 }
 
 interface Session {
-	text: string;
 	entries: Map<string, Entry>;
+	/** Whether the transcript names a branch, for the branches asked so far. */
+	mentions: Map<string, boolean>;
 }
 
+/**
+ * Parsed transcripts, by file. The text is not kept: a project's transcripts
+ * can weigh gigabytes, and the dashboard asks again every few seconds.
+ */
 const cache = new Map<string, { key: string; session: Session }>();
 
-/** Reads a transcript once per change; the dashboard asks again every few seconds. */
-function readSession(file: string): Session {
-	const stat = statSync(file);
-	const key = `${stat.mtimeMs}:${stat.size}`;
-	const hit = cache.get(file);
-	if (hit && hit.key === key) return hit.session;
-	const text = readFileSync(file, "utf8");
+function parse(text: string): Map<string, Entry> {
 	const entries = new Map<string, Entry>();
 	for (const raw of text.split("\n")) {
 		if (!raw.includes('"usage"')) continue;
@@ -137,7 +136,22 @@ function readSession(file: string): Session {
 			// a line being written, or not JSON
 		}
 	}
-	const session = { text, entries };
+	return entries;
+}
+
+/** Reads a transcript once per change, and again only to look for a new branch. */
+function readSession(file: string, key: string, branch?: string): Session {
+	const hit = cache.get(file);
+	if (hit && hit.key === key) {
+		if (branch === undefined || hit.session.mentions.has(branch))
+			return hit.session;
+		const text = readFileSync(file, "utf8");
+		hit.session.mentions.set(branch, text.includes(branch));
+		return hit.session;
+	}
+	const text = readFileSync(file, "utf8");
+	const session: Session = { entries: parse(text), mentions: new Map() };
+	if (branch !== undefined) session.mentions.set(branch, text.includes(branch));
 	cache.set(file, { key, session });
 	return session;
 }
@@ -149,12 +163,18 @@ const jsonl = (dir: string) =>
 				.map((f) => join(dir, f))
 		: [];
 
+interface Transcript {
+	session: Session;
+	/** Last write, in ms. */
+	mtime: number;
+	subagent: boolean;
+}
+
 /**
- * API cost of a task, from the Claude Code transcripts of the sessions that
- * worked on it (those that name its branch, with their subagents), split by
- * step from the task's history.
+ * Transcripts of the Claude Code sessions that worked on a task: those that
+ * name its branch, with their subagents, written since the task started.
  */
-export function taskCost(claude: string, task: Task): TaskCost {
+function transcripts(claude: string, task: Task): Transcript[] {
 	const folders = new Set(
 		[
 			task.project_root,
@@ -162,18 +182,46 @@ export function taskCost(claude: string, task: Task): TaskCost {
 			...task.worktrees.map((w) => w.path),
 		].map((p) => projectDir(claude, p)),
 	);
-	const entries: Entry[] = [];
-	let sessions = 0;
+	// A transcript last written before the task started holds none of its work.
+	const since = Date.parse(task.created_at);
+	const out: Transcript[] = [];
+	const read = (file: string, subagent: boolean, branch?: string) => {
+		const stat = statSync(file);
+		if (stat.mtimeMs < since) return null;
+		const session = readSession(file, `${stat.mtimeMs}:${stat.size}`, branch);
+		return { session, mtime: stat.mtimeMs, subagent };
+	};
 	for (const dir of folders) {
 		for (const file of jsonl(dir)) {
-			const main = readSession(file);
-			if (!main.text.includes(task.branch)) continue;
-			sessions++;
-			entries.push(...main.entries.values());
+			const main = read(file, false, task.branch);
+			if (!main?.session.mentions.get(task.branch)) continue;
+			out.push(main);
 			const subagents = join(file.slice(0, -".jsonl".length), "subagents");
-			for (const sub of jsonl(subagents))
-				entries.push(...readSession(sub).entries.values());
+			for (const sub of jsonl(subagents)) {
+				const t = read(sub, true);
+				if (t) out.push(t);
+			}
 		}
+	}
+	return out;
+}
+
+/** Last time a Claude Code session wrote to one of the task's transcripts, in ms; 0 for none. */
+export function lastActivity(claude: string, task: Task): number {
+	return Math.max(0, ...transcripts(claude, task).map((t) => t.mtime));
+}
+
+/**
+ * API cost of a task, from the Claude Code transcripts of the sessions that
+ * worked on it (those that name its branch, with their subagents), split by
+ * step from the task's history.
+ */
+export function taskCost(claude: string, task: Task): TaskCost {
+	const entries: Entry[] = [];
+	let sessions = 0;
+	for (const t of transcripts(claude, task)) {
+		if (!t.subagent) sessions++;
+		entries.push(...t.session.entries.values());
 	}
 
 	// Step windows: each history entry closes the step it names.

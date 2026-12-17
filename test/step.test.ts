@@ -7,7 +7,7 @@ import { demoProject } from "./helpers";
 
 function started() {
 	const project = demoProject({
-		".factory/config.yaml": "specs_dir: docs/specs/\n",
+		".factory/config.yaml": "specs_dir: docs/specs/\nplans_dir: docs/plans/\n",
 	});
 	const ctx = { cwd: project.root, home: project.home };
 	const out = start(ctx, "add a PDF export", "feat/export-pdf");
@@ -42,7 +42,9 @@ describe("factory step", () => {
 		expect(out).toContain("You write the spec of the request");
 		expect(out).toContain("- Request: add a PDF export");
 		expect(out).toContain(`- Worktree demo: ${worktree}`);
-		expect(out).toContain("- Specs folder: docs/specs/");
+		expect(out).toContain(
+			"- Specs folder: docs/specs/\n- Plans folder: docs/plans/",
+		);
 		expect(out).toContain("## When you are done\n\nRun `factory done`.");
 	});
 

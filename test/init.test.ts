@@ -89,6 +89,8 @@ describe("init prompt", () => {
 		expect(prompt).toContain("`.factory/stack.sh`");
 		expect(prompt).toContain("stack: .factory/stack.sh");
 		expect(prompt).toContain("stack: null");
+		expect(prompt).toContain("plans_dir: null");
+		expect(prompt).toContain("`plans_dir`");
 		expect(prompt).toContain("## 8. Commit");
 		expect(prompt).toMatch(/committed.*base branch/);
 	});

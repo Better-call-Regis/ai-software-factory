@@ -19,6 +19,7 @@ describe("loadConfig", () => {
 			base_branch: "develop",
 			repos: [{ path: ".", copy: [] }],
 			specs_dir: "specs/",
+			plans_dir: null,
 			reports_dir: null,
 			max_failed_reviews: 15,
 			setup: null,
@@ -68,6 +69,7 @@ describe("loadConfig", () => {
 			/max_failed_reviews must be a positive integer/,
 		],
 		["base_branch: 3\n", /base_branch must be a string/],
+		["plans_dir: [a]\n", /plans_dir must be a string/],
 		["repos: []\n", /repos must contain at least one repo/],
 		["repos:\n  - copy: [.env]\n", /repos\[0\]\.path is required/],
 		[

@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { readSignal, type Signal } from "../commands/signal";
 import { repoBaseBranch } from "../config";
-import { type TaskCost, taskCost } from "../cost";
+import { lastActivity, type TaskCost, taskCost } from "../cost";
 import type { Step } from "../process";
 import { pendingReviewFile, reportsDir } from "../reports";
 import { loadReviews, readVerdict } from "../reviews";
@@ -134,7 +134,10 @@ export function updateState(info: {
 	};
 }
 
-function summary(loaded: Loaded): TaskSummary {
+/** Claude went on working after this signal: a background task woke it, with no prompt to clear it. */
+const STALE_AFTER = 2_000;
+
+function summary(loaded: Loaded, claudeDir?: string): TaskSummary {
 	const { task, process, config } = loaded;
 	const index = process.steps.findIndex((s) => s.id === task.progress.step);
 	const step = process.steps[index];
@@ -151,7 +154,12 @@ function summary(loaded: Loaded): TaskSummary {
 			? readSignal(loaded.home, task.project, task.branch)
 			: null;
 	// A signal left from another step is stale.
-	const claude = raw && raw.step === task.progress.step ? raw : null;
+	const stale =
+		raw !== null &&
+		raw.kind !== "question" &&
+		claudeDir !== undefined &&
+		lastActivity(claudeDir, task) > Date.parse(raw.at) + STALE_AFTER;
+	const claude = raw && raw.step === task.progress.step && !stale ? raw : null;
 	return {
 		project: task.project,
 		branch: task.branch,
@@ -184,6 +192,7 @@ export function uiState(
 	const tasks = summaries(
 		all.filter((t) => t.progress.status !== "done"),
 		home,
+		info.claudeDir,
 	);
 	const done = pastTasks(home, { all, claudeDir: info.claudeDir });
 	const projects = [...new Set(all.map((t) => t.project))].sort();
@@ -196,11 +205,15 @@ export function uiState(
 	};
 }
 
-function summaries(tasks: Task[], home: string): TaskSummary[] {
+function summaries(
+	tasks: Task[],
+	home: string,
+	claudeDir?: string,
+): TaskSummary[] {
 	const out: TaskSummary[] = [];
 	for (const task of tasks) {
 		try {
-			out.push(summary(load(task, home)));
+			out.push(summary(load(task, home), claudeDir));
 		} catch {
 			// a task whose project or preset can no longer be read is left out
 		}
@@ -310,8 +323,12 @@ function specDocuments(
 	base: string,
 	specsRoot: string,
 	taskFolder: string,
+	plansRoot: string | null,
 ): SpecDocuments {
 	const changes = changedFiles(worktree, base, specsRoot);
+	if (plansRoot)
+		for (const [path, change] of changedFiles(worktree, base, plansRoot))
+			changes.set(path, change);
 	const doc = (path: string, name: string): Document | null => {
 		const content = readText(path);
 		if (content === null) return null;
@@ -336,7 +353,14 @@ function specDocuments(
 		: [];
 	const own = [...changes.keys()]
 		.filter((path) => !path.startsWith(`${taskFolder}/`))
-		.map((path) => doc(path, relative(specsRoot, path)))
+		.map((path) =>
+			doc(
+				path,
+				path.startsWith(`${specsRoot.replace(/\/$/, "")}/`)
+					? relative(specsRoot, path)
+					: relative(worktree, path),
+			),
+		)
 		.filter((d): d is Document => d !== null)
 		.sort(
 			(a, b) =>
@@ -356,11 +380,18 @@ function specDocuments(
 	};
 }
 
-/** Newest added document, else newest modified one. */
-function newest(docs: Document[]): string | null {
+/** When a step last started, in ms: the history entry before its last run, or the task's start. */
+function stepStart(task: Task, stepId: string): number {
+	const i = task.history.findLastIndex((h) => h.step === stepId);
+	const at = i > 0 ? task.history[i - 1]?.at : task.created_at;
+	return Date.parse(at ?? task.created_at);
+}
+
+/** Newest added document, else newest modified one; only those written since `since` (ms) when given. */
+function newest(docs: Document[], since = 0): string | null {
 	const pick = (change: Change) =>
 		docs
-			.filter((d) => d.change === change)
+			.filter((d) => d.change === change && statSync(d.path).mtimeMs >= since)
 			.sort((a, b) => statSync(b.path).mtimeMs - statSync(a.path).mtimeMs)[0];
 	return (pick("added") ?? pick("modified"))?.name ?? null;
 }
@@ -437,6 +468,7 @@ export function taskDetail(
 				repoBaseBranch(config, main.repo),
 				join(main.path, config.specs_dir),
 				join(main.path, config.specs_dir, task.branch.replaceAll("/", "-")),
+				config.plans_dir ? join(main.path, config.plans_dir) : null,
 			)
 		: null;
 	const docs = specs?.documents ?? [];
@@ -451,8 +483,8 @@ export function taskDetail(
 		const name = before ? `${before.id}.md` : null;
 		review = docs.some((d) => d.name === name)
 			? name
-			: specs && specs.own.length > 0
-				? newest(specs.own)
+			: specs && specs.own.length > 0 && before
+				? (newest(specs.own, stepStart(task, before.id)) ?? newest(specs.own))
 				: null;
 	}
 	const plan = docs.find((d) => d.name === "plan.md");
@@ -466,7 +498,7 @@ export function taskDetail(
 		: [];
 
 	return {
-		...summary(loaded),
+		...summary(loaded, claudeDir),
 		preset: preset.name,
 		base_branch: [
 			...new Set(task.worktrees.map((w) => repoBaseBranch(config, w.repo))),

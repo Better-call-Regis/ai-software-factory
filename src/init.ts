@@ -142,6 +142,8 @@ Create \`.factory/control.sh\` in the main repo. If it already exists, keep it a
 
 ${specs}
 
+Then ask where the project keeps its implementation plans. If they live in another folder than the specs (for example \`tasks/\`), set \`plans_dir\` to it: the plan agent writes there and factory ui shows the plans from there.
+
 ## 5. Bootstrap
 
 ${bootstrap} For each repo of the stack, suggest the list of git-ignored files to copy into the worktrees (\`.env\`, local config…), and have it confirmed.
@@ -178,6 +180,7 @@ repos:
   #   copy: []
   #   base_branch: develop   # only when this repo targets another branch
 specs_dir: specs/
+plans_dir: null     # folder of the implementation plans, when not with the specs
 reports_dir: null   # null = reports stay local
 max_failed_reviews: 15
 setup: null        # .factory/setup.sh when worktrees need their own database
