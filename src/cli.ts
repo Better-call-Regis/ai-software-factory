@@ -6,6 +6,7 @@ import { addPreset } from "./commands/add-preset";
 import { approve } from "./commands/approve";
 import { done } from "./commands/done";
 import { feedback } from "./commands/feedback";
+import { graph } from "./commands/graph";
 import { init } from "./commands/init";
 import { signal } from "./commands/signal";
 import { start } from "./commands/start";
@@ -36,6 +37,7 @@ const USAGE = `Usage:
   factory approve [--branch <name>]              approves the human step, or continues a blocked task
   factory feedback "<text>" [--goto <step>]      passes on the developer's feedback
   factory status                                 lists open tasks
+  factory graph [process.yaml] [--default]       draws a process: the file, the default preset's, or the project's
   factory ui [--port <n>] [--no-open]            opens the local dashboard in the browser
   factory update                                 updates the CLI and the skills to the latest release
   factory --version`;
@@ -64,6 +66,7 @@ function args(argv: string[]) {
 			skills: { type: "boolean" },
 			port: { type: "string" },
 			"no-open": { type: "boolean" },
+			default: { type: "boolean" },
 		},
 	});
 }
@@ -212,6 +215,14 @@ export function main(argv: string[]): number | null {
 				return runUi(ctx.home, rest);
 			case "status":
 				return print(status(loadConfig(ctx.cwd), ctx.home));
+			case "graph": {
+				const { values, positionals } = args(rest);
+				return print(
+					graph(ctx, positionals[0], {
+						defaultPreset: values.default ?? false,
+					}),
+				);
+			}
 			case "start": {
 				const { values, positionals } = args(rest);
 				return print(start(ctx, positionals.join(" "), values.branch));

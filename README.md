@@ -109,6 +109,7 @@ You rarely type these yourself: Claude does, through the skill. They are useful 
 | `factory feedback "<text>" [--goto <step>]`    | Passes on your feedback                                           |
 | `factory status`                               | Lists open tasks, for this project or for all projects            |
 | `factory add-preset <folder or git URL>`       | Adds a preset and selects it for the project                      |
+| `factory graph [process.yaml] [--default]`     | Draws a process: the file, the default preset's or the project's  |
 | `factory ui [--port <n>] [--no-open]`          | Opens the local dashboard in the browser                          |
 | `factory update`                               | Updates the CLI and the skills to the latest release              |
 
@@ -153,6 +154,22 @@ factory add-preset git@github.com:my-team/factory-preset.git   # a shared git re
 
 A git preset is cloned into `~/.factory/presets/<name>`; adding it again pulls the latest version. The default preset is in [`presets/default/`](presets/default/): start from a copy.
 
+The project's preset is the `preset:` line of `.factory/config.yaml`, which `factory add-preset` writes; without it, the project uses the default preset. `factory status` and `factory graph` give the preset in use in their header. Commit `.factory/config.yaml` so the team uses the same preset; with a git preset, each developer runs `factory add-preset <git URL>` once to clone it. Open tasks follow the project's preset at their next command.
+
+To build a process with Claude, type `/factory-process` in Claude Code. Claude asks you what each step does, where it goes back to on failure, and which agent or review it runs; after each step it shows the whole process, drawn by `factory graph`:
+
+```
+┌─────────────────────────────────────┐◄──┐
+│ build    agent builder              │   │
+└──────────────────┬──────────────────┘   │
+                   ▼                      │
+┌─────────────────────────────────────┐   │
+│ control  script .factory/control.sh ├───┘  on fail → build
+└──────────────────┬──────────────────┘
+                   ▼
+                  done
+```
+
 An agent review can lower its level round after round. In `reviews.yaml`, `{level}` in the command takes one value of `levels` per round of the reviews step, and the last value stays for the rounds after; the count starts again after your feedback at a human step. The default preset does:
 
 ```yaml
@@ -174,6 +191,7 @@ To keep one level, write it in the command and leave out `levels` (`command: /co
 | `~/.factory/presets/`                      | Presets added from git                |
 | `~/.claude/skills/factory/`                | The Claude Code skill                 |
 | `~/.claude/skills/factory-spec-format/`    | The default spec format               |
+| `~/.claude/skills/factory-process/`        | The process builder                   |
 | `~/.claude/settings.json`                  | Hooks that run `factory signal`       |
 | `~/.factory/signals/`                      | What Claude waits for, per task       |
 
@@ -196,7 +214,7 @@ rm ~/.local/bin/factory
 ```
 
 ```bash
-rm -rf ~/.claude/skills/factory ~/.claude/skills/factory-spec-format ~/.factory
+rm -rf ~/.claude/skills/factory ~/.claude/skills/factory-spec-format ~/.claude/skills/factory-process ~/.factory
 ```
 
 Then remove the hooks whose command starts with `factory signal` from `~/.claude/settings.json`.

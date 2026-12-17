@@ -17,6 +17,9 @@ import testWriter from "../presets/default/agents/test-writer.md" with {
 import processYaml from "../presets/default/process.yaml" with { type: "text" };
 import reviewsYaml from "../presets/default/reviews.yaml" with { type: "text" };
 import skill from "../skill/factory/SKILL.md" with { type: "text" };
+import processSkill from "../skill/factory-process/SKILL.md" with {
+	type: "text",
+};
 import specFormat from "../skill/factory-spec-format/SKILL.md" with {
 	type: "text",
 };
@@ -40,6 +43,7 @@ export const EMBEDDED_PRESET = {
 export const EMBEDDED_SKILLS = {
 	"factory/SKILL.md": skill,
 	"factory-spec-format/SKILL.md": specFormat,
+	"factory-process/SKILL.md": processSkill,
 } satisfies Record<string, string>;
 
 /** Writes the embedded preset to `dir` (missing or changed files only) and returns `dir`. */
