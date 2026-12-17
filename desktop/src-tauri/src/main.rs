@@ -1,8 +1,9 @@
 // No console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-//! Desktop app of factory: starts `factory ui` (the bundled CLI) on a free
-//! port and shows the dashboard it serves. The server stops with the app.
+//! AI Factory, the desktop app of factory: starts `factory ui` (the installed
+//! CLI) on a free port and shows the dashboard it serves. The server stops
+//! with the app.
 
 use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
@@ -16,12 +17,31 @@ use tauri::{Manager, RunEvent, Url, WebviewWindow, WebviewWindowBuilder};
 /// The `factory ui` process, killed when the app exits.
 struct Server(Mutex<Option<Child>>);
 
-/// The bundled CLI: Tauri puts external binaries next to the app's executable.
+/// The factory CLI: FACTORY_CLI if set (development), else the one the
+/// install script puts in ~/.local/bin, else `factory` on the PATH. The app
+/// is opened from the Finder or a menu with a minimal PATH, hence the fixed place.
 fn cli_path() -> Result<PathBuf, String> {
-	let exe = std::env::current_exe().map_err(|e| format!("cannot find the app: {e}"))?;
-	let dir = exe.parent().ok_or("cannot find the app's folder")?;
-	let name = if cfg!(windows) { "factory-cli.exe" } else { "factory-cli" };
-	Ok(dir.join(name))
+	if let Some(cli) = std::env::var_os("FACTORY_CLI") {
+		return Ok(PathBuf::from(cli));
+	}
+	let name = if cfg!(windows) {
+		"factory.exe"
+	} else {
+		"factory"
+	};
+	let installed =
+		std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/bin").join(name));
+	let on_path = std::env::var_os("PATH")
+		.into_iter()
+		.flat_map(|paths| std::env::split_paths(&paths).collect::<Vec<_>>())
+		.map(|dir| dir.join(name));
+	installed
+		.into_iter()
+		.chain(on_path)
+		.find(|path| path.is_file())
+		.ok_or_else(|| {
+			"the factory CLI is not installed: no ~/.local/bin/factory and no factory on the PATH. Install it with install.sh (see the README).".to_string()
+		})
 }
 
 /// Starts `factory ui` on a free port and returns the process and the address it prints.

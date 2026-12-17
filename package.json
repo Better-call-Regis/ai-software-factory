@@ -15,8 +15,8 @@
 		"typecheck": "tsc --noEmit",
 		"build": "bun scripts/build.ts",
 		"build:all": "bun scripts/build.ts --all",
-		"desktop:dev": "bun scripts/desktop-sidecar.ts && cd desktop && tauri dev",
-		"desktop:build": "bun scripts/desktop-sidecar.ts && cd desktop && tauri build",
+		"desktop:dev": "export FACTORY_CLI=\"$PWD/src/cli.ts\" && cd desktop && tauri dev",
+		"desktop:build": "cd desktop && tauri build",
 		"desktop:release": "bun scripts/desktop-release.ts"
 	},
 	"devDependencies": {

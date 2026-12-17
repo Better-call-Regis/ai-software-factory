@@ -72,17 +72,17 @@ Claude may also ask you something in Claude Code in the middle of a step, for ex
 
 ### Desktop app
 
-The same dashboard also runs as a desktop app, **AI Factory**, in a window of its own instead of a browser tab. The install script installs it; `factory update` keeps it up to date with the CLI. The app bundles its own copy of the `factory` CLI, starts `factory ui` on a free port of `127.0.0.1` and shows the page it serves; quitting the app stops the server. It reads the same `~/.factory` as the CLI. Links to pull requests open in your browser. The app exists for macOS on Apple Silicon and Linux x64; Windows is not supported yet. On Linux, the AppImage needs FUSE 2 (`libfuse2`).
+The same dashboard also runs as a desktop app, **AI Factory**, in a window of its own instead of a browser tab. The install script installs it; `factory update` keeps it up to date with the CLI. The app runs the installed CLI (`~/.local/bin/factory`, or `factory` on your `PATH`): it starts `factory ui` on a free port of `127.0.0.1` and shows the page it serves; quitting the app stops the server. The dashboard is therefore always the one of your CLI's version. Links to pull requests open in your browser. The app exists for macOS on Apple Silicon and Linux x64; Windows is not supported yet. On Linux, the AppImage needs FUSE 2 (`libfuse2`).
 
 To run or build it from a clone of this repo, you need [Rust](https://rustup.rs) 1.92 or later and, on Linux, the [Tauri system dependencies](https://tauri.app/start/prerequisites/):
 
 ```bash
 bun install
-bun run desktop:dev     # opens the app from the sources
+bun run desktop:dev     # opens the app from the sources, running src/cli.ts
 bun run desktop:build   # builds desktop/src-tauri/target/release/bundle/macos/AI Factory.app
 ```
 
-Both scripts first compile the CLI into `desktop/src-tauri/binaries/` (`bun scripts/desktop-sidecar.ts`). Opened from the Finder, the app gets the system's default `PATH`, not your shell's.
+`FACTORY_CLI=<path>` makes the app run another CLI. Opened from the Finder or a menu, the app gets the system's default `PATH`, not your shell's: the CLI then runs `git` and your scripts with that `PATH`.
 
 ## The default process
 
