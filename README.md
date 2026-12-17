@@ -74,7 +74,7 @@ To resume after closing Claude Code, ask Claude to resume the factory task, or r
 factory ui
 ```
 
-Opens a dashboard in your browser, served on `127.0.0.1:4317` and nowhere else. Pick a project and a task in the two lists at the top to follow it step by step: the document to approve, the plan tasks ticked by the builder, the changes in each worktree, the reviewers' verdicts and the history. A panel blinks orange when a task waits for you; approve or send feedback from the page, and Claude picks the task up at its next `factory step`. The header says whether an update is available and has a button to check again. `--port <n>` picks another port, `--no-open` does not open the browser.
+Opens a dashboard in your browser, served on `127.0.0.1:4317` and nowhere else. Pick a project and a task in the two lists at the top to follow it step by step: the document to approve, the plan tasks ticked by the builder, the changes in each worktree, the reviewers' verdicts and the history. A panel blinks orange when a task waits for you; approve or send feedback from the page: at each human step Claude waits for your answer with `factory wait` in the background, so it resumes by itself. The header says whether an update is available and has a button to check again. `--port <n>` picks another port, `--no-open` does not open the browser.
 
 Claude may also ask you something in Claude Code in the middle of a step, for example a question about the request while it writes the spec. factory adds hooks to your Claude Code settings (`~/.claude/settings.json`) that run `factory signal` when Claude asks a question, needs a permission or ends its turn, and again when you answer. The dashboard then shows Claude's question in an orange panel; answer it in Claude Code. The hooks do nothing outside a factory task.
 
@@ -98,18 +98,19 @@ Claude may also ask you something in Claude Code in the middle of a step, for ex
 
 You rarely type these yourself: Claude does, through the skill. They are useful to check on a task.
 
-| Command                                        | What it does                                                 |
-| ---------------------------------------------- | ------------------------------------------------------------ |
-| `factory --init [--project]`                   | Sets up the project. Runs by itself when no config is found. |
-| `factory start "<request>" --branch <name>`    | Creates a task and its worktrees                             |
-| `factory step [--branch <name>]`               | Shows the step to do now, without changing anything          |
-| `factory done [--branch <name>] [--pr <url>…]` | Closes the step, runs scripts and reviews                    |
-| `factory approve [--branch <name>]`            | Approves a human step, or continues a blocked task           |
-| `factory feedback "<text>" [--goto <step>]`    | Passes on your feedback                                      |
-| `factory status`                               | Lists open tasks, for this project or for all projects       |
-| `factory add-preset <folder or git URL>`       | Adds a preset and selects it for the project                 |
-| `factory ui [--port <n>] [--no-open]`          | Opens the local dashboard in the browser                     |
-| `factory update`                               | Updates the CLI and the skills to the latest release         |
+| Command                                        | What it does                                                      |
+| ---------------------------------------------- | ----------------------------------------------------------------- |
+| `factory --init [--project]`                   | Sets up the project. Runs by itself when no config is found.      |
+| `factory start "<request>" --branch <name>`    | Creates a task and its worktrees                                  |
+| `factory step [--branch <name>]`               | Shows the step to do now, without changing anything               |
+| `factory done [--branch <name>] [--pr <url>…]` | Closes the step, runs scripts and reviews                         |
+| `factory wait [--branch <name>]`               | Waits for your answer in `factory ui`, then returns the next step |
+| `factory approve [--branch <name>]`            | Approves a human step, or continues a blocked task                |
+| `factory feedback "<text>" [--goto <step>]`    | Passes on your feedback                                           |
+| `factory status`                               | Lists open tasks, for this project or for all projects            |
+| `factory add-preset <folder or git URL>`       | Adds a preset and selects it for the project                      |
+| `factory ui [--port <n>] [--no-open]`          | Opens the local dashboard in the browser                          |
+| `factory update`                               | Updates the CLI and the skills to the latest release              |
 
 Every command prints Markdown with a YAML header, readable by you and by Claude.
 

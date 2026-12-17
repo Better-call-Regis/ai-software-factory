@@ -313,7 +313,7 @@ ${doc ? `<article class="doc" style="margin:20px 24px">${markdown(doc.content)}<
 ${gotos ? `<div>${gotos}</div>` : ""}
 <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
 <button type="button" class="btn btn-tonal" data-act="feedback">Send feedback</button>
-<span class="muted">The task goes back; Claude picks it up at its next <code class="mono">factory step</code>.</span></div>
+<span class="muted">The task goes back to the agent, and Claude Code resumes by itself.</span></div>
 </div></section>`;
 }
 function blockedPanel(d) {
@@ -444,7 +444,7 @@ async function act(kind) {
 		detail = await api(`/api/${kind}`, body);
 		const fb = $("fb");
 		if (fb) fb.value = "";
-		message = { kind: "info", text: kind === "approve" ? "Approved. Claude picks the task up at its next factory step." : "Feedback sent. Claude picks the task up at its next factory step." };
+		message = { kind: "info", text: `${kind === "approve" ? "Approved" : "Feedback sent"}. Claude Code resumes by itself; if it does not within a few seconds, type “continue” in Claude Code.` };
 	} catch (e) {
 		message = { kind: "error", text: e.message };
 	}

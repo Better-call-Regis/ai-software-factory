@@ -26,13 +26,14 @@ Every `factory` output is a Markdown document with a YAML header. Read the heade
 | `agent`   | Move to the worktree given under "Context", follow the step's role and prompt, yourself or through a subagent. Then run `factory done`.                                                                                                                                                                                 |
 | `script`  | Run `factory done` right away: the CLI runs the script itself.                                                                                                                                                                                                                                                          |
 | `reviews` | For each agent review listed (for example `/code-review high`), run the command in the worktree and write its report where the step says, with a YAML header `verdict: pass` when there is nothing to fix, `verdict: fail` otherwise. Then run `factory done`: the CLI runs the script reviews and reads your verdicts. |
-| `human`   | Show the developer the previous step's deliverable (spec, plan or test plan) and wait for their answer. They approve: `factory approve`. They give feedback: `factory feedback "<text>"`. At the human test, pick the destination: `--goto build` for a bug, `--goto spec` for a change to the spec.                    |
+| `human`   | Show the developer the previous step's deliverable (spec, plan or test plan) and ask for their answer. Before ending your turn, start `factory wait` in the background (for example with the Bash tool's background mode): the developer may answer in factory ui instead of here. They approve here: `factory approve`. They give feedback here: `factory feedback "<text>"`. At the human test, pick the destination: `--goto build` for a bug, `--goto spec` for a change to the spec. |
 
 Start again with the next output until `status: done`.
 
 - If the header has `report`, first fix every point of the report: it is why the task came back.
 - If the step shows "Developer feedback", handle it first.
-- If `status: blocked`, show the developer the summary of failed reviews and ask whether to continue. If they continue: `factory approve`. Otherwise, stop there.
+- If `status: blocked`, show the developer the summary of failed reviews and ask whether to continue, and start `factory wait` in the background as at a human step. If they continue: `factory approve`. Otherwise, stop there.
+- When a background `factory wait` ends, its output is the step to do now: the developer answered in factory ui (`last_outcome` says how). Tell them in one line what they decided there, then carry on with that step. If you already moved on because they answered here, ignore it. If it says `outcome: timeout`, ask the developer again.
 - At the `pr` step, open one PR per repo listed under "Changed repos", to the base branch given, with your own tools (for example `gh pr create`). Each PR links to the others. Then run `factory done --pr <url> --pr <url>`, in the order of the list.
 - When the task is done, give the developer the PR links.
 

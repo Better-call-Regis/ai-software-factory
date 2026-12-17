@@ -12,6 +12,7 @@ import { start } from "./commands/start";
 import { status } from "./commands/status";
 import { step } from "./commands/step";
 import { realUpdateDeps, update } from "./commands/update";
+import { wait } from "./commands/wait";
 import { loadConfig } from "./config";
 import { render } from "./output";
 import { claudeDir } from "./skill";
@@ -31,6 +32,7 @@ const USAGE = `Usage:
   factory start "<request>" --branch <name>      creates a task and its worktrees
   factory step [--branch <name>]                 returns the step to do now
   factory done [--branch <name>] [--pr <url>…]   closes the step, runs scripts and reviews
+  factory wait [--branch <name>]                 waits for the developer's answer (in factory ui), then returns the next step
   factory approve [--branch <name>]              approves the human step, or continues a blocked task
   factory feedback "<text>" [--goto <step>]      passes on the developer's feedback
   factory status                                 lists open tasks
@@ -46,6 +48,7 @@ const NEED_CONFIG = [
 	"done",
 	"approve",
 	"feedback",
+	"wait",
 	"add-preset",
 ];
 
@@ -219,6 +222,8 @@ export function main(argv: string[]): number | null {
 				const { values } = args(rest);
 				return print(done(ctx, values.branch, values.pr ?? []));
 			}
+			case "wait":
+				return print(wait(ctx, args(rest).values.branch));
 			case "approve":
 				return print(approve(ctx, args(rest).values.branch));
 			case "feedback": {

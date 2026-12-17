@@ -60,6 +60,13 @@ describe("files embedded in the binary", () => {
 		}
 	});
 
+	test("at a human step, the skill waits in the background for an answer given in factory ui", () => {
+		const skill = EMBEDDED_SKILLS["factory/SKILL.md"] as string;
+		expect(skill).toContain("factory wait");
+		expect(skill).toMatch(/in the background/);
+		expect(skill).toMatch(/factory ui/);
+	});
+
 	test("the spec agent uses the spec format skill only for a project without specs", () => {
 		const spec = EMBEDDED_PRESET["agents/spec.md"];
 		expect(spec).toContain("factory-spec-format");
