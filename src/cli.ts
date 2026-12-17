@@ -15,6 +15,7 @@ import { step } from "./commands/step";
 import { realUpdateDeps, update } from "./commands/update";
 import { wait } from "./commands/wait";
 import { loadConfig } from "./config";
+import { installedApp } from "./desktop-app";
 import { render } from "./output";
 import { claudeDir } from "./skill";
 import { factoryHome, listTasks } from "./state";
@@ -40,7 +41,8 @@ const USAGE = `Usage:
   factory status                                 lists open tasks
   factory graph [process.yaml] [--default]       draws a process: the file, the default preset's, or the project's
   factory ui [--port <n>] [--no-open]            opens the local dashboard in the browser
-  factory update                                 updates the CLI and the skills to the latest release
+             [--exit-on-stdin-close]             stops when stdin closes (for the desktop app)
+  factory update [--app]                         updates the CLI, the skills and the desktop app (--app installs it)
   factory --version`;
 
 /** Commands that start the init when no config is found. */
@@ -66,8 +68,10 @@ function args(argv: string[]) {
 			pr: { type: "string", multiple: true },
 			project: { type: "boolean" },
 			skills: { type: "boolean" },
+			app: { type: "boolean" },
 			port: { type: "string" },
 			"no-open": { type: "boolean" },
+			"exit-on-stdin-close": { type: "boolean" },
 			default: { type: "boolean" },
 		},
 	});
@@ -115,6 +119,7 @@ function printUpdateNotice(home: string): void {
 			current: pkg.version,
 			latest: source ? latestVersion(home, source) : null,
 			skills: outdatedSkills(claudeDir()),
+			app: installedApp(home)?.version ?? null,
 		});
 		if (notice) process.stdout.write(`${notice}\n\n`);
 	} catch {
@@ -145,6 +150,11 @@ function runUi(home: string, rest: string[]): null {
 			`# factory ui\n\nDashboard served on ${url}, on this machine only. Ctrl+C stops it.`,
 		),
 	);
+	if (values["exit-on-stdin-close"]) {
+		// The desktop app holds our stdin: when it quits or crashes, the pipe closes and the server stops.
+		process.stdin.on("end", () => process.exit(0));
+		process.stdin.resume();
+	}
 	if (!values["no-open"]) {
 		const opener = process.platform === "darwin" ? "open" : "xdg-open";
 		try {
@@ -198,8 +208,12 @@ export function main(argv: string[]): number | null {
 							pkg.version,
 							claudeDir(),
 							latestSource() ?? (() => null),
+							ctx.home,
 						),
-						{ skillsOnly: args(rest).values.skills ?? false },
+						{
+							skillsOnly: args(rest).values.skills ?? false,
+							app: args(rest).values.app ?? false,
+						},
 					),
 				);
 			case "signal": {

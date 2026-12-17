@@ -14,10 +14,14 @@
 		"format": "biome format --write .",
 		"typecheck": "tsc --noEmit",
 		"build": "bun scripts/build.ts",
-		"build:all": "bun scripts/build.ts --all"
+		"build:all": "bun scripts/build.ts --all",
+		"desktop:dev": "export FACTORY_CLI=\"$PWD/src/cli.ts\" && cd desktop && tauri dev",
+		"desktop:build": "cd desktop && tauri build",
+		"desktop:release": "bun scripts/desktop-release.ts"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.11",
+		"@tauri-apps/cli": "2.13.1",
 		"@types/bun": "^1.4.5",
 		"typescript": "^7.0.2"
 	},

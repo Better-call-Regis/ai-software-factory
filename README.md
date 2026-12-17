@@ -6,25 +6,23 @@ The `factory` CLI holds the process, the state, the git worktrees and the gates.
 
 Open source (Apache-2.0), by Diag n'Grow.
 
-## Install with Claude Code
+## Install
 
-Paste this prompt into Claude Code, from the repo of your project:
+You need the [GitHub CLI](https://cli.github.com), signed in (`gh auth login`) with access to this repo. On macOS or Linux, run:
 
-```text
-Install the factory CLI from the GitHub releases of diagngrow/ai-software-factory, then set it up for this project:
-
-1. Detect the platform with `uname -s` and `uname -m`: darwin or linux, arm64 (also for aarch64) or x64 (for x86_64). Stop and tell me if it is anything else.
-2. Download the matching binary with the GitHub CLI: `gh release download --repo diagngrow/ai-software-factory --pattern 'factory-<os>-<arch>' --dir /tmp/factory-install --clobber`. If `gh` is missing or not signed in, stop and tell me.
-3. Install it: `mkdir -p ~/.local/bin && mv /tmp/factory-install/factory-<os>-<arch> ~/.local/bin/factory && chmod +x ~/.local/bin/factory`.
-4. On macOS only: run `xattr -d com.apple.quarantine ~/.local/bin/factory 2>/dev/null || true`.
-5. Check that `~/.local/bin` is in my PATH. If not, tell me which line to add to my shell profile, and use the full path for the next steps.
-6. Run `factory --version` to check the install.
-7. Run `factory --init` and follow the document it returns, step by step, asking me the questions it lists.
+```bash
+gh release download --repo diagngrow/ai-software-factory --pattern install.sh --output - | sh
 ```
 
-The init installs the `/factory` skill for your user, then asks you about the repos of your stack, the specs folder, the files to copy into worktrees and the control script. It writes `.factory/config.yaml` and `.factory/control.sh` and commits them.
+The script installs the `factory` CLI in `~/.local/bin`, the Claude Code skills and the [AI Factory desktop app](#desktop-app): `~/Applications/AI Factory.app` on macOS, an AppImage in `~/.local/share/ai-factory/` with an entry in the applications menu on Linux. It needs no admin rights. Make sure `~/.local/bin` is in your `PATH` (the script says so if it is not), then set up your project from its main repo:
 
-## Install by hand
+```bash
+factory --init
+```
+
+In a terminal, `factory --init` opens a Claude Code session that walks you through the setup: it asks you about the repos of your stack, the specs folder, the files to copy into worktrees and the control script, writes `.factory/config.yaml` and `.factory/control.sh` and commits them. From Claude Code, ask Claude to run the command above, then `factory --init`.
+
+### Install by hand
 
 Download the binary for your platform from the [releases](https://github.com/diagngrow/ai-software-factory/releases): `factory-darwin-arm64` (Apple Silicon), `factory-darwin-x64` (Intel Mac), `factory-linux-x64` or `factory-linux-arm64`. With the GitHub CLI:
 
@@ -42,13 +40,7 @@ If macOS refuses to open it, remove the quarantine flag:
 xattr -d com.apple.quarantine ~/.local/bin/factory
 ```
 
-Make sure `~/.local/bin` is in your `PATH`, then set up your project from its main repo:
-
-```bash
-factory --init
-```
-
-In a terminal, `factory --init` opens a Claude Code session that walks you through the setup. Each release also ships a `checksums.txt` with the SHA-256 of every binary.
+`factory update --app` then installs the desktop app. Each release also ships a `checksums.txt` with the SHA-256 of every CLI binary.
 
 ## Use
 
@@ -77,6 +69,20 @@ factory ui
 Opens a dashboard in your browser, served on `127.0.0.1:4317` and nowhere else. Pick a project and a task in the two lists at the top to follow it step by step: the document to approve, the plan tasks ticked by the builder, the changes in each worktree, the reviewers' verdicts and the history. The stepper shows how many review rounds ran, and how many times a step ran again. Each task shows its API cost, in total and per step, and the list of finished tasks shows the total of each: factory reads the token counts in the Claude Code transcripts (`~/.claude/projects/`) of the sessions that worked on the task, subagents included, and prices them at Anthropic's API list prices. On a Claude subscription, this is what the same work would cost on the API. The home page also lists the 5 most recently finished tasks, with a link to all finished tasks. A panel blinks orange when a task waits for you; approve or send feedback from the page: at each human step Claude waits for your answer with `factory wait` in the background, so it resumes by itself. The header says whether an update is available and has a button to check again. `--port <n>` picks another port, `--no-open` does not open the browser.
 
 Claude may also ask you something in Claude Code in the middle of a step, for example a question about the request while it writes the spec. factory adds hooks to your Claude Code settings (`~/.claude/settings.json`) that run `factory signal` when Claude asks a question, needs a permission or ends its turn, and again when you answer. The dashboard then shows Claude's question in an orange panel; answer it in Claude Code. The hooks do nothing outside a factory task.
+
+### Desktop app
+
+The same dashboard also runs as a desktop app, **AI Factory**, in a window of its own instead of a browser tab. The install script installs it; `factory update` keeps it up to date with the CLI. The app runs the installed CLI (`~/.local/bin/factory`, or `factory` on your `PATH`): it starts `factory ui` on a free port of `127.0.0.1` and shows the page it serves; quitting the app stops the server. The dashboard is therefore always the one of your CLI's version. Links to pull requests open in your browser. The app exists for macOS on Apple Silicon and Linux x64; Windows is not supported yet. On Linux, the AppImage needs FUSE 2 (`libfuse2`).
+
+To run or build it from a clone of this repo, you need [Rust](https://rustup.rs) 1.92 or later and, on Linux, the [Tauri system dependencies](https://tauri.app/start/prerequisites/):
+
+```bash
+bun install
+bun run desktop:dev     # opens the app from the sources, running src/cli.ts
+bun run desktop:build   # builds desktop/src-tauri/target/release/bundle/macos/AI Factory.app
+```
+
+`FACTORY_CLI=<path>` makes the app run another CLI. Opened from the Finder or a menu, the app gets the system's default `PATH`, not your shell's: the CLI then runs `git` and your scripts with that `PATH`.
 
 ## The default process
 
@@ -223,12 +229,17 @@ When a new release or newer skills are out, every `factory` command says so on i
 factory update
 ```
 
-It downloads the latest release with the GitHub CLI, checks it, replaces the binary and updates the skills and the hooks. factory checks for a new release at most once a day; set `FACTORY_UPDATE_CHECK=off` to turn the check off.
+It downloads the latest release with the GitHub CLI, checks it, replaces the binary and updates the skills, the hooks and the desktop app if it is installed (`factory update --app` installs it). Restart AI Factory after an update. factory checks for a new release at most once a day; set `FACTORY_UPDATE_CHECK=off` to turn the check off.
 
 To uninstall:
 
 ```bash
 rm ~/.local/bin/factory
+```
+
+```bash
+rm -rf ~/Applications/"AI Factory.app"   # macOS
+rm -rf ~/.local/share/ai-factory ~/.local/share/applications/ai-factory.desktop   # Linux
 ```
 
 ```bash

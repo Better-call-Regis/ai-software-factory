@@ -569,6 +569,50 @@ describe("factory ui", () => {
 		}
 	});
 
+	test("--exit-on-stdin-close stops the server when its parent closes stdin", async () => {
+		const { root, home } = j3();
+		const proc = Bun.spawn(
+			[
+				"bun",
+				join(import.meta.dir, "../src/cli.ts"),
+				"ui",
+				"--port",
+				"0",
+				"--no-open",
+				"--exit-on-stdin-close",
+			],
+			{
+				cwd: root,
+				env: {
+					...process.env,
+					FACTORY_HOME: home,
+					FACTORY_CLAUDE_DIR: join(home, "claude"),
+					FACTORY_LATEST_VERSION: pkg.version,
+				},
+				stdin: "pipe",
+				stdout: "pipe",
+			},
+		);
+		try {
+			const reader = proc.stdout.getReader();
+			let out = "";
+			while (!/http:\/\/127\.0\.0\.1:\d+/.test(out)) {
+				const { value, done } = await reader.read();
+				if (done) break;
+				out += new TextDecoder().decode(value);
+			}
+			expect(out).toContain("url: http://127.0.0.1:");
+			proc.stdin.end();
+			const code = await Promise.race([
+				proc.exited,
+				Bun.sleep(5000).then(() => "still running"),
+			]);
+			expect(code).toBe(0);
+		} finally {
+			proc.kill();
+		}
+	});
+
 	test("refuses an empty or non-numeric port", () => {
 		const { root, home } = j3();
 		for (const port of ["", "abc", "70000", "1.5"]) {

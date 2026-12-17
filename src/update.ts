@@ -107,10 +107,15 @@ export function updateNotice(info: {
 	current: string;
 	latest: string | null;
 	skills: string[];
+	/** Version of the desktop app factory installed, if any. */
+	app?: string | null;
 }): string | null {
 	const parts: string[] = [];
 	if (info.latest && compareVersions(info.latest, info.current) > 0) {
 		parts.push(`factory ${info.latest} (installed: ${info.current})`);
+	}
+	if (info.latest && info.app && compareVersions(info.latest, info.app) > 0) {
+		parts.push(`AI Factory app ${info.latest} (installed: ${info.app})`);
 	}
 	if (info.skills.length > 0) parts.push(`skills ${info.skills.join(", ")}`);
 	if (parts.length === 0) return null;
