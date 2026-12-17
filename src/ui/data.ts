@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { readSignal, type Signal } from "../commands/signal";
+import { repoBaseBranch } from "../config";
 import { type TaskCost, taskCost } from "../cost";
 import type { Step } from "../process";
 import { pendingReviewFile, reportsDir } from "../reports";
@@ -64,6 +65,8 @@ export interface Document {
 export interface WorktreeInfo {
 	repo: string;
 	path: string;
+	/** Branch the worktree started from and is compared with. */
+	base_branch: string;
 	files: number;
 	added: number;
 	removed: number;
@@ -344,7 +347,9 @@ export function taskDetail(
 	return {
 		...summary(loaded),
 		preset: preset.name,
-		base_branch: config.base_branch,
+		base_branch: [
+			...new Set(task.worktrees.map((w) => repoBaseBranch(config, w.repo))),
+		].join(", "),
 		created_at: task.created_at,
 		step_since: task.history.at(-1)?.at ?? task.created_at,
 		steps: process.steps.map((s) => ({ id: s.id, type: s.type })),
@@ -375,11 +380,15 @@ export function taskDetail(
 							};
 						})(),
 		plan_tasks: plan ? planTasks(plan.content) : [],
-		worktrees: task.worktrees.map((w) => ({
-			repo: w.repo,
-			path: w.path,
-			...diffStat(w.path, config.base_branch),
-		})),
+		worktrees: task.worktrees.map((w) => {
+			const base = repoBaseBranch(config, w.repo);
+			return {
+				repo: w.repo,
+				path: w.path,
+				base_branch: base,
+				...diffStat(w.path, base),
+			};
+		}),
 		reviews: reviews(loaded, current),
 		reports,
 		history: task.history,

@@ -1,6 +1,7 @@
 import { existsSync, rmSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { type BootstrapResult, bootstrap } from "../bootstrap";
+import { repoBaseBranch } from "../config";
 import { describeStep } from "../describe";
 import {
 	addWorktree,
@@ -19,6 +20,7 @@ interface StackRepo {
 	abs: string;
 	name: string;
 	copy: string[];
+	base: string;
 }
 
 export function start(
@@ -36,7 +38,13 @@ export function start(
 	const config = requireConfig(ctx.cwd);
 	const repos: StackRepo[] = config.repos.map((r) => {
 		const abs = resolve(config.root, r.path);
-		return { repo: r.path, abs, name: basename(abs), copy: r.copy };
+		return {
+			repo: r.path,
+			abs,
+			name: basename(abs),
+			copy: r.copy,
+			base: repoBaseBranch(config, r.path),
+		};
 	});
 	const names = new Set<string>();
 	for (const r of repos) {
@@ -80,7 +88,7 @@ export function start(
 	try {
 		for (const [i, r] of repos.entries()) {
 			const path = (worktrees[i] as Worktree).path;
-			addWorktree(r.abs, path, branch, config.base_branch);
+			addWorktree(r.abs, path, branch, r.base);
 			created.push(r);
 			copies.push(bootstrap(r.abs, path, r.copy));
 		}

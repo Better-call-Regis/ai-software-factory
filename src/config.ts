@@ -4,6 +4,8 @@ import { basename, dirname, join } from "node:path";
 export interface RepoConfig {
 	path: string;
 	copy: string[];
+	/** Overrides the global base_branch for this repo. */
+	base_branch?: string;
 }
 
 export interface Config {
@@ -111,7 +113,12 @@ function parseRepos(
 		if (typeof repo !== "object" || repo === null) {
 			return fail(`repos[${i}] must be an object with a path`);
 		}
-		const { path, copy = [], ...rest } = repo as Record<string, unknown>;
+		const {
+			path,
+			copy = [],
+			base_branch,
+			...rest
+		} = repo as Record<string, unknown>;
 		const extra = Object.keys(rest);
 		if (extra.length > 0) fail(`repos[${i}]: unknown key: ${extra[0]}`);
 		if (typeof path !== "string" || path === "") {
@@ -123,8 +130,22 @@ function parseRepos(
 		) {
 			fail(`repos[${i}].copy must be a list of paths`);
 		}
-		return { path: path as string, copy: copy as string[] };
+		if (base_branch !== undefined && typeof base_branch !== "string") {
+			fail(`repos[${i}].base_branch must be a string`);
+		}
+		return {
+			path: path as string,
+			copy: copy as string[],
+			...(base_branch ? { base_branch: base_branch as string } : {}),
+		};
 	});
+}
+
+/** Branch a repo of the stack starts from and its PR targets: its own, or the global one. */
+export function repoBaseBranch(config: Config, repo: string): string {
+	return (
+		config.repos.find((r) => r.path === repo)?.base_branch ?? config.base_branch
+	);
 }
 
 /** Sets the preset in the config file and leaves the rest of the file untouched. */

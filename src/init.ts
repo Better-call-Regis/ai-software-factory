@@ -132,7 +132,7 @@ ${siblings} Ask which repos belong to the stack, besides the main repo (\`.\`). 
 
 ## 2. Base branch for PRs
 
-Branch found: ${info.baseBranch}. Have it confirmed.
+Branch found: ${info.baseBranch}. Have it confirmed. Then ask whether every repo of the stack uses this branch: a repo whose PRs target another branch (for example \`develop\`) gets its own \`base_branch\` in its \`repos\` entry.
 
 ## 3. Control script
 
@@ -155,6 +155,9 @@ base_branch: ${info.baseBranch}
 repos:
   - path: .
     copy: []        # bootstrap files
+  # - path: ../api
+  #   copy: []
+  #   base_branch: develop   # only when this repo targets another branch
 specs_dir: specs/
 reports_dir: null   # null = reports stay local
 max_failed_reviews: 15

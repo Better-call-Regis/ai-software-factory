@@ -147,7 +147,12 @@ function prSection(task: Task, config: Config): string {
 	if (modified.length === 0) {
 		return "## Changed repos\n\nNo changed repo: no PR to open. Run `factory done`.";
 	}
-	const list = modified.map((m) => `- ${m.name}: ${m.path}`).join("\n");
+	const bases = [...new Set(modified.map((m) => m.base))];
+	const one = bases.length === 1;
+	const list = modified
+		.map((m) => `- ${m.name}${one ? "" : ` → ${m.base}`}: ${m.path}`)
+		.join("\n");
 	const args = modified.map(() => "--pr <url>").join(" ");
-	return `## Changed repos\n\nOne PR per repo, from ${task.branch} to ${config.base_branch}:\n\n${list}\n\nOnce they are open: \`factory done ${args}\`, in the order of the list.`;
+	const target = one ? bases[0] : "the repo's base branch";
+	return `## Changed repos\n\nOne PR per repo, from ${task.branch} to ${target}:\n\n${list}\n\nOnce they are open: \`factory done ${args}\`, in the order of the list.`;
 }

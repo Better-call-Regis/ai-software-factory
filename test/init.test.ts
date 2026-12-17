@@ -73,6 +73,8 @@ describe("init prompt", () => {
 		expect(prompt).toContain("`.factory/config.yaml`");
 		expect(prompt).toContain("Neighbouring repos found: ../api");
 		expect(prompt).toContain("Branch found: main");
+		expect(prompt).toContain("gets its own `base_branch` in its `repos` entry");
+		expect(prompt).toContain("#   base_branch: develop");
 		expect(prompt).toContain("Existing specs found: docs/specs/");
 		expect(prompt).toContain("Ignored files found: .env");
 		expect(prompt).toContain(".factory/control.sh");
