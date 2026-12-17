@@ -39,6 +39,7 @@ const USAGE = `Usage:
   factory status                                 lists open tasks
   factory graph [process.yaml] [--default]       draws a process: the file, the default preset's, or the project's
   factory ui [--port <n>] [--no-open]            opens the local dashboard in the browser
+             [--exit-on-stdin-close]             stops when stdin closes (for the desktop app)
   factory update                                 updates the CLI and the skills to the latest release
   factory --version`;
 
@@ -66,6 +67,7 @@ function args(argv: string[]) {
 			skills: { type: "boolean" },
 			port: { type: "string" },
 			"no-open": { type: "boolean" },
+			"exit-on-stdin-close": { type: "boolean" },
 			default: { type: "boolean" },
 		},
 	});
@@ -143,6 +145,11 @@ function runUi(home: string, rest: string[]): null {
 			`# factory ui\n\nDashboard served on ${url}, on this machine only. Ctrl+C stops it.`,
 		),
 	);
+	if (values["exit-on-stdin-close"]) {
+		// The desktop app holds our stdin: when it quits or crashes, the pipe closes and the server stops.
+		process.stdin.on("end", () => process.exit(0));
+		process.stdin.resume();
+	}
 	if (!values["no-open"]) {
 		const opener = process.platform === "darwin" ? "open" : "xdg-open";
 		try {

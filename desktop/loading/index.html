@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>factory</title>
+<style>
+:root{--primary:#13744d;--ink:#093026;--muted:#4a6a5f;--surface-soft:#f2f8f5;--error:#b0102f;--error-tint:#fde6ea}
+body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:var(--surface-soft);color:var(--ink);font-family:"Nunito",system-ui,sans-serif}
+main{text-align:center;max-width:640px;padding:24px}
+.brand{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-weight:800;font-size:28px}
+.brand b{color:var(--primary)}
+p{color:var(--muted)}
+.error{display:none;text-align:left;white-space:pre-wrap;background:var(--error-tint);color:var(--error);border-radius:12px;padding:16px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<div class="brand"><b>&gt;</b> factory</div>
+<p id="status">Starting the dashboard…</p>
+<pre class="error" id="error"></pre>
+</main>
+<script>
+// Called by the app when factory ui cannot start.
+window.showError = (message) => {
+	document.getElementById("status").textContent = "The dashboard could not start.";
+	const error = document.getElementById("error");
+	error.textContent = message;
+	error.style.display = "block";
+};
+</script>
+</body>
+</html>

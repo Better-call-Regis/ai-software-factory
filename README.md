@@ -78,6 +78,20 @@ Opens a dashboard in your browser, served on `127.0.0.1:4317` and nowhere else. 
 
 Claude may also ask you something in Claude Code in the middle of a step, for example a question about the request while it writes the spec. factory adds hooks to your Claude Code settings (`~/.claude/settings.json`) that run `factory signal` when Claude asks a question, needs a permission or ends its turn, and again when you answer. The dashboard then shows Claude's question in an orange panel; answer it in Claude Code. The hooks do nothing outside a factory task.
 
+### Desktop app
+
+The same dashboard also runs as a desktop app (Tauri), in a window of its own instead of a browser tab. The app bundles the `factory` CLI, starts `factory ui` on a free port of `127.0.0.1` and shows the page it serves; quitting the app stops the server. It reads the same `~/.factory` (or `FACTORY_HOME`) as the CLI. Links to pull requests open in your browser.
+
+To run or build it from a clone of this repo, you need [Rust](https://rustup.rs) 1.92 or later and, on Linux, the [Tauri system dependencies](https://tauri.app/start/prerequisites/):
+
+```bash
+bun install
+bun run desktop:dev     # opens the app from the sources
+bun run desktop:build   # builds desktop/src-tauri/target/release/bundle/macos/factory.app
+```
+
+Both scripts first compile the CLI into `desktop/src-tauri/binaries/` (`bun scripts/desktop-sidecar.ts`). Opened from the Finder, the app gets the system's default `PATH`, not your shell's.
+
 ## The default process
 
 | Step              | Type    | What happens                                                                                                                           |

@@ -14,10 +14,13 @@
 		"format": "biome format --write .",
 		"typecheck": "tsc --noEmit",
 		"build": "bun scripts/build.ts",
-		"build:all": "bun scripts/build.ts --all"
+		"build:all": "bun scripts/build.ts --all",
+		"desktop:dev": "bun scripts/desktop-sidecar.ts && cd desktop && tauri dev",
+		"desktop:build": "bun scripts/desktop-sidecar.ts && cd desktop && tauri build"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.11",
+		"@tauri-apps/cli": "2.13.1",
 		"@types/bun": "^1.4.5",
 		"typescript": "^7.0.2"
 	},
