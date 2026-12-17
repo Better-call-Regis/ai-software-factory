@@ -80,14 +80,14 @@ Claude may also ask you something in Claude Code in the middle of a step, for ex
 
 ### Desktop app
 
-The same dashboard also runs as a desktop app (Tauri), in a window of its own instead of a browser tab. The app bundles the `factory` CLI, starts `factory ui` on a free port of `127.0.0.1` and shows the page it serves; quitting the app stops the server. It reads the same `~/.factory` (or `FACTORY_HOME`) as the CLI. Links to pull requests open in your browser.
+The same dashboard also runs as a desktop app, **AI Factory** (Tauri), in a window of its own instead of a browser tab. The app bundles the `factory` CLI, starts `factory ui` on a free port of `127.0.0.1` and shows the page it serves; quitting the app stops the server. It reads the same `~/.factory` (or `FACTORY_HOME`) as the CLI. Links to pull requests open in your browser.
 
 To run or build it from a clone of this repo, you need [Rust](https://rustup.rs) 1.92 or later and, on Linux, the [Tauri system dependencies](https://tauri.app/start/prerequisites/):
 
 ```bash
 bun install
 bun run desktop:dev     # opens the app from the sources
-bun run desktop:build   # builds desktop/src-tauri/target/release/bundle/macos/factory.app
+bun run desktop:build   # builds desktop/src-tauri/target/release/bundle/macos/AI Factory.app
 ```
 
 Both scripts first compile the CLI into `desktop/src-tauri/binaries/` (`bun scripts/desktop-sidecar.ts`). Opened from the Finder, the app gets the system's default `PATH`, not your shell's.

@@ -44,10 +44,10 @@ describe("desktop sidecar", () => {
 });
 
 describe("desktop app config", () => {
-	test("opens one window titled factory", () => {
-		expect(conf.productName).toBe("factory");
+	test("is named AI Factory, with one window of that title", () => {
+		expect(conf.productName).toBe("AI Factory");
 		expect(conf.app.windows).toHaveLength(1);
-		expect(conf.app.windows[0].title).toBe("factory");
+		expect(conf.app.windows[0].title).toBe("AI Factory");
 	});
 
 	test("takes its version from package.json", () => {
