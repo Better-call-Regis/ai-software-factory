@@ -294,21 +294,21 @@ function feedbackNote(d) {
 }
 function humanPanel(d) {
 	const doc = d.documents.find((x) => x.name === d.review_document);
-	const isTest = d.goto.length > 0;
-	const title = doc ? `Approve ${esc(doc.name.replace(/\.md$/, ""))}` : isTest ? "Test the feature" : `Your step: ${esc(d.step)}`;
+	const isTest = d.human.kind === "test";
+	const title = esc(d.human.title);
 	const gotos = d.goto.map((g, i) => `<label style="display:inline-flex;gap:6px;align-items:center;font-size:14px;margin-right:16px"><input type="radio" name="goto" value="${esc(g)}"${i === 0 ? " checked" : ""}> back to <span class="mono">${esc(g)}</span></label>`).join("");
 	return `<section class="card needs-you" style="overflow:clip" aria-labelledby="todo">
 <div style="padding:24px 24px 0;display:flex;gap:16px;align-items:center">
 <div style="display:flex;flex-direction:column;gap:6px;flex:1">
 <div class="over" style="color:var(--secondary-text)">Your step</div>
 <h2 id="todo" class="h">${title}</h2>
-<div class="mono muted">${doc ? esc(doc.rel) : isTest ? "Follow the test plan, then approve or report what is wrong." : "Read the step, then approve or send feedback."}</div>
+<div class="muted">${isTest ? `Follow the test plan${doc ? ` (<span class="mono">${esc(doc.rel)}</span>)` : ""}, then say whether everything works or report what is wrong.` : doc ? `<span class="mono">${esc(doc.rel)}</span>` : "Read the step, then approve or send feedback."}</div>
 </div>${STICK(56, 74)}<span style="font-family:var(--mono);font-weight:800;font-size:14px;color:var(--secondary-text);max-width:90px;line-height:1.3">Hey, your turn!</span></div>
-${doc ? `<article class="doc" style="margin:20px 24px">${markdown(doc.content)}</article>` : '<div style="height:20px"></div>'}
+${doc ? `${isTest ? '<div class="over" style="margin:20px 24px 0">Checks to run</div>' : ""}<article class="doc" style="margin:${isTest ? "8px" : "20px"} 24px 20px">${markdown(doc.content)}</article>` : '<div style="height:20px"></div>'}
 <div style="padding:0 24px 24px;display:flex;flex-direction:column;gap:14px">
 <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
-<button type="button" class="btn btn-primary" data-act="approve">${doc ? `Approve ${esc(doc.name.replace(/\.md$/, ""))}` : "Approve"} →</button></div>
-<label for="fb" style="font-size:14px;font-weight:700;color:var(--ink);margin-top:8px">Or send feedback${isTest ? "" : " to the previous agent step"}</label>
+<button type="button" class="btn btn-primary" data-act="approve">${esc(d.human.approve)} →</button></div>
+<label for="fb" style="font-size:14px;font-weight:700;color:var(--ink);margin-top:8px">${isTest ? "Or report a bug (back to the build) or a change (back to the spec)" : "Or send feedback to the previous agent step"}</label>
 <textarea id="fb" rows="3" placeholder="What should change?"></textarea>
 ${gotos ? `<div>${gotos}</div>` : ""}
 <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
@@ -388,7 +388,7 @@ function sidebar(d) {
 	const docs = [...d.documents.map((x) => x.name), ...names.filter((n) => !d.documents.some((x) => x.name === n))];
 	const docRow = (n) => {
 		const exists = d.documents.some((x) => x.name === n);
-		const status = n === d.review_document && d.waiting === "human" ? '<span style="color:var(--secondary-text);font-weight:700">to approve</span>' : exists ? "" : '<span class="muted">not yet</span>';
+		const status = n === d.review_document && d.waiting === "human" ? `<span style="color:var(--secondary-text);font-weight:700">${d.human?.kind === "test" ? "to follow" : "to approve"}</span>` : exists ? "" : '<span class="muted">not yet</span>';
 		return `<li style="display:flex;justify-content:space-between;gap:8px">${exists ? `<button type="button" class="linkbtn" data-doc="${esc(n)}">${esc(n)}</button>` : `<span>${esc(n)}</span>`}${status}</li>`;
 	};
 	return `<aside class="col-side">

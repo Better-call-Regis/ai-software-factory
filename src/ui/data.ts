@@ -83,6 +83,8 @@ export interface TaskDetail extends TaskSummary {
 	documents: Document[];
 	/** Document to read at a human step: the one written by the agent step before it. */
 	review_document: string | null;
+	/** What the developer does at a human step: validate a document, or test the feature by hand (a step with goto). */
+	human: { kind: "validation" | "test"; title: string; approve: string } | null;
 	plan_tasks: { id: string; text: string; done: boolean }[];
 	worktrees: WorktreeInfo[];
 	reviews: ReviewInfo[];
@@ -287,6 +289,25 @@ export function taskDetail(
 		specs_rel: main ? relative(main.path, specsDir) : "",
 		documents: docs,
 		review_document: review,
+		human:
+			current.type !== "human"
+				? null
+				: current.goto
+					? {
+							kind: "test",
+							title: "Test the feature",
+							approve: "Everything works",
+						}
+					: (() => {
+							const label = review
+								? `Approve ${review.replace(/\.md$/, "")}`
+								: `Approve ${current.id}`;
+							return {
+								kind: "validation" as const,
+								title: label,
+								approve: label,
+							};
+						})(),
 		plan_tasks: plan ? planTasks(plan.content) : [],
 		worktrees: task.worktrees.map((w) => ({
 			repo: w.repo,

@@ -138,6 +138,25 @@ describe("ui data", () => {
 		expect(detail.goto).toEqual([]);
 	});
 
+	test("the human test is a test to run, not a document to approve", () => {
+		const { home, worktree, moveTo } = j3();
+		writeTree(worktree, { "specs/feat-x/spec.md": SPEC });
+		moveTo("spec-validation");
+		expect(taskDetail(home, "demo", "feat/x")?.human).toEqual({
+			kind: "validation",
+			title: "Approve spec",
+			approve: "Approve spec",
+		});
+		moveTo("human-test");
+		expect(taskDetail(home, "demo", "feat/x")?.human).toEqual({
+			kind: "test",
+			title: "Test the feature",
+			approve: "Everything works",
+		});
+		moveTo("build");
+		expect(taskDetail(home, "demo", "feat/x")?.human).toBeNull();
+	});
+
 	test("the human test offers its goto destinations and the test plan", () => {
 		const { home, worktree, moveTo } = j3();
 		writeTree(worktree, { "specs/feat-x/test-plan.md": "# Test plan\n" });
