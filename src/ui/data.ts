@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { readSignal, type Signal } from "../commands/signal";
 import type { Step } from "../process";
 import { pendingReviewFile, reportsDir } from "../reports";
 import { loadReviews, readVerdict } from "../reviews";
@@ -8,7 +9,8 @@ import { type Loaded, load } from "../task";
 import { compareVersions } from "../update";
 
 /** What a task waits for: the developer at a human step, an agent, or the developer after too many failed reviews. */
-export type Waiting = "human" | "agent" | "blocked" | "done";
+/** claude: Claude asks the developer something in Claude Code, at an agent step. */
+export type Waiting = "human" | "agent" | "blocked" | "done" | "claude";
 
 export interface TaskSummary {
 	project: string;
@@ -19,6 +21,8 @@ export interface TaskSummary {
 	step_index: number;
 	step_count: number;
 	waiting: Waiting;
+	/** What Claude asks in Claude Code, when waiting is "claude". */
+	claude: Signal | null;
 	failed_reviews: number;
 	max_failed_reviews: number;
 	updated_at: string;
@@ -116,6 +120,12 @@ function summary(loaded: Loaded): TaskSummary {
 				: step?.type === "human"
 					? "human"
 					: "agent";
+	const raw =
+		waiting === "agent"
+			? readSignal(loaded.home, task.project, task.branch)
+			: null;
+	// A signal left from another step is stale.
+	const claude = raw && raw.step === task.progress.step ? raw : null;
 	return {
 		project: task.project,
 		branch: task.branch,
@@ -123,7 +133,8 @@ function summary(loaded: Loaded): TaskSummary {
 		step: task.progress.step,
 		step_index: index + 1,
 		step_count: process.steps.length,
-		waiting,
+		waiting: claude ? "claude" : waiting,
+		claude,
 		failed_reviews: task.progress.failed_reviews,
 		max_failed_reviews: config.max_failed_reviews,
 		updated_at: task.updated_at,

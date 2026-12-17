@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import pkg from "../package.json";
+import { signal } from "../src/commands/signal";
 import { saveTask } from "../src/state";
 import { taskDetail, uiState } from "../src/ui/data";
 import { markdown } from "../src/ui/markdown";
@@ -160,6 +161,34 @@ describe("ui data", () => {
 			{ id: "code-review", kind: "agent", state: "fail" },
 		]);
 		expect(detail?.reports.map((r) => r.name)).toEqual(["01-reviews.md"]);
+	});
+
+	test("Claude asking a question at an agent step makes the task wait for the developer", () => {
+		const { home, root } = j3();
+		signal(
+			home,
+			"question",
+			JSON.stringify({
+				cwd: root,
+				tool_input: { questions: [{ question: "Required or optional?" }] },
+			}),
+		);
+		const state = uiState(home, { version: "0.1.2", latest: null, skills: [] });
+		expect(state.tasks[0]?.waiting).toBe("claude");
+		const detail = taskDetail(home, "demo", "feat/x");
+		expect(detail?.claude).toMatchObject({
+			kind: "question",
+			text: "Required or optional?",
+		});
+	});
+
+	test("a signal from an earlier step is ignored", () => {
+		const { home, root, moveTo } = j3();
+		signal(home, "stop", JSON.stringify({ cwd: root }));
+		moveTo("build");
+		const detail = taskDetail(home, "demo", "feat/x");
+		expect(detail?.waiting).toBe("agent");
+		expect(detail?.claude).toBeNull();
 	});
 
 	test("a finished task is done, not waiting for an agent", () => {

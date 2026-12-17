@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { EMBEDDED_SKILLS } from "./embedded";
+import { hooksInstalled } from "./hooks";
 
 export const REPO = "diagngrow/ai-software-factory";
 const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
@@ -30,11 +31,12 @@ export function outdatedSkills(claude: string): string[] {
 		content,
 	}));
 	if (!skills.some((s) => existsSync(s.file))) return [];
-	return skills
+	const outdated = skills
 		.filter(
 			(s) => !existsSync(s.file) || readFileSync(s.file, "utf8") !== s.content,
 		)
 		.map((s) => s.name);
+	return hooksInstalled(claude) ? outdated : [...outdated, "hooks"];
 }
 
 export type LatestFetch = () => string | null;

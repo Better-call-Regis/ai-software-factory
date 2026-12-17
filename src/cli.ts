@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import pkg from "../package.json";
 import { addPreset } from "./commands/add-preset";
@@ -6,6 +7,7 @@ import { approve } from "./commands/approve";
 import { done } from "./commands/done";
 import { feedback } from "./commands/feedback";
 import { init } from "./commands/init";
+import { signal } from "./commands/signal";
 import { start } from "./commands/start";
 import { status } from "./commands/status";
 import { step } from "./commands/step";
@@ -95,7 +97,7 @@ function runInit(ctx: Ctx, project: boolean, reason?: string): number {
 }
 
 /** Commands that print no update notice. */
-const NO_NOTICE = ["--version", "-v", "update", "ui"];
+const NO_NOTICE = ["--version", "-v", "update", "ui", "signal"];
 
 /** Prints the update notice, if any, as the first line of the output. */
 function printUpdateNotice(home: string): void {
@@ -192,6 +194,17 @@ export function main(argv: string[]): number | null {
 						{ skillsOnly: args(rest).values.skills ?? false },
 					),
 				);
+			case "signal": {
+				// Called by the Claude Code hooks: silent, never fails.
+				let input = "";
+				try {
+					input = readFileSync(0, "utf8");
+				} catch {
+					input = "";
+				}
+				signal(ctx.home, rest[0] ?? "", input);
+				return 0;
+			}
 			case "ui":
 				return runUi(ctx.home, rest);
 			case "status":

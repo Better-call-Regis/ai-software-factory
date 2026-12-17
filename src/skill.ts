@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { EMBEDDED_SKILLS } from "./embedded";
+import { installHooks } from "./hooks";
 
 export function claudeDir(
 	env: Record<string, string | undefined> = process.env,
@@ -12,7 +13,8 @@ export function claudeDir(
 export type SkillStatus = "installed" | "updated" | "up to date";
 
 /**
- * Installs factory's skills at Claude Code user level (`<claude>/skills/`):
+ * Installs factory's skills at Claude Code user level (`<claude>/skills/`), and
+ * the hooks that tell factory when Claude waits for the developer:
  * "installed" when none was there, "up to date" when all match, else "updated".
  */
 export function installSkill(claude: string): SkillStatus {
@@ -27,6 +29,8 @@ export function installSkill(claude: string): SkillStatus {
 		mkdirSync(dirname(target), { recursive: true });
 		writeFileSync(target, content);
 	}
+	const hooks = installHooks(claude);
+	if (hooks === "updated") changed++;
 	if (missing === skills.length) return "installed";
 	return missing + changed === 0 ? "up to date" : "updated";
 }

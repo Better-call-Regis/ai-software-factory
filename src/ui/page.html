@@ -159,8 +159,9 @@ const BADGE = {
 	blocked: '<span class="badge b-wait"><span class="dot" style="background:var(--secondary)"></span>Blocked: your call</span>',
 	agent: '<span class="badge b-work"><span class="dot cur" style="background:var(--accent)"></span>Agent working</span>',
 	done: '<span class="badge b-pass">✓ Done</span>',
+	claude: '<span class="badge b-wait"><span class="dot" style="background:var(--secondary)"></span>Claude asks you</span>',
 };
-const LABEL = { human: "Waiting for you", blocked: "Blocked", agent: "Agent working", done: "Done" };
+const LABEL = { human: "Waiting for you", blocked: "Blocked", agent: "Agent working", done: "Done", claude: "Claude asks you" };
 
 // ---------- Data ----------
 async function api(path, body) {
@@ -242,7 +243,9 @@ function renderHeader() {
 // ---------- Home ----------
 function taskCard(t) {
 	const human = t.waiting !== "agent";
-	const text = t.waiting === "blocked"
+	const text = t.waiting === "claude"
+		? `Claude waits for your answer in Claude Code: ${esc(t.claude.text)}`
+		: t.waiting === "blocked"
 		? `${t.failed_reviews} failed reviews in a row: continue or stop.`
 		: human ? `<span class="mono">${esc(t.step)}</span> waits for you.`
 		: `<span class="mono">${esc(t.step)} · ${t.step_index}/${t.step_count}</span> · nothing for you to do yet.`;
@@ -330,17 +333,32 @@ function donePanel(d) {
 <div class="muted">The worktrees stay until you remove them.</div>
 <h3 class="h">Pull requests</h3>${prs}</section>`;
 }
+function claudePanel(d) {
+	const title = d.claude.kind === "question" ? "Claude asks you a question" : d.claude.kind === "notification" ? "Claude needs you" : "Claude waits for your reply";
+	return `<section class="card needs-you" style="padding:24px;display:flex;flex-wrap:wrap;gap:24px;align-items:center" aria-labelledby="ask">
+${STICK(56, 74)}
+<div style="flex:1 1 420px;display:flex;flex-direction:column;gap:8px">
+<div class="over" style="color:var(--secondary-text)">In Claude Code · ${ago(d.claude.at)}</div>
+<h2 id="ask" class="h">${title}</h2>
+<blockquote style="margin:0;padding:12px 16px;background:var(--secondary-tint);border-radius:12px;color:var(--ink);font-size:16px">${esc(d.claude.text)}</blockquote>
+<div class="muted">Answer in Claude Code, in the session that runs this task. This panel goes back to normal once you have answered.</div>
+</div></section>`;
+}
+function specNotice(d) {
+	if (d.current.target !== "spec" || d.waiting === "claude") return "";
+	return `<div class="alert alert-info" role="note"><strong>Stay close to Claude Code.</strong> While it writes the spec, Claude may ask you questions about the request. This page turns orange when it waits for your answer.</div>`;
+}
 function workingPanel(d) {
 	const done = d.plan_tasks.filter((t) => t.done).length;
 	const files = d.worktrees.reduce((n, w) => n + w.files, 0);
 	const added = d.worktrees.reduce((n, w) => n + w.added, 0);
 	const removed = d.worktrees.reduce((n, w) => n + w.removed, 0);
 	const what = d.current.type === "reviews" ? "reviews running" : d.current.type === "script" ? `running ${d.current.target}` : `${d.current.target} at work`;
-	let html = `<section class="card" style="overflow:clip" aria-label="Current step">
+	let html = `${specNotice(d)}<section class="card" style="overflow:clip" aria-label="Current step">
 <div class="running"><div style="display:flex;flex-direction:column;gap:6px">
 <div class="prompt">&gt; ${esc(what)}<span class="cur">_</span></div>
 <h2 class="h">Step ${esc(d.step)}</h2>
-<div style="font-size:15px;color:#d6f6e7">Nothing for you to do: Claude Code runs this step. This page follows the plan and the worktrees as they change.</div></div>
+<div style="font-size:15px;color:#d6f6e7">${d.waiting === "claude" ? "Claude is paused until you answer it in Claude Code." : "Nothing for you to do: Claude Code runs this step. This page follows the plan and the worktrees as they change."}</div></div>
 <div style="text-align:right"><div class="stat">${duration(d.step_since)}</div><div class="stat-label">on this step</div></div></div>`;
 	if (d.current.type === "reviews") {
 		const state = { pass: '<span class="badge b-pass">✓ pass</span>', fail: '<span class="badge b-fail">✗ fail</span>', pending: '<span class="badge b-work"><span class="dot cur" style="background:var(--accent)"></span>running</span>', "at-done": '<span class="badge b-neutral">runs at factory done</span>' };
@@ -382,7 +400,7 @@ ${d.reports.length ? `<section class="card side" aria-labelledby="rep"><h2 id="r
 </aside>`;
 }
 function renderTask(d) {
-	const main = d.waiting === "done" ? donePanel(d) : d.waiting === "human" ? humanPanel(d) : d.waiting === "blocked" ? blockedPanel(d) : workingPanel(d);
+	const main = d.waiting === "done" ? donePanel(d) : d.waiting === "human" ? humanPanel(d) : d.waiting === "blocked" ? blockedPanel(d) : d.waiting === "claude" ? claudePanel(d) + workingPanel(d) : workingPanel(d);
 	return `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px">
 <div style="display:flex;flex-direction:column;gap:8px"><div class="mono muted">${esc(d.project)} / ${esc(d.branch)}</div>
 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:16px"><h1 class="h">${esc(d.request)}</h1>${BADGE[d.waiting]}</div></div>

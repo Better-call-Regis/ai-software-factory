@@ -76,6 +76,8 @@ factory ui
 
 Opens a dashboard in your browser, served on `127.0.0.1:4317` and nowhere else. Pick a project and a task in the two lists at the top to follow it step by step: the document to approve, the plan tasks ticked by the builder, the changes in each worktree, the reviewers' verdicts and the history. A panel blinks orange when a task waits for you; approve or send feedback from the page, and Claude picks the task up at its next `factory step`. The header says whether an update is available and has a button to check again. `--port <n>` picks another port, `--no-open` does not open the browser.
 
+Claude may also ask you something in Claude Code in the middle of a step, for example a question about the request while it writes the spec. factory adds hooks to your Claude Code settings (`~/.claude/settings.json`) that run `factory signal` when Claude asks a question, needs a permission or ends its turn, and again when you answer. The dashboard then shows Claude's question in an orange panel; answer it in Claude Code. The hooks do nothing outside a factory task.
+
 ## The default process
 
 | Step              | Type    | What happens                                                             |
@@ -160,6 +162,8 @@ A git preset is cloned into `~/.factory/presets/<name>`; adding it again pulls t
 | `~/.factory/presets/`                      | Presets added from git                |
 | `~/.claude/skills/factory/`                | The Claude Code skill                 |
 | `~/.claude/skills/factory-spec-format/`    | The default spec format               |
+| `~/.claude/settings.json`                  | Hooks that run `factory signal`       |
+| `~/.factory/signals/`                      | What Claude waits for, per task       |
 
 Set `FACTORY_HOME` to move `~/.factory`.
 
@@ -171,7 +175,7 @@ When a new release or newer skills are out, every `factory` command says so on i
 factory update
 ```
 
-It downloads the latest release with the GitHub CLI, checks it, replaces the binary and updates the skills. factory checks for a new release at most once a day; set `FACTORY_UPDATE_CHECK=off` to turn the check off.
+It downloads the latest release with the GitHub CLI, checks it, replaces the binary and updates the skills and the hooks. factory checks for a new release at most once a day; set `FACTORY_UPDATE_CHECK=off` to turn the check off.
 
 To uninstall:
 
@@ -182,6 +186,8 @@ rm ~/.local/bin/factory
 ```bash
 rm -rf ~/.claude/skills/factory ~/.claude/skills/factory-spec-format ~/.factory
 ```
+
+Then remove the hooks whose command starts with `factory signal` from `~/.claude/settings.json`.
 
 The second command also deletes open tasks and their worktrees: remove worktrees first with `git worktree prune` in your repos if you remove `~/.factory` while tasks are open.
 
