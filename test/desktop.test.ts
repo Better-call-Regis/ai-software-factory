@@ -54,7 +54,7 @@ describe("desktop release", () => {
 			"v0.2.0",
 			"/repo/dist/ai-factory-darwin-arm64.zip",
 			"--repo",
-			"diagngrow/ai-software-factory",
+			"Better-call-Regis/ai-software-factory",
 			"--clobber",
 		]);
 	});

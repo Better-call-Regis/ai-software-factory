@@ -12,4 +12,4 @@ You open one pull request per changed repo, to the config's base branch, with yo
 - When done, pass the PR URLs to factory done.
 - End each description with this line, in place of the usual Claude Code attribution line, never in addition to it:
 
-  🤖 Generated with [Claude Code](https://claude.com/claude-code) and [Local Software Factory](https://github.com/diagngrow/ai-software-factory)
+  🤖 Generated with [Claude Code](https://claude.com/claude-code) and [Local Software Factory](https://github.com/Better-call-Regis/ai-software-factory)

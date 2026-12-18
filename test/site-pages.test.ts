@@ -143,10 +143,10 @@ describe("readmeDocs", () => {
 		expect(docs.html).not.toContain("Intro.");
 		expect(docs.html).toContain('id="install"');
 		expect(docs.html).toContain(
-			'href="https://github.com/diagngrow/ai-software-factory/blob/main/install.sh"',
+			'href="https://github.com/Better-call-Regis/ai-software-factory/blob/main/install.sh"',
 		);
 		expect(docs.html).toContain(
-			'href="https://github.com/diagngrow/ai-software-factory/tree/main/workflows/default/"',
+			'href="https://github.com/Better-call-Regis/ai-software-factory/tree/main/workflows/default/"',
 		);
 		expect(docs.html).toContain('href="#use"');
 	});
@@ -227,7 +227,7 @@ describe("buildSite", () => {
 		expect(home).toContain('href="site.css"');
 		expect(home).toContain("│ spec ");
 		expect(home).toContain(
-			"gh release download --repo diagngrow/ai-software-factory --pattern install.sh --output - | sh",
+			"gh release download --repo Better-call-Regis/ai-software-factory --pattern install.sh --output - | sh",
 		);
 		const market = readFileSync(join(out, "marketplace/index.html"), "utf8");
 		expect(market).toContain('href="../site.css"');

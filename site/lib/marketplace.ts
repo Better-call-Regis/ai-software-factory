@@ -91,8 +91,8 @@ export function defaultEntry(dir: string): WorkflowEntry {
 		: 0;
 	return entryFrom(parseProcess(readFileSync(file, "utf8"), file), {
 		title: "default",
-		repo: "diagngrow/ai-software-factory",
-		url: "https://github.com/diagngrow/ai-software-factory/tree/main/workflows/default",
+		repo: "Better-call-Regis/ai-software-factory",
+		url: "https://github.com/Better-call-Regis/ai-software-factory/tree/main/workflows/default",
 		description:
 			"The workflow factory ships with: spec and plan you approve, tests first, your checks and /code-review, a test by hand, one PR per repo.",
 		stars: 0,

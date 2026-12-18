@@ -11,7 +11,7 @@ Open source (Apache-2.0), by Diag n'Grow.
 You need the [GitHub CLI](https://cli.github.com), signed in (`gh auth login`) with access to this repo. On macOS or Linux, run:
 
 ```bash
-gh release download --repo diagngrow/ai-software-factory --pattern install.sh --output - | sh
+gh release download --repo Better-call-Regis/ai-software-factory --pattern install.sh --output - | sh
 ```
 
 The script installs the `factory` CLI in `~/.local/bin`, the Claude Code skills and the [AI Factory desktop app](#desktop-app): `~/Applications/AI Factory.app` on macOS, an AppImage in `~/.local/share/ai-factory/` with an entry in the applications menu on Linux. It needs no admin rights. Make sure `~/.local/bin` is in your `PATH` (the script says so if it is not), then set up your project from its main repo:
@@ -24,10 +24,10 @@ In a terminal, `factory --init` opens a Claude Code session that walks you throu
 
 ### Install by hand
 
-Download the binary for your platform from the [releases](https://github.com/diagngrow/ai-software-factory/releases): `factory-darwin-arm64` (Apple Silicon), `factory-darwin-x64` (Intel Mac), `factory-linux-x64` or `factory-linux-arm64`. With the GitHub CLI:
+Download the binary for your platform from the [releases](https://github.com/Better-call-Regis/ai-software-factory/releases): `factory-darwin-arm64` (Apple Silicon), `factory-darwin-x64` (Intel Mac), `factory-linux-x64` or `factory-linux-arm64`. With the GitHub CLI:
 
 ```bash
-gh release download --repo diagngrow/ai-software-factory --pattern 'factory-darwin-arm64' --dir /tmp/factory-install
+gh release download --repo Better-call-Regis/ai-software-factory --pattern 'factory-darwin-arm64' --dir /tmp/factory-install
 ```
 
 ```bash

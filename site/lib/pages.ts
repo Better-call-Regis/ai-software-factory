@@ -2,9 +2,9 @@ import type { Post } from "./content";
 import type { WorkflowEntry } from "./marketplace";
 
 export const INSTALL =
-	"gh release download --repo diagngrow/ai-software-factory --pattern install.sh --output - | sh";
+	"gh release download --repo Better-call-Regis/ai-software-factory --pattern install.sh --output - | sh";
 const PUBLISH = "/factory-process publish my workflow to the marketplace";
-const REPO = "https://github.com/diagngrow/ai-software-factory";
+const REPO = "https://github.com/Better-call-Regis/ai-software-factory";
 
 export function escapeHtml(text: string): string {
 	return text

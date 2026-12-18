@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { EMBEDDED_SKILLS } from "./embedded";
 import { hooksInstalled } from "./hooks";
 
-export const REPO = "diagngrow/ai-software-factory";
+export const REPO = "Better-call-Regis/ai-software-factory";
 const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
 /** A failed check (offline, no GitHub CLI) is asked again sooner. */
 const RETRY_FAILED_MS = 60 * 60 * 1000;

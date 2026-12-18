@@ -118,7 +118,7 @@ describe("default workflow", () => {
 		const workflow = resolveWorkflow(null, "/project", home);
 		const pr = await Bun.file(workflow.agents.pr as string).text();
 		expect(pr).toContain(
-			"🤖 Generated with [Claude Code](https://claude.com/claude-code) and [Local Software Factory](https://github.com/diagngrow/ai-software-factory)",
+			"🤖 Generated with [Claude Code](https://claude.com/claude-code) and [Local Software Factory](https://github.com/Better-call-Regis/ai-software-factory)",
 		);
 	});
 

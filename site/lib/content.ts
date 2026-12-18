@@ -1,4 +1,4 @@
-const REPO = "https://github.com/diagngrow/ai-software-factory";
+const REPO = "https://github.com/Better-call-Regis/ai-software-factory";
 
 export interface Post {
 	slug: string;

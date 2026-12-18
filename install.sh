@@ -1,10 +1,10 @@
 #!/bin/sh
 # Installs the factory CLI in ~/.local/bin and the AI Factory desktop app,
 # from the latest GitHub release. Needs the GitHub CLI, signed in.
-#   gh release download --repo diagngrow/ai-software-factory --pattern install.sh --output - | sh
+#   gh release download --repo Better-call-Regis/ai-software-factory --pattern install.sh --output - | sh
 set -eu
 
-REPO=diagngrow/ai-software-factory
+REPO=Better-call-Regis/ai-software-factory
 BIN="$HOME/.local/bin"
 
 fail() {

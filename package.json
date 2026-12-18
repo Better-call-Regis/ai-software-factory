@@ -27,6 +27,6 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "git+ssh://git@github.com/diagngrow/ai-software-factory.git"
+		"url": "git+ssh://git@github.com/Better-call-Regis/ai-software-factory.git"
 	}
 }
