@@ -34,6 +34,8 @@ export function coloredGraph(
 		.join("\n");
 }
 
+const AUTHOR = "Diag n'Grow";
+
 type Section = "home" | "docs" | "marketplace" | "blog";
 
 /** A full page. `root` leads from the page's folder to the site root: "", "../"… */
@@ -44,6 +46,8 @@ export function layout(p: {
 	current: Section;
 	hero?: string;
 	body: string;
+	/** Structured data for search and answer engines, as JSON-LD. */
+	jsonLd?: object;
 }): string {
 	const link = (href: string, label: string, section: Section) =>
 		`<a href="${p.root}${href}"${p.current === section ? ' aria-current="page"' : ""}>${label}</a>`;
@@ -59,7 +63,7 @@ export function layout(p: {
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="${p.root}site.css">
 <script src="${p.root}site.js" defer></script>
-</head>
+${p.jsonLd ? `<script type="application/ld+json">${JSON.stringify(p.jsonLd).replace(/</g, "\\u003c")}</script>\n` : ""}</head>
 <body>
 <div class="top">
 <nav class="nav">
@@ -441,5 +445,14 @@ export function blogPostPage(post: Post, html: string): string {
 		current: "blog",
 		hero,
 		body: `<div class="wrap narrow"><article class="prose">${html}</article></div>`,
+		jsonLd: {
+			"@context": "https://schema.org",
+			"@type": "Article",
+			headline: post.title,
+			description: post.summary,
+			datePublished: post.date,
+			author: { "@type": "Organization", name: AUTHOR },
+			publisher: { "@type": "Organization", name: AUTHOR },
+		},
 	});
 }

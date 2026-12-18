@@ -5,6 +5,7 @@ import { buildSite } from "../site/build";
 import { blogPost, parsePost, readmeDocs } from "../site/lib/content";
 import type { WorkflowEntry } from "../site/lib/marketplace";
 import {
+	blogPostPage,
 	coloredGraph,
 	escapeHtml,
 	homePage,
@@ -153,6 +154,29 @@ describe("blog posts", () => {
 		expect(post.date).toBe("2026-12-18");
 		expect(post.summary).toBe("One word for one thing.");
 		expect(blogPost(post)).toContain("<strong>text</strong>");
+	});
+
+	test("carry their Article structured data", () => {
+		const post = parsePost(
+			"why.md",
+			"---\ntitle: Why </script> factory\ndate: 2026-12-18\nsummary: Short.\n---\n\nBody.\n",
+		);
+		const html = blogPostPage(post, blogPost(post));
+		const match = html.match(
+			/<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
+		);
+		expect(match).not.toBeNull();
+		const data = JSON.parse(match?.[1] ?? "{}");
+		expect(data).toMatchObject({
+			"@context": "https://schema.org",
+			"@type": "Article",
+			headline: "Why </script> factory",
+			description: "Short.",
+			datePublished: "2026-12-18",
+			author: { "@type": "Organization", name: "Diag n'Grow" },
+			publisher: { "@type": "Organization", name: "Diag n'Grow" },
+		});
+		expect(html.indexOf("ld+json")).toBeLessThan(html.indexOf("</head>"));
 	});
 
 	test("refuse a post without a title or a date", () => {
