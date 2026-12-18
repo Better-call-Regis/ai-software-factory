@@ -1,6 +1,6 @@
 ---
 name: factory-process
-description: Builds or changes a factory process with the developer, one step at a time, asking questions and drawing the whole process after each step. Use when the developer types /factory-process, or asks to create, design or change a factory process, preset, step or review list.
+description: Builds or changes a factory process with the developer, one step at a time, asking questions and drawing the whole process after each step, and publishes it to the workflow marketplace. Use when the developer types /factory-process, asks to create, design or change a factory process, workflow, preset, step or review list, or asks to publish or share a workflow.
 ---
 
 # Build a factory process
@@ -110,3 +110,19 @@ A preset without `reviews.yaml` uses the default preset's.
 2. Run `factory add-preset <folder>`. It checks every file of the preset and selects it in `.factory/config.yaml`. If it fails, fix the file it names and run it again.
 3. Run `factory graph` with no argument: its header now gives the new preset. Show the drawing.
 4. Tell the developer to commit the preset folder and `.factory/config.yaml`, so the team works with the same process.
+
+## 4. Publish to the workflow marketplace
+
+When the developer asks to publish or share their workflow (for example `/factory-process publish my workflow to the marketplace`), go straight to this part. The marketplace on the factory website lists every public GitHub repo that has the topic `software-factory-workflow` and a `process.yaml` that factory can read at its root. It refreshes twice a day.
+
+1. **Which preset.** Run `factory graph` with no argument: its header gives the project's `preset` and `process` file. Ask whether to publish that one or another folder. The default preset is already listed: there is nothing to publish if the project uses it.
+2. **Check it.** Run `factory graph <folder>/process.yaml` and show the drawing. Read every file of the preset (`process.yaml`, `reviews.yaml`, `agents/*.md`) and list for the developer anything that should not be public: names of customers, people or internal systems, hostnames, paths of their machine, secrets. Fix them only with the developer's agreement.
+3. **Where.** Run `gh auth status`; if the GitHub CLI is missing or not signed in, tell the developer to install it or run `gh auth login`, and stop. Ask for the owner (their account or an organization) and the repo name; propose `factory-workflow-<name>`. If the preset already lives in a git repo of its own, publish that repo instead of creating one.
+4. **Prepare the repo.** In a new folder outside the project, put the preset's files at the root, as they are. Add:
+   - `README.md`: what the workflow does and for whom, in two or three sentences; the drawing of `factory graph process.yaml` in a code block; how to add it: `factory add-preset https://github.com/<owner>/<name>.git`.
+   - `LICENSE`: ask which licence; propose Apache-2.0.
+   Show the developer the list of files and the README.
+5. **Ask before going public.** Say that the repo will be public and that anyone can read it, then ask for a clear yes. Without it, stop and leave the folder where it is.
+6. **Publish.** In that folder: `git init`, commit, then `gh repo create <owner>/<name> --public --source . --push --description "<one line>"`, then `gh repo edit <owner>/<name> --add-topic software-factory-workflow`.
+7. **Check it.** Run `factory add-preset https://github.com/<owner>/<name>.git` from a temporary folder outside the project, so the project's preset does not change. If it fails, fix the file it names, push, and run it again.
+8. Tell the developer the repo URL, that the workflow appears on the marketplace at its next refresh (within 12 hours), and that pushing to the repo updates it.
