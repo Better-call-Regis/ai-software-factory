@@ -30,9 +30,17 @@ export function status(config: Config | null, home: string): string {
 
 	const reviews = (failed: number) =>
 		config ? `${failed}/${config.max_failed_reviews}` : `${failed}`;
-	const columns = ["Branch", "Step", "Status", "Failed reviews", "Title"];
+	const columns = [
+		"Branch",
+		"Workflow",
+		"Step",
+		"Status",
+		"Failed reviews",
+		"Title",
+	];
 	const rows = tasks.map((t) => [
 		t.branch,
+		t.workflow,
 		t.progress.step,
 		STATUS_LABEL[t.progress.status],
 		reviews(t.progress.failed_reviews),

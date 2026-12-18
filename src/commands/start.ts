@@ -31,6 +31,7 @@ export function start(
 	request: string,
 	branch: string | undefined,
 	title?: string,
+	workflowName?: string,
 ): string {
 	if (request.trim() === "") throw new TaskError("the request is empty");
 	if (!branch)
@@ -68,7 +69,13 @@ export function start(
 		if (branchExists(r.abs, branch))
 			throw new TaskError(`branch ${branch} already exists in ${r.name}`);
 	}
-	const workflow = resolveWorkflow(config.workflow, config.root, ctx.home);
+	if (workflowName !== undefined && workflowName.trim() === "")
+		throw new TaskError("the workflow name is empty: --workflow <name>");
+	const workflow = resolveWorkflow(
+		workflowName ?? config.workflow,
+		config.root,
+		ctx.home,
+	);
 	const process = loadProcess(workflow);
 
 	const taskDir = join(
@@ -88,6 +95,7 @@ export function start(
 		request: request.trim(),
 		...(checked ? { title: checked } : {}),
 		workflow: workflow.name,
+		...(workflowName ? { workflow_ref: workflowName } : {}),
 		progress: firstStep(process),
 		task_dir: taskDir,
 		worktrees,

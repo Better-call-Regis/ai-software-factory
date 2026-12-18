@@ -36,9 +36,11 @@ export class WorkflowError extends Error {
 }
 
 /**
- * Resolves the config's workflow. `value` is a path (relative to the main repo)
- * or the name of a workflow added with add-workflow, stored in
- * `<home>/workflows/<name>`. Any file missing from it comes from the default workflow.
+ * Resolves a workflow: the config's, or the one chosen for a task. `value` is a path
+ * (relative to the main repo), `default`, or the name of a workflow added with
+ * add-workflow, stored in `<home>/workflows/<name>`; a git workflow also answers to its
+ * name without the `factory-` or `factory-workflow-` prefix. Any file missing from it
+ * comes from the default workflow.
  */
 export function resolveWorkflow(
 	value: string | null,
@@ -49,17 +51,45 @@ export function resolveWorkflow(
 
 	const isPath =
 		isAbsolute(value) || value.startsWith(".") || value.includes("/");
-	const dir = isPath
-		? resolve(projectRoot, value)
-		: join(home, "workflows", value);
-	if (!existsSync(dir) || !statSync(dir).isDirectory()) {
-		throw new WorkflowError(
-			isPath
-				? `workflow not found: ${value} (looked in ${dir})`
-				: `workflow not found: ${value}. Add it with factory add-workflow, or give a path.`,
-		);
+	if (isPath) {
+		const dir = resolve(projectRoot, value);
+		if (!isDir(dir))
+			throw new WorkflowError(
+				`workflow not found: ${value} (looked in ${dir})`,
+			);
+		return load(basename(dir), dir);
 	}
-	return load(basename(dir), dir);
+
+	const root = join(home, "workflows");
+	const installed = installedWorkflows(home);
+	const name = installed.includes(value)
+		? value
+		: installed.find((n) => shortName(n) === value);
+	if (name) return load(name, join(root, name));
+	if (value === "default") return load("default", DEFAULT_WORKFLOW_DIR);
+	throw new WorkflowError(
+		`workflow not found: ${value} (looked in ${root}). Installed: ${
+			installed.length > 0 ? `${installed.join(", ")}.` : "none."
+		} Add one with factory add-workflow <folder or git URL>, or give a path.`,
+	);
+}
+
+/** Workflows added with add-workflow: the folders of `<home>/workflows`, sorted. */
+export function installedWorkflows(home: string): string[] {
+	const root = join(home, "workflows");
+	if (!existsSync(root)) return [];
+	return readdirSync(root)
+		.filter((name) => isDir(join(root, name)))
+		.sort();
+}
+
+/** A git workflow's name without the factory prefixes, as the marketplace shows it. */
+function shortName(name: string): string {
+	return name.replace(/^factory-(workflow-)?(?=.)/, "");
+}
+
+function isDir(path: string): boolean {
+	return existsSync(path) && statSync(path).isDirectory();
 }
 
 function load(name: string, dir: string): Workflow {

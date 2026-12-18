@@ -57,7 +57,7 @@ describe("task title", () => {
 			request: LONG,
 		});
 		expect(status(loadConfig(root), home)).toContain(
-			"| feat/audit-tools | spec | in progress | 0/15 | MCP audit tools |",
+			"| feat/audit-tools | default | spec | in progress | 0/15 | MCP audit tools |",
 		);
 	});
 });

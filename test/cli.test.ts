@@ -87,10 +87,10 @@ describe("factory status", () => {
 		expect(r.out).toContain("tasks: 2\n");
 		expect(r.out).toContain(
 			[
-				"| Branch | Step | Status | Failed reviews | Title |",
-				"| --- | --- | --- | --- | --- |",
-				"| feat/b | build | blocked: the developer decides whether to continue | 10/10 | request feat/b |",
-				"| feat/a | build | in progress | 3/10 | request feat/a |",
+				"| Branch | Workflow | Step | Status | Failed reviews | Title |",
+				"| --- | --- | --- | --- | --- | --- |",
+				"| feat/b | default | build | blocked: the developer decides whether to continue | 10/10 | request feat/b |",
+				"| feat/a | default | build | in progress | 3/10 | request feat/a |",
 			].join("\n"),
 		);
 	});
@@ -103,7 +103,7 @@ describe("factory status", () => {
 		expect(r.code).toBe(0);
 		expect(r.out).toContain("project: null\n");
 		expect(r.out).toContain("| Project | Branch |");
-		expect(r.out).toContain("| autre | feat/d | spec |");
+		expect(r.out).toContain("| autre | feat/d | default | spec |");
 	});
 
 	test("an invalid config gives a readable error and exit code 1", () => {
@@ -146,6 +146,47 @@ describe("factory", () => {
 		expect(d.code).toBe(0);
 		expect(d.out).toContain("step: doc\n");
 		expect(d.out).toContain("last_step: build\n");
+	});
+
+	test("start --workflow runs the task with that installed workflow, and every later step follows it", () => {
+		const { root, home } = demoProject();
+		writeTree(home, {
+			"workflows/audit-by-someone/process.yaml":
+				"steps:\n  - id: audit\n    agent: spec\n  - id: report\n    agent: pr\n",
+			"workflows/team/process.yaml": "steps:\n  - id: draft\n    agent: spec\n",
+		});
+		const s = run(
+			[
+				"start",
+				"audit the API",
+				"--branch",
+				"audit/api",
+				"--workflow",
+				"audit-by-someone",
+			],
+			root,
+			home,
+		);
+		expect(s.err).toBe("");
+		expect(s.out).toContain("step: audit\n");
+		const d = run(["done"], root, home);
+		expect(d.out).toContain("step: report\n");
+		const st = run(["status"], root, home);
+		expect(st.out).toContain("| audit/api | audit-by-someone | report |");
+	});
+
+	test("start --workflow with an unknown name lists the installed workflows, exit code 1", () => {
+		const { root, home } = demoProject();
+		writeTree(home, { "workflows/team/process.yaml": "steps: []\n" });
+		const r = run(
+			["start", "request", "--branch", "feat/x", "--workflow", "audit"],
+			root,
+			home,
+		);
+		expect(r.code).toBe(1);
+		expect(r.err).toContain(
+			`workflow not found: audit (looked in ${join(home, "workflows")}). Installed: team.`,
+		);
 	});
 
 	test("start keeps the --title", () => {

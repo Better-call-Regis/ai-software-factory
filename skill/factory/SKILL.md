@@ -1,6 +1,6 @@
 ---
 name: factory
-description: Takes a feature request through the factory process, from spec to PR, by following the `factory` CLI. Use when the developer types /factory followed by a request in quotes, or /factory init, asks to set up a project for factory, or to resume a factory task.
+description: Takes a feature request through the factory process, from spec to PR, by following the `factory` CLI. Use when the developer types /factory followed by a request in quotes, /factory workflow followed by a workflow name and a request, or /factory init, asks to set up a project for factory, or to resume a factory task.
 ---
 
 # factory
@@ -16,6 +16,10 @@ Run `factory --init` (or `factory --init --project` if the developer wants the c
 1. Pick a short branch name from the request: `feat/<topic>` for a feature, `fix/<topic>` for a fix (lowercase, hyphens).
 2. Run `factory start "<request>" --branch <name> --title "<title>"` from the project's repo. Pass the request as the developer wrote it. Choose the title yourself: a few words that sum up the request, in the request's language, on one line, 80 characters at most (for example "MCP tools for audits"). The dashboard shows it in place of the full request.
 3. If the CLI returns `type: init`, the project has no config yet: do the init first, then run `factory start` again.
+
+## Start a task with another workflow: `/factory workflow <name> "<request>"`
+
+Same as above, with `--workflow <name>` added: `factory start "<request>" --branch <name> --title "<title>" --workflow <workflow name>`. The task runs that installed workflow (for example an audit workflow from the marketplace) instead of the project's, to the end; the following steps need nothing more. If the CLI answers `workflow not found`, show the developer the installed workflows it lists and ask which one they meant, or whether to add it with `factory add-workflow <git URL>`.
 
 ## The loop
 

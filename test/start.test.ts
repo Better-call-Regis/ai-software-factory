@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { start } from "../src/commands/start";
 import { readTask } from "../src/state";
+import { load } from "../src/task";
 import { demoProject, git, tmp, writeTree } from "./helpers";
 
 describe("factory start", () => {
@@ -82,5 +83,63 @@ describe("factory start", () => {
 		);
 		expect(readTask(home, "demo", "feat/a")).toBeNull();
 		expect(existsSync(join(home, "worktrees/demo/feat/a"))).toBe(false);
+	});
+
+	describe("--workflow", () => {
+		const AUDIT =
+			"steps:\n  - id: audit\n    agent: spec\n  - id: pr\n    agent: pr\n";
+		const TEAM = "steps:\n  - id: draft\n    agent: spec\n";
+
+		function installed() {
+			const project = demoProject({
+				".factory/config.yaml": "workflow: team\n",
+			});
+			writeTree(project.home, {
+				"workflows/team/process.yaml": TEAM,
+				"workflows/audit-by-someone/process.yaml": AUDIT,
+			});
+			return project;
+		}
+
+		test("runs the task with the chosen installed workflow, not the config's", () => {
+			const { root, home } = installed();
+			const out = start(
+				{ cwd: root, home },
+				"audit the API",
+				"audit/api",
+				undefined,
+				"audit-by-someone",
+			);
+			expect(out).toContain("step: audit\n");
+			const task = readTask(home, "demo", "audit/api");
+			expect(task).toMatchObject({
+				workflow: "audit-by-someone",
+				workflow_ref: "audit-by-someone",
+				progress: { step: "audit" },
+			});
+			const loaded = load(task as NonNullable<typeof task>, home);
+			expect(loaded.workflow.name).toBe("audit-by-someone");
+			expect(loaded.process.steps.map((s) => s.id)).toEqual(["audit", "pr"]);
+		});
+
+		test("without it, the task follows the config's workflow", () => {
+			const { root, home } = installed();
+			start({ cwd: root, home }, "request", "feat/a");
+			const task = readTask(home, "demo", "feat/a");
+			expect(task?.workflow).toBe("team");
+			expect(task?.workflow_ref).toBeUndefined();
+			expect(task?.progress.step).toBe("draft");
+		});
+
+		test("an unknown workflow names where it looked and the installed ones, and creates nothing", () => {
+			const { root, home } = installed();
+			expect(() =>
+				start({ cwd: root, home }, "request", "feat/a", undefined, "nope"),
+			).toThrow(
+				`workflow not found: nope (looked in ${join(home, "workflows")}). Installed: audit-by-someone, team.`,
+			);
+			expect(readTask(home, "demo", "feat/a")).toBeNull();
+			expect(git(root, "branch", "--list", "feat/a")).toBe("");
+		});
 	});
 });

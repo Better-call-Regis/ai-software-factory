@@ -39,7 +39,13 @@ export interface Task {
 	request: string;
 	/** Short title chosen by the agent at start; absent on older tasks. */
 	title?: string;
+	/** Name of the workflow the task started with. */
 	workflow: string;
+	/**
+	 * Workflow chosen with `factory start --workflow`: the task keeps it to the end.
+	 * Absent: the task follows the project's workflow.
+	 */
+	workflow_ref?: string;
 	progress: Progress;
 	/** Task folder: one worktree per repo of the stack. */
 	task_dir: string;

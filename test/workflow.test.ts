@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { advance, parseProcess, returnTo } from "../src/process";
 import {
 	DEFAULT_WORKFLOW_DIR,
+	installedWorkflows,
 	resolveWorkflow,
 	WorkflowError,
 } from "../src/workflow";
@@ -59,6 +60,51 @@ describe("resolveWorkflow", () => {
 		expect(() => resolveWorkflow("unknown", "/project", home)).toThrow(
 			/workflow not found: unknown/,
 		);
+	});
+
+	test("a missing name says where it looked and lists the installed workflows", () => {
+		const own = tmp();
+		writeTree(own, {
+			"workflows/team/process.yaml": "steps: []\n",
+			"workflows/audit-by-someone/process.yaml": "steps: []\n",
+		});
+		expect(() => resolveWorkflow("absent", "/project", own)).toThrow(
+			`workflow not found: absent (looked in ${join(own, "workflows")}). Installed: audit-by-someone, team.`,
+		);
+	});
+
+	test("a missing name with nothing installed says so", () => {
+		expect(() => resolveWorkflow("absent", "/project", tmp())).toThrow(
+			/Installed: none\. Add one with factory add-workflow/,
+		);
+	});
+
+	test("default names the default workflow", () => {
+		const workflow = resolveWorkflow("default", "/project", tmp());
+		expect(workflow.name).toBe("default");
+		expect(workflow.dir).toBe(DEFAULT_WORKFLOW_DIR);
+	});
+
+	test("a name also matches a git workflow by its marketplace name, without the factory prefix", () => {
+		const own = tmp();
+		writeTree(own, {
+			"workflows/factory-workflow-audit/process.yaml": "steps: []\n",
+		});
+		const workflow = resolveWorkflow("audit", "/project", own);
+		expect(workflow.dir).toBe(join(own, "workflows/factory-workflow-audit"));
+	});
+});
+
+describe("installedWorkflows", () => {
+	test("lists the folders of <home>/workflows, sorted", () => {
+		const own = tmp();
+		writeTree(own, {
+			"workflows/b/process.yaml": "",
+			"workflows/a/reviews.yaml": "",
+			"workflows/stray.txt": "",
+		});
+		expect(installedWorkflows(own)).toEqual(["a", "b"]);
+		expect(installedWorkflows(tmp())).toEqual([]);
 	});
 });
 

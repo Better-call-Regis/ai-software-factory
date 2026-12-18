@@ -80,6 +80,10 @@ export function resolveTask(ctx: Ctx, branch?: string): Loaded {
 
 export function load(task: Task, home: string): Loaded {
 	const config = requireConfig(task.project_root);
-	const workflow = resolveWorkflow(config.workflow, config.root, home);
+	const workflow = resolveWorkflow(
+		task.workflow_ref ?? config.workflow,
+		config.root,
+		home,
+	);
 	return { home, task, config, workflow, process: loadProcess(workflow) };
 }

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import pkg from "../package.json";
 import { signal } from "../src/commands/signal";
+import { start } from "../src/commands/start";
 import { projectDir } from "../src/cost";
 import { createTask, saveTask } from "../src/state";
 import { pastTasks, taskDetail, uiState } from "../src/ui/data";
@@ -96,6 +97,25 @@ describe("ui data", () => {
 			skills: ["factory"],
 		});
 		expect(state.update.available).toBe(true);
+	});
+
+	test("task detail: the workflow is the one the task started with", () => {
+		const { home, root } = j3();
+		writeTree(home, {
+			"workflows/audit-by-someone/process.yaml":
+				"steps:\n  - id: audit\n    agent: spec\n",
+		});
+		start(
+			{ cwd: root, home },
+			"audit the API",
+			"audit/api",
+			undefined,
+			"audit-by-someone",
+		);
+		expect(taskDetail(home, "demo", "audit/api")?.workflow).toBe(
+			"audit-by-someone",
+		);
+		expect(taskDetail(home, "demo", "feat/x")?.workflow).toBe("p");
 	});
 
 	test("task detail: steps, the document to approve, plan tasks and worktree changes", () => {
