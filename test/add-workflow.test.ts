@@ -19,15 +19,6 @@ describe("setWorkflowInConfig", () => {
 		);
 	});
 
-	test("replaces an old preset line with a workflow line", () => {
-		const dir = tmp();
-		writeTree(dir, { "c.yaml": "base_branch: main\npreset: ./old\n" });
-		setWorkflowInConfig(join(dir, "c.yaml"), "team");
-		expect(readFileSync(join(dir, "c.yaml"), "utf8")).toBe(
-			"base_branch: main\nworkflow: team\n",
-		);
-	});
-
 	test("adds the workflow line when missing", () => {
 		const dir = tmp();
 		writeTree(dir, { "c.yaml": "base_branch: main\n" });
@@ -41,13 +32,13 @@ describe("setWorkflowInConfig", () => {
 describe("factory add-workflow", () => {
 	test("a local folder is checked, then selected in the config as a relative path", () => {
 		const { root, home } = demoProject({
-			"presets/house/agents/security.md": AGENT,
-			"presets/house/agents/builder.md":
+			"workflows/house/agents/security.md": AGENT,
+			"workflows/house/agents/builder.md":
 				"---\nname: builder\nrole: Builds\n---\nx\n",
 		});
-		const out = addWorkflow({ cwd: root, home }, "presets/house");
+		const out = addWorkflow({ cwd: root, home }, "workflows/house");
 		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
-			"workflow: ./presets/house\n",
+			"workflow: ./workflows/house\n",
 		);
 		expect(out).toContain("workflow: house\n");
 		expect(out).toContain("# Workflow house added");

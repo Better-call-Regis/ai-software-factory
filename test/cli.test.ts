@@ -129,7 +129,7 @@ describe("factory", () => {
 
 	test("start, step and done chain from the terminal", () => {
 		const { root, home } = demoProject({
-			".factory/config.yaml": "preset: ./p\n",
+			".factory/config.yaml": "workflow: ./p\n",
 			"p/process.yaml":
 				"steps:\n  - id: build\n    agent: builder\n  - id: doc\n    agent: spec\n",
 		});
@@ -175,7 +175,7 @@ describe("factory", () => {
 
 	test("approve and feedback from the terminal", () => {
 		const { root, home } = demoProject({
-			".factory/config.yaml": "preset: ./p\n",
+			".factory/config.yaml": "workflow: ./p\n",
 			"p/process.yaml":
 				"steps:\n  - id: spec\n    agent: spec\n  - id: v\n    human: approve\n  - id: build\n    agent: builder\n",
 		});
@@ -200,7 +200,7 @@ describe("factory", () => {
 
 	test("done --pr records the PR URLs", () => {
 		const { root, home } = demoProject({
-			".factory/config.yaml": "preset: ./p\n",
+			".factory/config.yaml": "workflow: ./p\n",
 			"p/process.yaml": "steps:\n  - id: pr\n    agent: pr\n",
 		});
 		run(["start", "request", "--branch", "feat/x"], root, home);
@@ -224,13 +224,11 @@ describe("factory add-workflow", () => {
 		expect(r.out).toContain("# Workflow p added");
 	});
 
-	test("add-preset, its old name, still works", () => {
-		const { root, home } = demoProject({
-			"p/agents/builder.md": "---\nname: builder\nrole: Builds\n---\nx\n",
-		});
+	test("add-preset, the old name of add-workflow, is unknown", () => {
+		const { root, home } = demoProject();
 		const r = run(["add-preset", "p"], root, home);
-		expect(r.err).toBe("");
-		expect(r.out).toContain("# Workflow p added");
+		expect(r.code).toBe(2);
+		expect(r.err).toContain("unknown command: add-preset");
 	});
 
 	test("without a folder, gives the usage", () => {

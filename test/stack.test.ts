@@ -94,7 +94,7 @@ describe("factory start on a stack", () => {
 
 	test("scripts get the list of worktrees", () => {
 		const { ctx, taskDir } = stack(
-			"preset: ./p\nrepos:\n  - path: .\n  - path: ../api\n",
+			"workflow: ./p\nrepos:\n  - path: .\n  - path: ../api\n",
 			{
 				"p/process.yaml":
 					"steps:\n  - id: build\n    agent: builder\n  - id: control\n    script: echo $FACTORY_WORKTREES && false\n    on_fail: build\n",

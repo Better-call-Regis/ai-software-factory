@@ -147,13 +147,7 @@ export function listTasks(home: string, project?: string): Task[] {
 
 function read(file: string): Task {
 	try {
-		const data = JSON.parse(readFileSync(file, "utf8"));
-		// Tasks saved before workflows were renamed hold their name in `preset`.
-		if (data.workflow === undefined && data.preset !== undefined) {
-			const { preset, ...rest } = data;
-			return { ...rest, workflow: preset } as Task;
-		}
-		return data as Task;
+		return JSON.parse(readFileSync(file, "utf8")) as Task;
 	} catch (e) {
 		throw new StateError(
 			`unreadable state file: ${file} (${(e as Error).message})`,

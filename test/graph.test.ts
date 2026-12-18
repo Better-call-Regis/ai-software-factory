@@ -97,7 +97,7 @@ describe("factory graph", () => {
 
 	test("--default draws the default workflow's process, whatever the project's", () => {
 		const { root, home } = demoProject({
-			".factory/config.yaml": "preset: ./house\n",
+			".factory/config.yaml": "workflow: ./house\n",
 			"house/process.yaml": SMALL,
 		});
 		expect(graph({ cwd: root, home })).toContain("workflow: house\n");

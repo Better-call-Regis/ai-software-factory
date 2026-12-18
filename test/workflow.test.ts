@@ -29,16 +29,16 @@ describe("resolveWorkflow", () => {
 	test("falls back file by file to the default workflow", () => {
 		const root = tmp();
 		writeTree(root, {
-			"presets/house/agents/builder.md": "---\nname: builder\n---\n",
-			"presets/house/agents/security.md": "---\nname: security\n---\n",
+			"workflows/house/agents/builder.md": "---\nname: builder\n---\n",
+			"workflows/house/agents/security.md": "---\nname: security\n---\n",
 		});
-		const workflow = resolveWorkflow("./presets/house", root, home);
+		const workflow = resolveWorkflow("./workflows/house", root, home);
 		expect(workflow.name).toBe("house");
 		expect(workflow.agents.builder).toBe(
-			join(root, "presets/house/agents/builder.md"),
+			join(root, "workflows/house/agents/builder.md"),
 		);
 		expect(workflow.agents.security).toBe(
-			join(root, "presets/house/agents/security.md"),
+			join(root, "workflows/house/agents/security.md"),
 		);
 		expect(workflow.agents.spec).toBe(
 			join(DEFAULT_WORKFLOW_DIR, "agents/spec.md"),
@@ -50,12 +50,6 @@ describe("resolveWorkflow", () => {
 		writeTree(home, { "workflows/team/process.yaml": "steps: []\n" });
 		const workflow = resolveWorkflow("team", "/project", home);
 		expect(workflow.process).toBe(join(home, "workflows/team/process.yaml"));
-	});
-
-	test("a plain name also finds a workflow cloned before the rename, in presets/", () => {
-		writeTree(home, { "presets/old/process.yaml": "steps: []\n" });
-		const workflow = resolveWorkflow("old", "/project", home);
-		expect(workflow.process).toBe(join(home, "presets/old/process.yaml"));
 	});
 
 	test("a missing workflow gives a readable error", () => {

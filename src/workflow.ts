@@ -36,10 +36,9 @@ export class WorkflowError extends Error {
 }
 
 /**
- * Resolves the config's workflow (called a workflow in the code). `value` is a path
- * (relative to the main repo) or the name of a workflow added with add-workflow,
- * stored in `<home>/workflows/<name>`, or in `<home>/presets/<name>` when it was
- * cloned before the rename. Any file missing from it comes from the default workflow.
+ * Resolves the config's workflow. `value` is a path (relative to the main repo)
+ * or the name of a workflow added with add-workflow, stored in
+ * `<home>/workflows/<name>`. Any file missing from it comes from the default workflow.
  */
 export function resolveWorkflow(
 	value: string | null,
@@ -50,15 +49,10 @@ export function resolveWorkflow(
 
 	const isPath =
 		isAbsolute(value) || value.startsWith(".") || value.includes("/");
-	const isDir = (d: string) => existsSync(d) && statSync(d).isDirectory();
-	const named = join(home, "workflows", value);
-	const old = join(home, "presets", value);
 	const dir = isPath
 		? resolve(projectRoot, value)
-		: !isDir(named) && isDir(old)
-			? old
-			: named;
-	if (!isDir(dir)) {
+		: join(home, "workflows", value);
+	if (!existsSync(dir) || !statSync(dir).isDirectory()) {
 		throw new WorkflowError(
 			isPath
 				? `workflow not found: ${value} (looked in ${dir})`

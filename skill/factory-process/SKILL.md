@@ -1,6 +1,6 @@
 ---
 name: factory-process
-description: Builds or changes a factory process with the developer, one step at a time, asking questions and drawing the whole process after each step, and publishes it to the workflow marketplace. Use when the developer types /factory-process, asks to create, design or change a factory process, workflow, preset, step or review list, or asks to publish or share a workflow.
+description: Builds or changes a factory process with the developer, one step at a time, asking questions and drawing the whole process after each step, and publishes it to the workflow marketplace. Use when the developer types /factory-process, asks to create, design or change a factory process, workflow, step or review list, or asks to publish or share a workflow.
 ---
 
 # Build a factory process

@@ -22,7 +22,7 @@ const PROCESS = `steps:
 /** Project with its own spec layout: specs/<area>/<topic>.md, plus a README. */
 function ownFormat() {
 	const { root, home } = demoProject({
-		".factory/config.yaml": "preset: ./p\nplans_dir: tasks/\n",
+		".factory/config.yaml": "workflow: ./p\nplans_dir: tasks/\n",
 		"p/process.yaml": PROCESS,
 		"specs/README.md": "# Specs\n",
 		"specs/audit/roadmap.md": "# Roadmap\n",

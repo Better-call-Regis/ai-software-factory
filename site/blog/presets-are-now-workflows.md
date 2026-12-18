@@ -1,7 +1,7 @@
 ---
 title: Presets are now workflows
 date: 2026-12-18
-summary: One name for one thing, in the CLI, the config and the app. Your projects keep working.
+summary: One name for one thing, in the CLI, the config and the app.
 ---
 
 factory takes a feature request through a process: spec, plan, tests, build, checks, reviews, your test, pull requests. The folder that describes that process (its `process.yaml`, its `reviews.yaml` and its agents) was called a preset. It is now called a workflow, everywhere you read it.
@@ -13,12 +13,12 @@ factory takes a feature request through a process: spec, plan, tests, build, che
 - Workflows added from git are cloned into `~/.factory/workflows/`.
 - `factory status`, `factory graph` and the dashboard say `workflow`.
 
-## What keeps working
+## Update your project
 
-- `factory add-preset` still runs, as the old name of `add-workflow`.
-- A `preset:` line in an existing config is still read. `add-workflow` replaces it with a `workflow:` line. A config with both lines is refused, so there is one setting to read.
-- Presets already cloned into `~/.factory/presets/` are still found.
-- Open tasks carry on.
+The old names are gone, so a project set up with a preset needs two changes:
+
+1. In `.factory/config.yaml`, rename the `preset:` line to `workflow:`. factory refuses a config that still has `preset:`, and says which key is unknown.
+2. If you added a preset from git, add it again with `factory add-workflow <git URL>`: it is cloned into `~/.factory/workflows/`. You can then delete `~/.factory/presets/`.
 
 Run `factory update` to get the new version and the updated Claude Code skills.
 

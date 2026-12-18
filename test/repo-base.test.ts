@@ -9,7 +9,7 @@ import { commitIn, stack } from "./fixture-stack";
 import { git, tmp, writeTree } from "./helpers";
 
 const CONFIG =
-	"preset: ./p\nbase_branch: main\nrepos:\n  - path: .\n  - path: ../api\n    base_branch: develop\n  - path: ../infra\n";
+	"workflow: ./p\nbase_branch: main\nrepos:\n  - path: .\n  - path: ../api\n    base_branch: develop\n  - path: ../infra\n";
 const PROCESS =
 	"steps:\n  - id: build\n    agent: builder\n  - id: pr\n    agent: pr\n";
 

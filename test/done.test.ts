@@ -25,11 +25,11 @@ const PROCESS = `steps:
     on_fail: build
 `;
 
-function started(config = "preset: ./presets/test\n") {
+function started(config = "workflow: ./workflows/test\n") {
 	const project = demoProject(
 		{
 			".factory/config.yaml": config,
-			"presets/test/process.yaml": PROCESS,
+			"workflows/test/process.yaml": PROCESS,
 			".factory/control.sh":
 				'#!/bin/sh\necho "control of $FACTORY_BRANCH"\ntest -f ok\n',
 			"lint.sh": "echo lint ok\n",
@@ -99,7 +99,7 @@ describe("factory done", () => {
 
 	test("writes reports to reports_dir when the config sets one", () => {
 		const { ctx, root } = started(
-			"preset: ./presets/test\nreports_dir: .factory/reports\n",
+			"workflow: ./workflows/test\nreports_dir: .factory/reports\n",
 		);
 		const out = done(ctx);
 		expect(out).toContain(
@@ -149,7 +149,7 @@ describe("factory done", () => {
 	test("closing the last step ends the task", () => {
 		const PROCESS_COURT = "steps:\n  - id: build\n    agent: builder\n";
 		const project = demoProject({
-			".factory/config.yaml": "preset: ./p\n",
+			".factory/config.yaml": "workflow: ./p\n",
 			"p/process.yaml": PROCESS_COURT,
 		});
 		const ctx = { cwd: project.root, home: project.home };

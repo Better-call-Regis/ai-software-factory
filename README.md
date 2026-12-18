@@ -114,7 +114,7 @@ You rarely type these yourself: Claude does, through the skill. They are useful 
 | `factory approve [--branch <name>]`                           | Approves a human step, or continues a blocked task                             |
 | `factory feedback "<text>" [--goto <step>]`                   | Passes on your feedback                                                        |
 | `factory status`                                              | Lists open tasks, for this project or for all projects                         |
-| `factory add-workflow <folder or git URL>`                    | Adds a workflow and selects it for the project (`add-preset` still works)      |
+| `factory add-workflow <folder or git URL>`                    | Adds a workflow and selects it for the project                                 |
 | `factory graph [process.yaml] [--default]`                    | Draws a process: the file, the default workflow's or the project's             |
 | `factory ui [--port <n>] [--no-open]`                         | Opens the local dashboard in the browser                                       |
 | `factory update`                                              | Updates the CLI and the skills to the latest release                           |
@@ -137,7 +137,7 @@ specs_dir: specs/ # where specs, plans and test plans go
 plans_dir: null # optional: where plans go, when not with the specs (e.g. tasks/)
 reports_dir: null # default: ~/.factory/reports/<project>/<branch>/
 max_failed_reviews: 15 # failed reviews in a row before asking you
-workflow: null # default workflow; see below (older configs say preset:)
+workflow: null # default workflow; see below
 setup: .factory/setup.sh # optional: run once per task, after its worktrees are created
 stack: .factory/stack.sh # optional: started by the agent for the human test
 ```
@@ -169,7 +169,7 @@ Once the first spec is written, later tasks follow it like any project format.
 
 ## Workflows
 
-A workflow changes the process, the reviews or the agent prompts. It is a folder with any of `process.yaml`, `reviews.yaml` and `agents/<name>.md`; every missing file falls back to the default workflow. Workflows were called presets in earlier versions: `factory add-preset`, the `preset:` line and `~/.factory/presets/` still work.
+A workflow changes the process, the reviews or the agent prompts. It is a folder with any of `process.yaml`, `reviews.yaml` and `agents/<name>.md`; every missing file falls back to the default workflow.
 
 ```bash
 factory add-workflow ./workflows/house                       # a folder in your repo

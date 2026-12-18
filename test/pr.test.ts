@@ -7,7 +7,7 @@ import { readTask } from "../src/state";
 import { commitIn, stack } from "./fixture-stack";
 
 const CONFIG =
-	"preset: ./p\nbase_branch: main\nrepos:\n  - path: .\n  - path: ../api\n  - path: ../infra\n";
+	"workflow: ./p\nbase_branch: main\nrepos:\n  - path: .\n  - path: ../api\n  - path: ../infra\n";
 const PROCESS =
 	"steps:\n  - id: build\n    agent: builder\n  - id: pr\n    agent: pr\n";
 

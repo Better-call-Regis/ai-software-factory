@@ -31,7 +31,6 @@ import {
 const USAGE = `Usage:
   factory --init [--project]                     sets up the project (runs by itself when no config is found)
   factory add-workflow <folder|git URL>          adds a workflow and selects it for the project
-                                                 (add-preset, its old name, still works)
   factory start "<request>" --branch <name> --title "<title>"
                                                  creates a task and its worktrees
   factory step [--branch <name>]                 returns the step to do now
@@ -56,7 +55,6 @@ const NEED_CONFIG = [
 	"feedback",
 	"wait",
 	"add-workflow",
-	"add-preset",
 ];
 
 function args(argv: string[]) {
@@ -195,8 +193,7 @@ export function main(argv: string[]): number | null {
 			case undefined:
 				console.log(USAGE);
 				return 0;
-			case "add-workflow":
-			case "add-preset": {
+			case "add-workflow": {
 				const [source] = args(rest).positionals;
 				if (!source)
 					throw new Error(

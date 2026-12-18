@@ -27,23 +27,16 @@ describe("loadConfig", () => {
 		});
 	});
 
-	test("reads the workflow line, and the preset line of older configs", () => {
+	test("reads the workflow line", () => {
 		const a = tmp();
 		writeTree(a, { ".factory/config.yaml": "workflow: ./w\n" });
 		expect(loadConfig(a)?.workflow).toBe("./w");
-		const b = tmp();
-		writeTree(b, { ".factory/config.yaml": "preset: ./p\n" });
-		expect(loadConfig(b)?.workflow).toBe("./p");
 	});
 
-	test("refuses a workflow line and a preset line together", () => {
+	test("refuses a preset line: its name is now workflow", () => {
 		const root = tmp();
-		writeTree(root, {
-			".factory/config.yaml": "workflow: ./w\npreset: ./p\n",
-		});
-		expect(() => loadConfig(root)).toThrow(
-			/workflow and preset are the same setting: keep only workflow/,
-		);
+		writeTree(root, { ".factory/config.yaml": "preset: ./p\n" });
+		expect(() => loadConfig(root)).toThrow(/unknown key: preset/);
 	});
 
 	test("reads factory.yaml at the root", () => {

@@ -60,7 +60,7 @@ describe("reviews step", () => {
 		const f = j3({
 			reviews:
 				"reviews:\n  - id: code-review\n    agent: claude-code\n    command: /code-review {level}\n    levels: [high, medium, low]\n",
-			config: "preset: ./p\nmax_failed_reviews: 5\n",
+			config: "workflow: ./p\nmax_failed_reviews: 5\n",
 		});
 		f.moveTo("build");
 		const pending = join(f.reports, "review-code-review.md");

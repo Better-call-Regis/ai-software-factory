@@ -17,7 +17,7 @@ const SETUP =
 function project(config: string, files: Record<string, string> = {}) {
 	return demoProject(
 		{
-			".factory/config.yaml": `base_branch: main\npreset: ./p\n${config}`,
+			".factory/config.yaml": `base_branch: main\nworkflow: ./p\n${config}`,
 			"p/process.yaml": PROCESS,
 			...files,
 		},

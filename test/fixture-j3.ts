@@ -32,7 +32,7 @@ export const REVIEWS = `reviews:
 export function j3(options: { reviews?: string; config?: string } = {}) {
 	const project = demoProject({
 		".factory/config.yaml":
-			options.config ?? "preset: ./p\nmax_failed_reviews: 2\n",
+			options.config ?? "workflow: ./p\nmax_failed_reviews: 2\n",
 		"p/process.yaml": PROCESS,
 		"p/reviews.yaml": options.reviews ?? REVIEWS,
 		"tests.sh": 'echo "tests of $FACTORY_BRANCH"\ntest -f ok\n',
