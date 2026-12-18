@@ -74,11 +74,10 @@ describe("logo", () => {
 			"Devin",
 			"Cursor",
 			"Gemini CLI",
-			"Aider",
-			"Cline",
-			"Amp",
 		])
 			expect(logo).toContain(`<span>${name}</span>`);
+		for (const name of ["Aider", "Cline", "Amp"])
+			expect(logo).not.toContain(`<span>${name}</span>`);
 		expect(logo).toContain('<span class="sr">AI</span>');
 		expect(logo).toContain("Software factory");
 	});

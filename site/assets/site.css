@@ -138,21 +138,77 @@ a:hover {
 .roll-in {
 	display: flex;
 	flex-direction: column;
-	animation: rolly 9s infinite;
+	animation: rolly 11.4s infinite;
 }
 .roll-in span {
 	height: 1.25em;
 	white-space: nowrap;
 }
-/* 4 s of spin over 21 names, slowing down all the way, then 5 s on AI */
+/* 6.4 s of spin over 15 names, each one slower than the last, then 5 s on AI */
 @keyframes rolly {
-	0% {
-		transform: translateY(0);
-		animation-timing-function: cubic-bezier(0.5, 1, 0.89, 1);
+	0.00% {
+		transform: translateY(-0em);
+		animation-timing-function: linear;
 	}
-	44.4%,
+	0.70% {
+		transform: translateY(-1.25em);
+		animation-timing-function: linear;
+	}
+	1.55% {
+		transform: translateY(-2.5em);
+		animation-timing-function: linear;
+	}
+	2.59% {
+		transform: translateY(-3.75em);
+		animation-timing-function: linear;
+	}
+	3.84% {
+		transform: translateY(-5em);
+		animation-timing-function: linear;
+	}
+	5.36% {
+		transform: translateY(-6.25em);
+		animation-timing-function: linear;
+	}
+	7.21% {
+		transform: translateY(-7.5em);
+		animation-timing-function: linear;
+	}
+	9.45% {
+		transform: translateY(-8.75em);
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+	}
+	12.17% {
+		transform: translateY(-10em);
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+	}
+	15.46% {
+		transform: translateY(-11.25em);
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+	}
+	19.46% {
+		transform: translateY(-12.5em);
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+	}
+	24.32% {
+		transform: translateY(-13.75em);
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+	}
+	30.21% {
+		transform: translateY(-15em);
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+	}
+	37.36% {
+		transform: translateY(-16.25em);
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+	}
+	46.04% {
+		transform: translateY(-17.5em);
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+	}
+	56.56%,
 	100% {
-		transform: translateY(-26.25em);
+		transform: translateY(-18.75em);
 	}
 }
 .sr {
