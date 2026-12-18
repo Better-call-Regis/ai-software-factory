@@ -83,6 +83,17 @@ describe("logo", () => {
 	});
 });
 
+describe("menu", () => {
+	test("lists the marketplace, then the docs, then the blog", () => {
+		const html = homePage("graph");
+		const links = html.slice(html.indexOf('<div class="links">'));
+		const at = (href: string) => links.indexOf(`href="${href}"`);
+		expect(at("marketplace/")).toBeGreaterThan(-1);
+		expect(at("marketplace/")).toBeLessThan(at("docs/"));
+		expect(at("docs/")).toBeLessThan(at("blog/"));
+	});
+});
+
 describe("marketplacePage", () => {
 	test("escapes what comes from the repos", () => {
 		const html = marketplacePage(

@@ -64,7 +64,7 @@ export function layout(p: {
 <div class="top">
 <nav class="nav">
 <a href="${p.root}" class="logo m"><span class="accent">&gt;</span><span>Your</span><span class="roll" aria-hidden="true"><span class="roll-in"><span>AI</span><span>Claude Code</span><span>Codex</span><span>Devin</span><span>Cursor</span><span>pi2</span><span>Gemini CLI</span><span>opencode</span><span>Claude Code</span><span>Codex</span><span>Devin</span><span>Cursor</span><span>pi2</span><span>Gemini CLI</span><span>opencode</span><span>AI</span></span></span><span class="sr">AI</span><span>Software factory</span><span class="cur caret"></span></a>
-<div class="links">${link("docs/", "Docs", "docs")}${link("marketplace/", "Workflow marketplace", "marketplace")}${link("blog/", "Blog", "blog")}</div>
+<div class="links">${link("marketplace/", "Workflow marketplace", "marketplace")}${link("docs/", "Docs", "docs")}${link("blog/", "Blog", "blog")}</div>
 <a href="${p.root}#install" class="btn-install">Install</a>
 </nav>
 ${p.hero ?? ""}
