@@ -4,7 +4,12 @@ import { join } from "node:path";
 import { buildSite } from "../site/build";
 import { blogPost, parsePost, readmeDocs } from "../site/lib/content";
 import type { WorkflowEntry } from "../site/lib/marketplace";
-import { coloredGraph, escapeHtml, marketplacePage } from "../site/lib/pages";
+import {
+	coloredGraph,
+	escapeHtml,
+	homePage,
+	marketplacePage,
+} from "../site/lib/pages";
 import { tmp } from "./helpers";
 
 const entry = (over: Partial<WorkflowEntry> = {}): WorkflowEntry => ({
@@ -49,6 +54,21 @@ describe("coloredGraph", () => {
 		expect(html.split("\n")[0]).toBe("┌──┐");
 		expect(html.split("\n")[4]).toBe('<span class="g-human">┌──┐</span>');
 		expect(html.split("\n")[8]).toBe("done");
+	});
+});
+
+describe("logo", () => {
+	test("rolls AI through the agent names, and reads as AI", () => {
+		const html = homePage("graph");
+		const logo = html.slice(
+			html.indexOf('class="logo'),
+			html.indexOf("</a>", html.indexOf('class="logo')),
+		);
+		expect(logo).toContain('<span class="roll" aria-hidden="true">');
+		for (const name of ["AI", "Claude Code", "Codex", "pi2", "opencode"])
+			expect(logo).toContain(`<span>${name}</span>`);
+		expect(logo).toContain('<span class="sr">AI</span>');
+		expect(logo).toContain("Software factory");
 	});
 });
 

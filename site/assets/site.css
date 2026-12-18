@@ -113,6 +113,10 @@ a:hover {
 	gap: 28px;
 }
 .logo {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.6ch;
+	white-space: nowrap;
 	text-decoration: none;
 	font-weight: 800;
 	font-size: 20px;
@@ -121,13 +125,91 @@ a:hover {
 .logo:hover {
 	color: #fff;
 }
+/* "AI" rolls through the agent names */
+.roll {
+	display: inline-block;
+	height: 1.25em;
+	line-height: 1.25em;
+	overflow: hidden;
+	width: 2ch;
+	color: #44d895;
+	animation: rollw 10s ease-in-out infinite;
+}
+.roll-in {
+	display: flex;
+	flex-direction: column;
+	animation: rolly 10s ease-in-out infinite;
+}
+.roll-in span {
+	height: 1.25em;
+	white-space: nowrap;
+}
+@keyframes rolly {
+	0%,
+	16% {
+		transform: translateY(0);
+	}
+	20%,
+	36% {
+		transform: translateY(-1.25em);
+	}
+	40%,
+	56% {
+		transform: translateY(-2.5em);
+	}
+	60%,
+	76% {
+		transform: translateY(-3.75em);
+	}
+	80%,
+	96% {
+		transform: translateY(-5em);
+	}
+	100% {
+		transform: translateY(-6.25em);
+	}
+}
+@keyframes rollw {
+	0%,
+	16% {
+		width: 2ch;
+	}
+	20%,
+	36% {
+		width: 11ch;
+	}
+	40%,
+	56% {
+		width: 5ch;
+	}
+	60%,
+	76% {
+		width: 3ch;
+	}
+	80%,
+	96% {
+		width: 8ch;
+	}
+	100% {
+		width: 2ch;
+	}
+}
+.sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+}
 .caret {
 	display: inline-block;
 	width: 12px;
 	height: 4px;
 	border-radius: 99px;
 	background: #44d895;
-	margin-left: 3px;
+	margin-left: -3px;
+	align-self: flex-end;
+	margin-bottom: 0.35em;
 }
 .links {
 	display: flex;
@@ -611,7 +693,9 @@ a:hover {
 }
 @media (prefers-reduced-motion: reduce) {
 	.needs,
-	.cur {
+	.cur,
+	.roll,
+	.roll-in {
 		animation: none;
 	}
 }
@@ -1163,6 +1247,9 @@ dialog::backdrop {
 	.nav {
 		padding-left: 20px;
 		padding-right: 20px;
+	}
+	.logo {
+		font-size: 15px;
 	}
 	.hero h1 {
 		font-size: 36px;
