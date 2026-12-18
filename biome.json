@@ -11,7 +11,12 @@
 	"formatter": {
 		"enabled": true,
 		"indentStyle": "tab",
-		"includes": ["**", "!workflows/**/*.md", "!skill/**/*.md"]
+		"includes": [
+			"**",
+			"!workflows/**/*.md",
+			"!skill/**/*.md",
+			"!site/blog/**/*.md"
+		]
 	},
 	"linter": {
 		"enabled": true,
@@ -31,5 +36,17 @@
 				"organizeImports": "on"
 			}
 		}
-	}
+	},
+	"overrides": [
+		{
+			"includes": ["site/assets/*.css"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noDescendingSpecificity": "off"
+					}
+				}
+			}
+		}
+	]
 }

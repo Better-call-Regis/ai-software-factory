@@ -1,0 +1,166 @@
+import { describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildSite } from "../site/build";
+import { blogPost, parsePost, readmeDocs } from "../site/lib/content";
+import type { WorkflowEntry } from "../site/lib/marketplace";
+import { coloredGraph, escapeHtml, marketplacePage } from "../site/lib/pages";
+import { tmp } from "./helpers";
+
+const entry = (over: Partial<WorkflowEntry> = {}): WorkflowEntry => ({
+	title: "strict-review",
+	repo: "team-a/factory-workflow-strict-review",
+	url: "https://github.com/team-a/factory-workflow-strict-review",
+	description: "Extra reviews",
+	stars: 3,
+	updated: "2026-12-10T08:00:00Z",
+	steps: 2,
+	graph: "┌─┐\n│ a │\n└─┘\n ▼",
+	types: ["agent", "human"],
+	files: ["process.yaml"],
+	readme: "Two more reviews.",
+	command:
+		"factory add-workflow https://github.com/team-a/factory-workflow-strict-review.git",
+	...over,
+});
+
+describe("escapeHtml", () => {
+	test("escapes the five HTML characters", () => {
+		expect(escapeHtml(`<a href="x">'&'</a>`)).toBe(
+			"&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;",
+		);
+	});
+});
+
+describe("coloredGraph", () => {
+	test("colors the three box lines of each step by its type", () => {
+		const graph = [
+			"┌──┐",
+			"│a │",
+			"└┬─┘",
+			" ▼",
+			"┌──┐",
+			"│b │",
+			"└──┘",
+			" ▼",
+			"done",
+		].join("\n");
+		const html = coloredGraph(graph, ["agent", "human"]);
+		expect(html.split("\n")[0]).toBe("┌──┐");
+		expect(html.split("\n")[4]).toBe('<span class="g-human">┌──┐</span>');
+		expect(html.split("\n")[8]).toBe("done");
+	});
+});
+
+describe("marketplacePage", () => {
+	test("escapes what comes from the repos", () => {
+		const html = marketplacePage(
+			[entry({ title: "<script>alert(1)</script>", readme: "</script><b>" })],
+			new Date("2026-12-18T06:00:00Z"),
+		);
+		expect(html).not.toContain("<script>alert(1)");
+		expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+		expect(html).not.toContain("</script><b>");
+	});
+
+	test("shows the count, the refresh date and one card per workflow", () => {
+		const html = marketplacePage(
+			[entry(), entry({ title: "ship-small", repo: "b/ship-small" })],
+			new Date("2026-12-18T06:00:00Z"),
+		);
+		expect(html).toContain('<b class="m count">2</b> workflows');
+		expect(html).toContain("18 Dec 2026, 06:00 UTC");
+		expect(html.match(/<article class="card"/g)).toHaveLength(2);
+		expect(html).toContain("factory add-workflow https://github.com/team-a/");
+		expect(html).toContain("2 steps");
+		expect(html).toContain(
+			"/factory-process publish my workflow to the marketplace",
+		);
+	});
+});
+
+describe("readmeDocs", () => {
+	test("renders the README sections after the intro, with a table of contents", () => {
+		const docs = readmeDocs(
+			"# factory\n\nIntro.\n\n## Install\n\nRun [it](install.sh).\n\n## Use\n\nSee [the default](workflows/default/) and [Use](#use).\n",
+		);
+		expect(docs.toc).toEqual([
+			{ id: "install", title: "Install" },
+			{ id: "use", title: "Use" },
+		]);
+		expect(docs.html).not.toContain("Intro.");
+		expect(docs.html).toContain('id="install"');
+		expect(docs.html).toContain(
+			'href="https://github.com/diagngrow/ai-software-factory/blob/main/install.sh"',
+		);
+		expect(docs.html).toContain(
+			'href="https://github.com/diagngrow/ai-software-factory/tree/main/workflows/default/"',
+		);
+		expect(docs.html).toContain('href="#use"');
+	});
+});
+
+describe("blog posts", () => {
+	test("read their title, date and summary from the front matter", () => {
+		const post = parsePost(
+			"presets-are-workflows.md",
+			"---\ntitle: Presets are now workflows\ndate: 2026-12-18\nsummary: One word for one thing.\n---\n\nBody **text**.\n",
+		);
+		expect(post.slug).toBe("presets-are-workflows");
+		expect(post.title).toBe("Presets are now workflows");
+		expect(post.date).toBe("2026-12-18");
+		expect(post.summary).toBe("One word for one thing.");
+		expect(blogPost(post)).toContain("<strong>text</strong>");
+	});
+
+	test("refuse a post without a title or a date", () => {
+		expect(() => parsePost("x.md", "no front matter")).toThrow(
+			/x.md: the front matter needs title and date/,
+		);
+	});
+});
+
+describe("buildSite", () => {
+	test("writes the home, the marketplace, the docs and the blog", async () => {
+		const out = join(tmp(), "out");
+		const blog = join(tmp(), "blog");
+		mkdirSync(blog);
+		writeFileSync(
+			join(blog, "hello.md"),
+			"---\ntitle: Hello\ndate: 2026-12-18\nsummary: First.\n---\n\nHi.\n",
+		);
+		const result = await buildSite({
+			out,
+			blogDir: blog,
+			workflows: [entry()],
+			now: new Date("2026-12-18T06:00:00Z"),
+		});
+		for (const f of [
+			"index.html",
+			"site.css",
+			"site.js",
+			"marketplace/index.html",
+			"docs/index.html",
+			"blog/index.html",
+			"blog/hello/index.html",
+			"workflows.json",
+			".nojekyll",
+		]) {
+			expect(existsSync(join(out, f))).toBe(true);
+		}
+		const home = readFileSync(join(out, "index.html"), "utf8");
+		expect(home).toContain('href="site.css"');
+		expect(home).toContain("│ spec ");
+		expect(home).toContain(
+			"gh release download --repo diagngrow/ai-software-factory --pattern install.sh --output - | sh",
+		);
+		const market = readFileSync(join(out, "marketplace/index.html"), "utf8");
+		expect(market).toContain('href="../site.css"');
+		expect(market).toContain(">default<");
+		expect(market).toContain(">strict-review<");
+		expect(readFileSync(join(out, "blog/hello/index.html"), "utf8")).toContain(
+			'href="../../site.css"',
+		);
+		expect(result.pages).toBe(5);
+	});
+});
