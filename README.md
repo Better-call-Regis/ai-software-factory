@@ -114,8 +114,8 @@ You rarely type these yourself: Claude does, through the skill. They are useful 
 | `factory approve [--branch <name>]`                           | Approves a human step, or continues a blocked task                             |
 | `factory feedback "<text>" [--goto <step>]`                   | Passes on your feedback                                                        |
 | `factory status`                                              | Lists open tasks, for this project or for all projects                         |
-| `factory add-preset <folder or git URL>`                      | Adds a preset and selects it for the project                                   |
-| `factory graph [process.yaml] [--default]`                    | Draws a process: the file, the default preset's or the project's               |
+| `factory add-workflow <folder or git URL>`                    | Adds a workflow and selects it for the project (`add-preset` still works)      |
+| `factory graph [process.yaml] [--default]`                    | Draws a process: the file, the default workflow's or the project's             |
 | `factory ui [--port <n>] [--no-open]`                         | Opens the local dashboard in the browser                                       |
 | `factory update`                                              | Updates the CLI and the skills to the latest release                           |
 
@@ -137,7 +137,7 @@ specs_dir: specs/ # where specs, plans and test plans go
 plans_dir: null # optional: where plans go, when not with the specs (e.g. tasks/)
 reports_dir: null # default: ~/.factory/reports/<project>/<branch>/
 max_failed_reviews: 15 # failed reviews in a row before asking you
-preset: null # default preset; see below
+workflow: null # default workflow; see below (older configs say preset:)
 setup: .factory/setup.sh # optional: run once per task, after its worktrees are created
 stack: .factory/stack.sh # optional: started by the agent for the human test
 ```
@@ -167,18 +167,18 @@ factory follows your project's spec format: the `spec` agent reads the specs alr
 
 Once the first spec is written, later tasks follow it like any project format.
 
-## Presets
+## Workflows
 
-A preset changes the process, the reviews or the agent prompts. It is a folder with any of `process.yaml`, `reviews.yaml` and `agents/<name>.md`; every missing file falls back to the default preset.
+A workflow changes the process, the reviews or the agent prompts. It is a folder with any of `process.yaml`, `reviews.yaml` and `agents/<name>.md`; every missing file falls back to the default workflow. Workflows were called presets in earlier versions: `factory add-preset`, the `preset:` line and `~/.factory/presets/` still work.
 
 ```bash
-factory add-preset ./presets/house                       # a folder in your repo
-factory add-preset git@github.com:my-team/factory-preset.git   # a shared git repo
+factory add-workflow ./workflows/house                       # a folder in your repo
+factory add-workflow git@github.com:my-team/factory-workflow.git   # a shared git repo
 ```
 
-A git preset is cloned into `~/.factory/presets/<name>`; adding it again pulls the latest version. The default preset is in [`presets/default/`](presets/default/): start from a copy.
+A git workflow is cloned into `~/.factory/workflows/<name>`; adding it again pulls the latest version. The default workflow is in [`workflows/default/`](workflows/default/): start from a copy.
 
-The project's preset is the `preset:` line of `.factory/config.yaml`, which `factory add-preset` writes; without it, the project uses the default preset. `factory status` and `factory graph` give the preset in use in their header. Commit `.factory/config.yaml` so the team uses the same preset; with a git preset, each developer runs `factory add-preset <git URL>` once to clone it. Open tasks follow the project's preset at their next command.
+The project's workflow is the `workflow:` line of `.factory/config.yaml`, which `factory add-workflow` writes; without it, the project uses the default workflow. `factory status` and `factory graph` give the workflow in use in their header. Commit `.factory/config.yaml` so the team uses the same workflow; with a git workflow, each developer runs `factory add-workflow <git URL>` once to clone it. Open tasks follow the project's workflow at their next command.
 
 To build a process with Claude, type `/factory-process` in Claude Code. Claude asks you what each step does, where it goes back to on failure, and which agent or review it runs; after each step it shows the whole process, drawn by `factory graph`:
 
@@ -194,7 +194,7 @@ To build a process with Claude, type `/factory-process` in Claude Code. Claude a
                   done
 ```
 
-An agent review can lower its level round after round. In `reviews.yaml`, `{level}` in the command takes one value of `levels` per round of the reviews step, and the last value stays for the rounds after; the count starts again after your feedback at a human step. The default preset does:
+An agent review can lower its level round after round. In `reviews.yaml`, `{level}` in the command takes one value of `levels` per round of the reviews step, and the last value stays for the rounds after; the count starts again after your feedback at a human step. The default workflow does:
 
 ```yaml
 - id: code-review
@@ -212,7 +212,7 @@ To keep one level, write it in the command and leave out `levels` (`command: /co
 | `~/.factory/tasks/`                        | One JSON file per task                |
 | `~/.factory/worktrees/<project>/<branch>/` | The task's worktrees, one per repo    |
 | `~/.factory/reports/`                      | Step reports: control output, reviews |
-| `~/.factory/presets/`                      | Presets added from git                |
+| `~/.factory/workflows/`                    | Workflows added from git              |
 | `~/.claude/skills/factory/`                | The Claude Code skill                 |
 | `~/.claude/skills/factory-spec-format/`    | The default spec format               |
 | `~/.claude/skills/factory-process/`        | The process builder                   |

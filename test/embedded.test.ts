@@ -19,8 +19,8 @@ function files(dir: string, prefix = ""): string[] {
 }
 
 describe("files embedded in the binary", () => {
-	test("the embedded default preset holds all its files, unchanged", () => {
-		const dir = join(ROOT, "presets/default");
+	test("the embedded default workflow holds all its files, unchanged", () => {
+		const dir = join(ROOT, "workflows/default");
 		expect(Object.keys(EMBEDDED_PRESET).sort()).toEqual(files(dir).sort());
 		for (const [rel, content] of Object.entries(EMBEDDED_PRESET)) {
 			expect(content).toBe(readFileSync(join(dir, rel), "utf8"));
@@ -95,10 +95,12 @@ describe("files embedded in the binary", () => {
 
 describe("defaultPresetDir", () => {
 	test("uses the repo folder when it exists, otherwise the embedded preset in a cache", () => {
-		const source = join(ROOT, "presets/default");
+		const source = join(ROOT, "workflows/default");
 		const cache = join(tmp(), "cache");
 		expect(defaultPresetDir(source, cache)).toBe(source);
-		expect(defaultPresetDir("/$bunfs/root/presets/default", cache)).toBe(cache);
+		expect(defaultPresetDir("/$bunfs/root/workflows/default", cache)).toBe(
+			cache,
+		);
 		expect(readFileSync(join(cache, "process.yaml"), "utf8")).toBe(
 			EMBEDDED_PRESET["process.yaml"],
 		);

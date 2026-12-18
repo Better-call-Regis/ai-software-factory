@@ -4,7 +4,7 @@ import pkg from "../package.json";
 import { materializePreset } from "./embedded";
 import { factoryHome } from "./state";
 
-const SOURCE_PRESET_DIR = resolve(import.meta.dir, "../presets/default");
+const SOURCE_PRESET_DIR = resolve(import.meta.dir, "../workflows/default");
 
 /**
  * Default preset folder: the repo's own when factory runs from source,
@@ -18,7 +18,7 @@ export function defaultPresetDir(source: string, cache: string): string {
 
 export const DEFAULT_PRESET_DIR = defaultPresetDir(
 	SOURCE_PRESET_DIR,
-	join(factoryHome(), "cache", `default-preset-${pkg.version}`),
+	join(factoryHome(), "cache", `default-workflow-${pkg.version}`),
 );
 
 export interface Preset {
@@ -36,9 +36,10 @@ export class PresetError extends Error {
 }
 
 /**
- * Resolves the config's preset. `value` is a path (relative to the main repo)
- * or the name of a preset added with add-preset, stored in `<home>/presets/<name>`.
- * Any file missing from the preset comes from the default preset.
+ * Resolves the config's workflow (called a preset in the code). `value` is a path
+ * (relative to the main repo) or the name of a workflow added with add-workflow,
+ * stored in `<home>/workflows/<name>`, or in `<home>/presets/<name>` when it was
+ * cloned before the rename. Any file missing from it comes from the default workflow.
  */
 export function resolvePreset(
 	value: string | null,
@@ -49,14 +50,19 @@ export function resolvePreset(
 
 	const isPath =
 		isAbsolute(value) || value.startsWith(".") || value.includes("/");
+	const isDir = (d: string) => existsSync(d) && statSync(d).isDirectory();
+	const named = join(home, "workflows", value);
+	const old = join(home, "presets", value);
 	const dir = isPath
 		? resolve(projectRoot, value)
-		: join(home, "presets", value);
-	if (!existsSync(dir) || !statSync(dir).isDirectory()) {
+		: !isDir(named) && isDir(old)
+			? old
+			: named;
+	if (!isDir(dir)) {
 		throw new PresetError(
 			isPath
-				? `preset not found: ${value} (looked in ${dir})`
-				: `preset not found: ${value}. Add it with factory add-preset, or give a path.`,
+				? `workflow not found: ${value} (looked in ${dir})`
+				: `workflow not found: ${value}. Add it with factory add-workflow, or give a path.`,
 		);
 	}
 	return load(basename(dir), dir);

@@ -59,7 +59,7 @@ describe("compiled binary", () => {
 		expect(run(["--version"], tmp(), tmp()).out.trim()).toBe(pkg.version);
 	});
 
-	test("starts a task with the embedded default preset, outside the repo", () => {
+	test("starts a task with the embedded default workflow, outside the repo", () => {
 		const { root, home } = demoProject();
 		const r = run(
 			["start", "add a PDF export", "--branch", "feat/x"],
@@ -72,7 +72,7 @@ describe("compiled binary", () => {
 		expect(r.out).toContain("Writes the spec of the requested feature");
 		expect(
 			existsSync(
-				join(home, `cache/default-preset-${pkg.version}/process.yaml`),
+				join(home, `cache/default-workflow-${pkg.version}/process.yaml`),
 			),
 		).toBe(true);
 	});

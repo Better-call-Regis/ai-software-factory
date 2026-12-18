@@ -87,22 +87,22 @@ describe("factory graph", () => {
 		expect(out).toEndWith("```\n");
 	});
 
-	test("without a file, draws the process of the project's preset", () => {
+	test("without a file, draws the process of the project's workflow", () => {
 		const { root, home } = demoProject();
 		const out = graph({ cwd: root, home });
-		expect(out).toContain("preset: default\n");
+		expect(out).toContain("workflow: default\n");
 		expect(out).toContain("spec-validation");
 		expect(out).toContain("on fail → build");
 	});
 
-	test("--default draws the default preset's process, whatever the project's", () => {
+	test("--default draws the default workflow's process, whatever the project's", () => {
 		const { root, home } = demoProject({
 			".factory/config.yaml": "preset: ./house\n",
 			"house/process.yaml": SMALL,
 		});
-		expect(graph({ cwd: root, home })).toContain("preset: house\n");
+		expect(graph({ cwd: root, home })).toContain("workflow: house\n");
 		const out = graph({ cwd: root, home }, undefined, { defaultPreset: true });
-		expect(out).toContain("preset: default\n");
+		expect(out).toContain("workflow: default\n");
 		expect(out).toContain("spec-validation");
 	});
 

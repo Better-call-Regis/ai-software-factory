@@ -20,7 +20,7 @@ export function status(config: Config | null, home: string): string {
 		: null;
 	const header = {
 		project: config?.project ?? null,
-		preset,
+		workflow: preset,
 		tasks: tasks.length,
 	};
 	const title = config

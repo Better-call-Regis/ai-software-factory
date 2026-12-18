@@ -10,5 +10,5 @@ TypeScript CLI on Bun.
 - CLI messages must be readable by a developer and by the agent; an error names the file at fault.
 - Command output for the agent is Markdown with a YAML header (`src/output.ts`), with no `--json` option.
 - Integration tests create their folders in a temporary directory and set `FACTORY_HOME` and `FACTORY_CLAUDE_DIR`: they never touch `~/.factory` or `~/.claude`.
-- When adding a file to `presets/default/` or `skill/`, list it in `src/embedded.ts` (a test checks it).
+- When adding a file to `workflows/default/` or `skill/`, list it in `src/embedded.ts` (a test checks it).
 - No customer data in the repo, neither in fixtures nor in the example project.

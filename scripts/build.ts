@@ -1,5 +1,5 @@
 /**
- * Compiles the CLI into standalone binaries, with the default preset and the
+ * Compiles the CLI into standalone binaries, with the default workflow and the
  * skill embedded. Usage: bun scripts/build.ts [--all] [--outdir dist]
  */
 import { mkdirSync } from "node:fs";

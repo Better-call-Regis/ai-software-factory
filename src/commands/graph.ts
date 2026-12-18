@@ -7,7 +7,7 @@ import { resolvePreset } from "../preset";
 import { ProcessError, parseProcess } from "../process";
 import type { Ctx } from "../task";
 
-/** Output of `factory graph`: the drawing of a process file, or of the project's preset process. */
+/** Output of `factory graph`: the drawing of a process file, or of the project's workflow. */
 export function graph(
 	ctx: Ctx,
 	file?: string,
@@ -26,7 +26,7 @@ export function graph(
 			config?.root ?? ctx.cwd,
 			ctx.home,
 		);
-		header.preset = preset.name;
+		header.workflow = preset.name;
 		path = preset.process;
 	}
 	const process = parseProcess(readFileSync(path, "utf8"), path);

@@ -24,7 +24,7 @@ export function isGitUrl(value: string): boolean {
 	);
 }
 
-/** Adds a preset (local folder or git repo) and selects it in the project config. */
+/** Adds a workflow (local folder or git repo) and selects it in the project config. */
 export function addPreset(ctx: Ctx, source: string): string {
 	const config = requireConfig(ctx.cwd);
 	let dir: string;
@@ -33,7 +33,7 @@ export function addPreset(ctx: Ctx, source: string): string {
 
 	if (isGitUrl(source)) {
 		const name = basename(source).replace(/\.git$/, "");
-		dir = join(ctx.home, "presets", name);
+		dir = join(ctx.home, "workflows", name);
 		value = name;
 		if (existsSync(dir)) {
 			git(dir, ["pull", "-q", "--ff-only"]);
@@ -50,7 +50,7 @@ export function addPreset(ctx: Ctx, source: string): string {
 	} else {
 		dir = resolve(ctx.cwd, source);
 		if (!existsSync(dir) || !statSync(dir).isDirectory()) {
-			throw new PresetError(`preset not found: ${source} (looked in ${dir})`);
+			throw new PresetError(`workflow not found: ${source} (looked in ${dir})`);
 		}
 		const rel = relative(config.root, dir);
 		value = rel.startsWith("..") ? rel : `./${rel}`;
@@ -60,25 +60,25 @@ export function addPreset(ctx: Ctx, source: string): string {
 	setPresetInConfig(config.file, value);
 	const files = listFiles(dir).map((f) =>
 		existsSync(join(DEFAULT_PRESET_DIR, f))
-			? `- ${f} (replaces the default preset's)`
+			? `- ${f} (replaces the default workflow's)`
 			: `- ${f}`,
 	);
 	return render(
 		{
-			preset: basename(dir),
+			workflow: basename(dir),
 			source,
 			config: relative(config.root, config.file),
 		},
 		[
-			`# Preset ${basename(dir)} ${action}`,
-			`Selected in ${relative(config.root, config.file)}: \`preset: ${value}\`.`,
-			`## Preset files\n\n${files.join("\n")}`,
-			"Everything else comes from the default preset.",
+			`# Workflow ${basename(dir)} ${action}`,
+			`Selected in ${relative(config.root, config.file)}: \`workflow: ${value}\`.`,
+			`## Workflow files\n\n${files.join("\n")}`,
+			"Everything else comes from the default workflow.",
 		].join("\n\n"),
 	);
 }
 
-/** Checks a preset's structure and each of its files. */
+/** Checks a workflow's structure and each of its files. */
 export function validatePreset(
 	dir: string,
 	projectRoot: string,
@@ -86,7 +86,7 @@ export function validatePreset(
 ): void {
 	if (!MARKERS.some((m) => existsSync(join(dir, m)))) {
 		throw new PresetError(
-			`${dir} is not a preset: none of process.yaml, reviews.yaml, agents/`,
+			`${dir} is not a workflow: none of process.yaml, reviews.yaml, agents/`,
 		);
 	}
 	const agentsDir = join(dir, "agents");

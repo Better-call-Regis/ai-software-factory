@@ -85,7 +85,7 @@ function instructions(
 			const file = preset.agents[step.target];
 			if (!file)
 				throw new Error(
-					`agent not found in preset ${preset.name}: ${step.target}`,
+					`agent not found in workflow ${preset.name}: ${step.target}`,
 				);
 			const agent = readAgent(file);
 			const lines = [`Role: ${agent.role}`, agent.prompt];

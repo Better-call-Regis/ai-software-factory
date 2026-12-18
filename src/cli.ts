@@ -30,7 +30,8 @@ import {
 
 const USAGE = `Usage:
   factory --init [--project]                     sets up the project (runs by itself when no config is found)
-  factory add-preset <folder|git URL>            adds a preset and selects it for the project
+  factory add-workflow <folder|git URL>          adds a workflow and selects it for the project
+                                                 (add-preset, its old name, still works)
   factory start "<request>" --branch <name> --title "<title>"
                                                  creates a task and its worktrees
   factory step [--branch <name>]                 returns the step to do now
@@ -39,7 +40,7 @@ const USAGE = `Usage:
   factory approve [--branch <name>]              approves the human step, or continues a blocked task
   factory feedback "<text>" [--goto <step>]      passes on the developer's feedback
   factory status                                 lists open tasks
-  factory graph [process.yaml] [--default]       draws a process: the file, the default preset's, or the project's
+  factory graph [process.yaml] [--default]       draws a process: the file, the default workflow's, or the project's
   factory ui [--port <n>] [--no-open]            opens the local dashboard in the browser
              [--exit-on-stdin-close]             stops when stdin closes (for the desktop app)
   factory update [--app]                         updates the CLI, the skills and the desktop app (--app installs it)
@@ -193,11 +194,12 @@ export function main(argv: string[]): number | null {
 			case undefined:
 				console.log(USAGE);
 				return 0;
+			case "add-workflow":
 			case "add-preset": {
 				const [source] = args(rest).positionals;
 				if (!source)
 					throw new Error(
-						"give the preset: factory add-preset <folder or git URL>",
+						"give the workflow: factory add-workflow <folder or git URL>",
 					);
 				return print(addPreset(ctx, source));
 			}

@@ -27,7 +27,7 @@ bun run build       # binary for this machine, in dist/
 bun run build:all   # macOS and Linux, arm64 and x64
 ```
 
-The default preset and the skill are embedded in the binary (`src/embedded.ts`). On first use the binary writes the preset to `~/.factory/cache/default-preset-<version>/`.
+The default workflow and the skill are embedded in the binary (`src/embedded.ts`). On first use the binary writes the workflow to `~/.factory/cache/default-workflow-<version>/`. In the code, a workflow is still a `Preset` (`src/preset.ts`).
 
 ## Update check
 
@@ -44,16 +44,16 @@ The desktop app needs [Rust](https://rustup.rs) 1.92 or later. It does not bundl
 
 ## Layout
 
-| Path               | Content                                                                        |
-| ------------------ | ------------------------------------------------------------------------------ |
-| `src/cli.ts`       | Entry point and argument parsing                                               |
-| `src/commands/`    | One file per command                                                           |
-| `src/config.ts`    | Reads and checks `.factory/config.yaml` or `factory.yaml`                      |
-| `src/process.ts`   | Reads `process.yaml`; the engine: next step, `on_fail`, `goto`, review counter |
-| `src/state.ts`     | One JSON file per task in `~/.factory/tasks/`                                  |
-| `src/describe.ts`  | Renders the current step for the agent                                         |
-| `src/init.ts`      | Project detections and the init prompt                                         |
-| `src/output.ts`    | Markdown output with a YAML header                                             |
-| `presets/default/` | The default process, reviews and agents                                        |
-| `skill/factory/`   | The Claude Code skill                                                          |
-| `scripts/build.ts` | Compiles the binaries                                                          |
+| Path                 | Content                                                                        |
+| -------------------- | ------------------------------------------------------------------------------ |
+| `src/cli.ts`         | Entry point and argument parsing                                               |
+| `src/commands/`      | One file per command                                                           |
+| `src/config.ts`      | Reads and checks `.factory/config.yaml` or `factory.yaml`                      |
+| `src/process.ts`     | Reads `process.yaml`; the engine: next step, `on_fail`, `goto`, review counter |
+| `src/state.ts`       | One JSON file per task in `~/.factory/tasks/`                                  |
+| `src/describe.ts`    | Renders the current step for the agent                                         |
+| `src/init.ts`        | Project detections and the init prompt                                         |
+| `src/output.ts`      | Markdown output with a YAML header                                             |
+| `workflows/default/` | The default process, reviews and agents                                        |
+| `skill/factory/`     | The Claude Code skill                                                          |
+| `scripts/build.ts`   | Compiles the binaries                                                          |

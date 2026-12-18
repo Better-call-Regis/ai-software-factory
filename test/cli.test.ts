@@ -60,7 +60,7 @@ describe("factory status", () => {
 		const r = run(["status"], project(), tmp());
 		expect(r.code).toBe(0);
 		expect(r.out).toBe(
-			"---\nproject: demo\npreset: default\ntasks: 0\n---\n# Tasks of demo\n\nNo open task.\n",
+			"---\nproject: demo\nworkflow: default\ntasks: 0\n---\n# Tasks of demo\n\nNo open task.\n",
 		);
 	});
 
@@ -214,21 +214,30 @@ describe("factory", () => {
 	});
 });
 
-describe("factory add-preset", () => {
-	test("adds a local preset from the terminal", () => {
+describe("factory add-workflow", () => {
+	test("adds a local workflow from the terminal", () => {
+		const { root, home } = demoProject({
+			"p/agents/builder.md": "---\nname: builder\nrole: Builds\n---\nx\n",
+		});
+		const r = run(["add-workflow", "p"], root, home);
+		expect(r.err).toBe("");
+		expect(r.out).toContain("# Workflow p added");
+	});
+
+	test("add-preset, its old name, still works", () => {
 		const { root, home } = demoProject({
 			"p/agents/builder.md": "---\nname: builder\nrole: Builds\n---\nx\n",
 		});
 		const r = run(["add-preset", "p"], root, home);
 		expect(r.err).toBe("");
-		expect(r.out).toContain("# Preset p added");
+		expect(r.out).toContain("# Workflow p added");
 	});
 
 	test("without a folder, gives the usage", () => {
 		const { root, home } = demoProject();
-		const r = run(["add-preset"], root, home);
+		const r = run(["add-workflow"], root, home);
 		expect(r.code).toBe(1);
-		expect(r.err).toContain("factory add-preset <folder or git URL>");
+		expect(r.err).toContain("factory add-workflow <folder or git URL>");
 	});
 });
 

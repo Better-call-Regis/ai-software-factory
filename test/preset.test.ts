@@ -40,10 +40,16 @@ describe("resolvePreset", () => {
 		expect(preset.process).toBe(join(DEFAULT_PRESET_DIR, "process.yaml"));
 	});
 
-	test("a plain name means a preset added with add-preset", () => {
-		writeTree(home, { "presets/team/process.yaml": "steps: []\n" });
+	test("a plain name means a workflow added with add-workflow", () => {
+		writeTree(home, { "workflows/team/process.yaml": "steps: []\n" });
 		const preset = resolvePreset("team", "/project", home);
-		expect(preset.process).toBe(join(home, "presets/team/process.yaml"));
+		expect(preset.process).toBe(join(home, "workflows/team/process.yaml"));
+	});
+
+	test("a plain name also finds a workflow cloned before the rename, in presets/", () => {
+		writeTree(home, { "presets/old/process.yaml": "steps: []\n" });
+		const preset = resolvePreset("old", "/project", home);
+		expect(preset.process).toBe(join(home, "presets/old/process.yaml"));
 	});
 
 	test("a missing preset gives a readable error", () => {
@@ -51,7 +57,7 @@ describe("resolvePreset", () => {
 			PresetError,
 		);
 		expect(() => resolvePreset("unknown", "/project", home)).toThrow(
-			/preset not found: unknown/,
+			/workflow not found: unknown/,
 		);
 	});
 });

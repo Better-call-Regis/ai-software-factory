@@ -36,6 +36,7 @@ export class ConfigError extends Error {
 export const CONFIG_FILES = [".factory/config.yaml", "factory.yaml"] as const;
 
 const KEYS = [
+	"workflow",
 	"preset",
 	"base_branch",
 	"repos",
@@ -86,6 +87,12 @@ export function parseConfig(root: string, file: string, text: string): Config {
 		}
 	}
 
+	if (data.workflow !== undefined && data.preset !== undefined) {
+		fail(
+			"workflow and preset are the same setting: keep only workflow (preset is its old name)",
+		);
+	}
+
 	const text_ = (key: string, fallback: string | null): string | null => {
 		const value = data[key];
 		if (value === undefined || value === null) return fallback;
@@ -102,7 +109,7 @@ export function parseConfig(root: string, file: string, text: string): Config {
 		root,
 		file,
 		project: basename(root),
-		preset: text_("preset", null),
+		preset: text_("workflow", null) ?? text_("preset", null),
 		base_branch: text_("base_branch", "main") as string,
 		repos: parseRepos(data.repos, fail),
 		specs_dir: text_("specs_dir", "specs/") as string,
@@ -160,12 +167,16 @@ export function repoBaseBranch(config: Config, repo: string): string {
 	);
 }
 
-/** Sets the preset in the config file and leaves the rest of the file untouched. */
+/**
+ * Sets the workflow in the config file and leaves the rest of the file untouched.
+ * An old `preset:` line becomes a `workflow:` line.
+ */
 export function setPresetInConfig(file: string, value: string): void {
 	const text = readFileSync(file, "utf8");
-	const line = `preset: ${value}`;
-	const next = /^preset:.*$/m.test(text)
-		? text.replace(/^preset:.*$/m, line)
+	const line = `workflow: ${value}`;
+	const current = /^(workflow|preset):.*$/m;
+	const next = current.test(text)
+		? text.replace(current, line)
 		: `${line}\n${text}`;
 	writeFileSync(file, next);
 }

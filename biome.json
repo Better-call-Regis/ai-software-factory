@@ -11,7 +11,7 @@
 	"formatter": {
 		"enabled": true,
 		"indentStyle": "tab",
-		"includes": ["**", "!presets/**/*.md", "!skill/**/*.md"]
+		"includes": ["**", "!workflows/**/*.md", "!skill/**/*.md"]
 	},
 	"linter": {
 		"enabled": true,

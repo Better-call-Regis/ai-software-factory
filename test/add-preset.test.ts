@@ -8,28 +8,37 @@ import { demoProject, git, initRepo, tmp, writeTree } from "./helpers";
 const AGENT = "---\nname: security\nrole: Checks security\n---\nYou check.\n";
 
 describe("setPresetInConfig", () => {
-	test("replaces the preset line and keeps the rest of the file", () => {
+	test("replaces the workflow line and keeps the rest of the file", () => {
 		const dir = tmp();
 		writeTree(dir, {
-			"c.yaml": "# my config\nbase_branch: main\npreset: ./old   # comment\n",
+			"c.yaml": "# my config\nbase_branch: main\nworkflow: ./old   # comment\n",
 		});
 		setPresetInConfig(join(dir, "c.yaml"), "team");
 		expect(readFileSync(join(dir, "c.yaml"), "utf8")).toBe(
-			"# my config\nbase_branch: main\npreset: team\n",
+			"# my config\nbase_branch: main\nworkflow: team\n",
 		);
 	});
 
-	test("adds the preset line when missing", () => {
+	test("replaces an old preset line with a workflow line", () => {
+		const dir = tmp();
+		writeTree(dir, { "c.yaml": "base_branch: main\npreset: ./old\n" });
+		setPresetInConfig(join(dir, "c.yaml"), "team");
+		expect(readFileSync(join(dir, "c.yaml"), "utf8")).toBe(
+			"base_branch: main\nworkflow: team\n",
+		);
+	});
+
+	test("adds the workflow line when missing", () => {
 		const dir = tmp();
 		writeTree(dir, { "c.yaml": "base_branch: main\n" });
 		setPresetInConfig(join(dir, "c.yaml"), "./p");
 		expect(readFileSync(join(dir, "c.yaml"), "utf8")).toBe(
-			"preset: ./p\nbase_branch: main\n",
+			"workflow: ./p\nbase_branch: main\n",
 		);
 	});
 });
 
-describe("factory add-preset", () => {
+describe("factory add-workflow", () => {
 	test("a local folder is checked, then selected in the config as a relative path", () => {
 		const { root, home } = demoProject({
 			"presets/house/agents/security.md": AGENT,
@@ -38,27 +47,28 @@ describe("factory add-preset", () => {
 		});
 		const out = addPreset({ cwd: root, home }, "presets/house");
 		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
-			"preset: ./presets/house\n",
+			"workflow: ./presets/house\n",
 		);
-		expect(out).toContain("preset: house\n");
+		expect(out).toContain("workflow: house\n");
+		expect(out).toContain("# Workflow house added");
 		expect(out).toContain(
-			"- agents/builder.md (replaces the default preset's)",
+			"- agents/builder.md (replaces the default workflow's)",
 		);
 		expect(out).toContain("- agents/security.md");
-		expect(out).toContain("Everything else comes from the default preset");
+		expect(out).toContain("Everything else comes from the default workflow");
 	});
 
-	test("a git repo is cloned into ~/.factory/presets, then selected by its name", () => {
+	test("a git repo is cloned into ~/.factory/workflows, then selected by its name", () => {
 		const { root, home } = demoProject();
 		const source = initRepo(join(tmp(), "team-preset"), {
 			"agents/security.md": AGENT,
 		});
 		addPreset({ cwd: root, home }, `file://${source}`);
 		expect(
-			existsSync(join(home, "presets/team-preset/agents/security.md")),
+			existsSync(join(home, "workflows/team-preset/agents/security.md")),
 		).toBe(true);
 		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
-			"preset: team-preset\n",
+			"workflow: team-preset\n",
 		);
 
 		writeTree(source, {
@@ -67,7 +77,7 @@ describe("factory add-preset", () => {
 		git(source, "add", "-A");
 		git(source, "commit", "-q", "-m", "reviews");
 		const out = addPreset({ cwd: root, home }, `file://${source}`);
-		expect(existsSync(join(home, "presets/team-preset/reviews.yaml"))).toBe(
+		expect(existsSync(join(home, "workflows/team-preset/reviews.yaml"))).toBe(
 			true,
 		);
 		expect(out).toContain("updated");
@@ -76,7 +86,7 @@ describe("factory add-preset", () => {
 	test.each([
 		[
 			{ "p/README.md": "x" },
-			/is not a preset: none of process.yaml, reviews.yaml, agents\//,
+			/is not a workflow: none of process.yaml, reviews.yaml, agents\//,
 		],
 		[
 			{ "p/process.yaml": "steps: []\n" },
@@ -92,7 +102,7 @@ describe("factory add-preset", () => {
 		],
 		[{ "p/agents/x.md": "no header" }, /x.md: missing YAML header/],
 	])(
-		"refuses an invalid preset without touching the config (%#)",
+		"refuses an invalid workflow without touching the config (%#)",
 		(files, message) => {
 			const { root, home } = demoProject(files as Record<string, string>);
 			const before = readFileSync(join(root, ".factory/config.yaml"), "utf8");
@@ -106,7 +116,7 @@ describe("factory add-preset", () => {
 	test("refuses a missing folder", () => {
 		const { root, home } = demoProject();
 		expect(() => addPreset({ cwd: root, home }, "absent")).toThrow(
-			/preset not found: absent/,
+			/workflow not found: absent/,
 		);
 	});
 });

@@ -1,26 +1,30 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import builder from "../presets/default/agents/builder.md" with {
-	type: "text",
-};
-import planner from "../presets/default/agents/planner.md" with {
-	type: "text",
-};
-import pr from "../presets/default/agents/pr.md" with { type: "text" };
-import spec from "../presets/default/agents/spec.md" with { type: "text" };
-import testPlanner from "../presets/default/agents/test-planner.md" with {
-	type: "text",
-};
-import testWriter from "../presets/default/agents/test-writer.md" with {
-	type: "text",
-};
-import processYaml from "../presets/default/process.yaml" with { type: "text" };
-import reviewsYaml from "../presets/default/reviews.yaml" with { type: "text" };
 import skill from "../skill/factory/SKILL.md" with { type: "text" };
 import processSkill from "../skill/factory-process/SKILL.md" with {
 	type: "text",
 };
 import specFormat from "../skill/factory-spec-format/SKILL.md" with {
+	type: "text",
+};
+import builder from "../workflows/default/agents/builder.md" with {
+	type: "text",
+};
+import planner from "../workflows/default/agents/planner.md" with {
+	type: "text",
+};
+import pr from "../workflows/default/agents/pr.md" with { type: "text" };
+import spec from "../workflows/default/agents/spec.md" with { type: "text" };
+import testPlanner from "../workflows/default/agents/test-planner.md" with {
+	type: "text",
+};
+import testWriter from "../workflows/default/agents/test-writer.md" with {
+	type: "text",
+};
+import processYaml from "../workflows/default/process.yaml" with {
+	type: "text",
+};
+import reviewsYaml from "../workflows/default/reviews.yaml" with {
 	type: "text",
 };
 
