@@ -53,7 +53,7 @@ In Claude Code, from the project repo:
 Claude creates a branch and one worktree per repo of your stack, then follows the process. It stops at each human step and shows you the deliverable:
 
 - **Spec and plan validation.** Approve, or give feedback: Claude reworks the document and comes back.
-- **Human test.** Claude gives you a test plan. Report a bug and it goes back to the build; ask for a change and it goes back to the spec.
+- **Human test.** Claude gives you a test plan. Report a bug or ask for a change: Claude sends it back to the build or to the spec.
 - **Blocked task.** After too many failed reviews in a row (15 by default), Claude asks you whether to continue.
 
 When everything passes, Claude opens one PR per changed repo, each linking to the others. Your original repos are never touched: all work happens in the worktrees.
@@ -72,7 +72,7 @@ Claude may also ask you something in Claude Code in the middle of a step, for ex
 
 ### Desktop app
 
-The same dashboard also runs as a desktop app, **AI Factory**, in a window of its own instead of a browser tab. The install script installs it; `factory update` keeps it up to date with the CLI. The app runs the installed CLI (`~/.local/bin/factory`, or `factory` on your `PATH`): it starts `factory ui` on a free port of `127.0.0.1` and shows the page it serves; quitting the app stops the server. The dashboard is therefore always the one of your CLI's version. Links to pull requests open in your browser. The app exists for macOS on Apple Silicon and Linux x64; Windows is not supported yet. On Linux, the AppImage needs FUSE 2 (`libfuse2`).
+The same dashboard also runs as a desktop app, **AI Factory**, in a window of its own instead of a browser tab. The install script installs it; `factory update` keeps it up to date with the CLI. The app runs the installed CLI (`~/.local/bin/factory`, or `factory` on your `PATH`): it starts `factory ui` on a free port of `127.0.0.1` and shows the page it serves; quitting the app stops the server. The dashboard is therefore always the one of your CLI's version. Links to pull requests open in your browser. When a task starts waiting for you (a step to approve or test, a question from Claude, Claude's turn ended, a blocked task) and the window is not in front, the app sends a desktop notification; macOS asks once whether to allow them. The app exists for macOS on Apple Silicon and Linux x64; Windows is not supported yet. On Linux, the AppImage needs FUSE 2 (`libfuse2`).
 
 To run or build it from a clone of this repo, you need [Rust](https://rustup.rs) 1.92 or later and, on Linux, the [Tauri system dependencies](https://tauri.app/start/prerequisites/):
 

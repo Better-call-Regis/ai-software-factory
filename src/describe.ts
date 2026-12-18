@@ -56,6 +56,8 @@ export function describeStep(
 			`## Developer feedback\n\nAt step ${task.feedback.step}:\n\n${task.feedback.text}`,
 		);
 	}
+	if (destinationPending(task, step))
+		parts.push(destinationSection(task, step));
 	if (task.last_report) parts.push(reportSection(task.last_report));
 
 	const context = [
@@ -95,6 +97,8 @@ function instructions(
 				`Run \`factory done\`: the CLI runs the script itself (\`${step.target}\`) and returns what comes next.`,
 			];
 		case "human":
+			// The developer answered; the destination section says what to do.
+			if (destinationPending(task, step)) return [];
 			if (step.target === "approve")
 				return [
 					'Waiting for the developer. Show them the previous step\'s deliverable, then pass on their answer: `factory approve` if they approve, `factory feedback "<text>"` otherwise.',
@@ -137,6 +141,31 @@ function stackSection(task: Task, config: Config): string {
 		.map(([k, v]) => `${k}=${shellQuote(v)}`)
 		.join(" ");
 	return `## Local stack\n\nBefore showing the test plan, start the task's local stack in the background (for example with the Bash tool's background mode):\n\n\`\`\`sh\ncd ${main} && ${vars} ${config.stack}\n\`\`\`\n\nWait until it is ready, then give the developer the URLs it prints. ${stop}`;
+}
+
+/** Feedback given at a step with a goto, with no destination yet: the agent picks it. */
+export function destinationPending(task: Task, step: Step): boolean {
+	return (
+		step.type === "human" &&
+		step.goto !== undefined &&
+		task.feedback?.step === step.id
+	);
+}
+
+const GOTO_HINT: Record<string, string> = {
+	build: "for a bug",
+	spec: "for a change to the spec",
+};
+
+function destinationSection(task: Task, step: Step): string {
+	const text = (task.feedback?.text ?? "").replaceAll('"', '\\"');
+	const options = (step.goto ?? [])
+		.map(
+			(g) =>
+				`\`factory feedback "${text}" --goto ${g}\`${GOTO_HINT[g] ? ` ${GOTO_HINT[g]}` : ""}`,
+		)
+		.join("; ");
+	return `## Destination to choose\n\nThe developer sent this feedback from factory ui without choosing where it goes: pick the destination yourself, from the feedback. Run ${options}.`;
 }
 
 function blockedSummary({ task, config }: Loaded): string {

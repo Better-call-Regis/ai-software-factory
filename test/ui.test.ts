@@ -412,6 +412,23 @@ describe("ui server", () => {
 		});
 	});
 
+	test("at the human test, the page sends no destination: the agent picks it", async () => {
+		const { home, task, moveTo } = j3();
+		moveTo("human-test");
+		const handle = createHandler(deps(home));
+		const res = await handle(
+			post("/api/feedback", {
+				project: "demo",
+				branch: "feat/x",
+				text: "button is broken",
+			}),
+		);
+		expect(res.status).toBe(200);
+		expect(task().progress.step).toBe("human-test");
+		expect(task().feedback?.text).toBe("button is broken");
+		expect((await res.json()).waiting).toBe("agent");
+	});
+
 	test("passes feedback on, with a goto at the human test", async () => {
 		const { home, task, moveTo } = j3();
 		moveTo("spec-validation");

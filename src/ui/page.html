@@ -350,7 +350,6 @@ function humanPanel(d) {
 	const opened = viewDoc && viewDoc !== d.review_document ? d.documents.find((x) => x.name === viewDoc) : null;
 	const isTest = d.human.kind === "test";
 	const title = esc(d.human.title);
-	const gotos = d.goto.map((g, i) => `<label style="display:inline-flex;gap:6px;align-items:center;font-size:14px;margin-right:16px"><input type="radio" name="goto" value="${esc(g)}"${i === 0 ? " checked" : ""}> back to <span class="mono">${esc(g)}</span></label>`).join("");
 	return `<section class="card needs-you" style="overflow:clip" aria-labelledby="todo">
 <div style="padding:24px 24px 0;display:flex;gap:16px;align-items:center">
 <div style="display:flex;flex-direction:column;gap:6px;flex:1">
@@ -363,9 +362,8 @@ ${opened ? `<div id="shown-doc" style="margin:20px 24px 0;display:flex;flex-wrap
 <div style="padding:0 24px 24px;display:flex;flex-direction:column;gap:14px">
 <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
 <button type="button" class="btn btn-primary" data-act="approve">${esc(d.human.approve)} →</button></div>
-<label for="fb" style="font-size:14px;font-weight:700;color:var(--ink);margin-top:8px">${isTest ? "Or report a bug (back to the build) or a change (back to the spec)" : "Or send feedback to the previous agent step"}</label>
+<label for="fb" style="font-size:14px;font-weight:700;color:var(--ink);margin-top:8px">${isTest ? "Or report a bug or a change: Claude decides whether it goes back to the build or to the spec" : "Or send feedback to the previous agent step"}</label>
 <textarea id="fb" rows="3" placeholder="What should change?"></textarea>
-${gotos ? `<div>${gotos}</div>` : ""}
 <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
 <button type="button" class="btn btn-tonal" data-act="feedback">Send feedback</button>
 <span class="muted">The task goes back to the agent, and Claude Code resumes by itself.</span></div>
@@ -484,20 +482,16 @@ function render() {
 	const fb = $("fb");
 	const typed = fb ? fb.value : "";
 	const focused = document.activeElement === fb;
-	const goto = document.querySelector('input[name="goto"]:checked')?.value;
 	$("main").innerHTML = html;
 	lastRender = html;
 	const fb2 = $("fb");
 	if (fb2) { fb2.value = typed; if (focused) fb2.focus(); }
-	if (goto) { const r = document.querySelector(`input[name="goto"][value="${CSS.escape(goto)}"]`); if (r) r.checked = true; }
 }
 
 async function act(kind) {
 	const body = { project: selected.project, branch: selected.branch };
 	if (kind === "feedback") {
 		body.text = $("fb").value;
-		const g = document.querySelector('input[name="goto"]:checked');
-		if (g) body.goto = g.value;
 	}
 	for (const b of document.querySelectorAll("[data-act]")) b.disabled = true;
 	try {

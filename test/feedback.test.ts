@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { done } from "../src/commands/done";
 import { feedback } from "../src/commands/feedback";
+import { taskDetail } from "../src/ui/data";
 import { j3 } from "./fixture-j3";
 
 describe("factory feedback", () => {
@@ -33,12 +34,23 @@ describe("factory feedback", () => {
 		expect(task().progress.step).toBe("spec-validation");
 	});
 
-	test("at the human test, the agent picks the destination with --goto", () => {
-		const { ctx, task, moveTo } = j3();
+	test("at the human test, feedback without --goto waits for the agent to pick the destination", () => {
+		const { ctx, home, task, moveTo } = j3();
 		moveTo("human-test");
-		expect(() => feedback(ctx, "the button does not work")).toThrow(
-			/choose the destination: --goto build or --goto spec/,
+		const out = feedback(ctx, "the button does not work");
+		expect(out).toContain("step: human-test\n");
+		expect(out).toContain("last_outcome: feedback\n");
+		expect(out).toContain("## Destination to choose");
+		expect(out).toContain(
+			'`factory feedback "the button does not work" --goto build` for a bug',
 		);
+		expect(task().progress.step).toBe("human-test");
+		expect(task().feedback).toMatchObject({
+			step: "human-test",
+			text: "the button does not work",
+		});
+		expect(taskDetail(home, "demo", "feat/x")?.waiting).toBe("agent");
+
 		expect(feedback(ctx, "the button does not work", "build")).toContain(
 			"step: build\n",
 		);

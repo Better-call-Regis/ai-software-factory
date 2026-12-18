@@ -3,6 +3,7 @@ import { join, relative } from "node:path";
 import { readSignal, type Signal } from "../commands/signal";
 import { repoBaseBranch } from "../config";
 import { lastActivity, type TaskCost, taskCost } from "../cost";
+import { destinationPending } from "../describe";
 import type { Step } from "../process";
 import { pendingReviewFile, reportsDir } from "../reports";
 import { loadReviews, readVerdict } from "../reviews";
@@ -146,7 +147,7 @@ function summary(loaded: Loaded, claudeDir?: string): TaskSummary {
 			? "done"
 			: task.progress.status === "blocked"
 				? "blocked"
-				: step?.type === "human"
+				: step?.type === "human" && !destinationPending(task, step)
 					? "human"
 					: "agent";
 	const raw =

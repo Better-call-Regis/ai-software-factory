@@ -10,6 +10,7 @@ import {
 import { pastTasks, taskDetail, uiState } from "./data";
 // @ts-expect-error: read as text to send it to the browser, not imported as a module
 import markdownSource from "./markdown.ts" with { type: "text" };
+import { notifications, type Snapshot } from "./notify";
 import pageFile from "./page.html" with { type: "text" };
 
 // Imported as text, though Bun types every .html import as a bundle.
@@ -43,6 +44,7 @@ interface Action {
 	branch?: unknown;
 	text?: unknown;
 	goto?: unknown;
+	snapshot?: unknown;
 }
 
 /** Request handler of `factory ui`, kept apart from the server so tests call it directly. */
@@ -134,6 +136,14 @@ export function createHandler(
 		switch (url.pathname) {
 			case "/api/update-check":
 				return json(state(true));
+			case "/api/notifications": {
+				// Read only: the desktop app asks every few seconds what to notify.
+				const before =
+					typeof body.snapshot === "object" && body.snapshot !== null
+						? (body.snapshot as Snapshot)
+						: null;
+				return json(notifications(before, state().tasks));
+			}
 			case "/api/approve":
 				return act(body, (cwd, branch) => approve({ cwd, home }, branch));
 			case "/api/feedback":

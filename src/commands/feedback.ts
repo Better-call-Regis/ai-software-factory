@@ -5,7 +5,9 @@ import { type Ctx, resolveTask, TaskError } from "../task";
 
 /**
  * Passes the developer's feedback on at a human step. At a validation, it goes back
- * to the previous agent step; where the step lists a goto, the agent picks the destination.
+ * to the previous agent step. Where the step lists a goto, the agent picks the
+ * destination: without --goto (feedback from factory ui), the feedback is kept and
+ * the task stays at the step until the agent runs feedback again with --goto.
  */
 export function feedback(
 	ctx: Ctx,
@@ -24,12 +26,7 @@ export function feedback(
 
 	let progress: ReturnType<typeof returnTo>;
 	if (step.goto) {
-		if (!target) {
-			throw new TaskError(
-				`choose the destination: ${step.goto.map((g) => `--goto ${g}`).join(" or ")}`,
-			);
-		}
-		progress = goTo(process, task.progress, target);
+		progress = target ? goTo(process, task.progress, target) : task.progress;
 	} else {
 		if (target)
 			throw new TaskError(
