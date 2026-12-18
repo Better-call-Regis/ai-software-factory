@@ -77,15 +77,15 @@ export function describeStep(
 }
 
 function instructions(
-	{ home, task, config, preset }: Loaded,
+	{ home, task, config, workflow }: Loaded,
 	step: Step,
 ): string[] {
 	switch (step.type) {
 		case "agent": {
-			const file = preset.agents[step.target];
+			const file = workflow.agents[step.target];
 			if (!file)
 				throw new Error(
-					`agent not found in workflow ${preset.name}: ${step.target}`,
+					`agent not found in workflow ${workflow.name}: ${step.target}`,
 				);
 			const agent = readAgent(file);
 			const lines = [`Role: ${agent.role}`, agent.prompt];
@@ -113,7 +113,7 @@ function instructions(
 				recursive: true,
 			});
 			const round = reviewRound(task.history, step.id);
-			const lines = loadReviews(preset, step).map((r) =>
+			const lines = loadReviews(workflow, step).map((r) =>
 				r.kind === "script"
 					? `- ${r.id}: \`${r.run}\`, run by the CLI.`
 					: `- ${r.id}: run \`${reviewCommand(r, round)}\` in the worktree, then write its report to ${pendingReviewFile(home, config, task, r.id)}, with a YAML header \`verdict: pass\` (nothing to fix) or \`verdict: fail\`.`,

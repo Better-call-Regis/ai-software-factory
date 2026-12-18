@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import pkg from "../package.json";
-import { addPreset } from "./commands/add-preset";
+import { addWorkflow } from "./commands/add-workflow";
 import { approve } from "./commands/approve";
 import { done } from "./commands/done";
 import { feedback } from "./commands/feedback";
@@ -55,6 +55,7 @@ const NEED_CONFIG = [
 	"approve",
 	"feedback",
 	"wait",
+	"add-workflow",
 	"add-preset",
 ];
 
@@ -201,7 +202,7 @@ export function main(argv: string[]): number | null {
 					throw new Error(
 						"give the workflow: factory add-workflow <folder or git URL>",
 					);
-				return print(addPreset(ctx, source));
+				return print(addWorkflow(ctx, source));
 			}
 			case "update":
 				return print(
@@ -237,7 +238,7 @@ export function main(argv: string[]): number | null {
 				const { values, positionals } = args(rest);
 				return print(
 					graph(ctx, positionals[0], {
-						defaultPreset: values.default ?? false,
+						defaultWorkflow: values.default ?? false,
 					}),
 				);
 			}

@@ -1,9 +1,9 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { sep } from "node:path";
 import { type Config, loadConfig } from "./config";
-import { type Preset, resolvePreset } from "./preset";
 import { type Process, parseProcess } from "./process";
 import { listTasks, type Task } from "./state";
+import { resolveWorkflow, type Workflow } from "./workflow";
 
 /** Where a command runs. */
 export interface Ctx {
@@ -15,7 +15,7 @@ export interface Loaded {
 	home: string;
 	task: Task;
 	config: Config;
-	preset: Preset;
+	workflow: Workflow;
 	process: Process;
 }
 
@@ -33,8 +33,8 @@ export function requireConfig(cwd: string): Config {
 	return config;
 }
 
-export function loadProcess(preset: Preset): Process {
-	return parseProcess(readFileSync(preset.process, "utf8"), preset.process);
+export function loadProcess(workflow: Workflow): Process {
+	return parseProcess(readFileSync(workflow.process, "utf8"), workflow.process);
 }
 
 const real = (path: string) => (existsSync(path) ? realpathSync(path) : path);
@@ -80,6 +80,6 @@ export function resolveTask(ctx: Ctx, branch?: string): Loaded {
 
 export function load(task: Task, home: string): Loaded {
 	const config = requireConfig(task.project_root);
-	const preset = resolvePreset(config.preset, config.root, home);
-	return { home, task, config, preset, process: loadProcess(preset) };
+	const workflow = resolveWorkflow(config.workflow, config.root, home);
+	return { home, task, config, workflow, process: loadProcess(workflow) };
 }

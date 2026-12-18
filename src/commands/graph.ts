@@ -3,15 +3,15 @@ import { resolve } from "node:path";
 import { loadConfig } from "../config";
 import { processGraph } from "../graph";
 import { type HeaderValue, render } from "../output";
-import { resolvePreset } from "../preset";
 import { ProcessError, parseProcess } from "../process";
 import type { Ctx } from "../task";
+import { resolveWorkflow } from "../workflow";
 
 /** Output of `factory graph`: the drawing of a process file, or of the project's workflow. */
 export function graph(
 	ctx: Ctx,
 	file?: string,
-	options: { defaultPreset?: boolean } = {},
+	options: { defaultWorkflow?: boolean } = {},
 ): string {
 	const header: Record<string, HeaderValue> = {};
 	let path: string;
@@ -20,14 +20,14 @@ export function graph(
 		if (!existsSync(path))
 			throw new ProcessError(`process file not found: ${path}`);
 	} else {
-		const config = options.defaultPreset ? null : loadConfig(ctx.cwd);
-		const preset = resolvePreset(
-			config?.preset ?? null,
+		const config = options.defaultWorkflow ? null : loadConfig(ctx.cwd);
+		const workflow = resolveWorkflow(
+			config?.workflow ?? null,
 			config?.root ?? ctx.cwd,
 			ctx.home,
 		);
-		header.workflow = preset.name;
-		path = preset.process;
+		header.workflow = workflow.name;
+		path = workflow.process;
 	}
 	const process = parseProcess(readFileSync(path, "utf8"), path);
 	return render(

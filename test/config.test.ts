@@ -15,7 +15,7 @@ describe("loadConfig", () => {
 			root,
 			file: `${root}/.factory/config.yaml`,
 			project: root.split("/").at(-1) as string,
-			preset: null,
+			workflow: null,
 			base_branch: "develop",
 			repos: [{ path: ".", copy: [] }],
 			specs_dir: "specs/",
@@ -30,10 +30,10 @@ describe("loadConfig", () => {
 	test("reads the workflow line, and the preset line of older configs", () => {
 		const a = tmp();
 		writeTree(a, { ".factory/config.yaml": "workflow: ./w\n" });
-		expect(loadConfig(a)?.preset).toBe("./w");
+		expect(loadConfig(a)?.workflow).toBe("./w");
 		const b = tmp();
 		writeTree(b, { ".factory/config.yaml": "preset: ./p\n" });
-		expect(loadConfig(b)?.preset).toBe("./p");
+		expect(loadConfig(b)?.workflow).toBe("./p");
 	});
 
 	test("refuses a workflow line and a preset line together", () => {

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { type Preset, presetFile } from "./preset";
 import type { Step } from "./process";
 import type { HistoryEntry } from "./state";
+import { type Workflow, workflowFile } from "./workflow";
 
 export type Review =
 	| { id: string; kind: "script"; run: string }
@@ -129,8 +129,8 @@ export function readVerdict(file: string): "pass" | "fail" {
 	return verdict;
 }
 
-/** Reviews of a reviews step, read from the preset's file (or the default preset's). */
-export function loadReviews(preset: Preset, step: Step): Review[] {
-	const file = presetFile(preset, step.target);
+/** Reviews of a reviews step, read from the workflow's file (or the default workflow's). */
+export function loadReviews(workflow: Workflow, step: Step): Review[] {
+	const file = workflowFile(workflow, step.target);
 	return parseReviews(readFileSync(file, "utf8"), file);
 }

@@ -84,7 +84,7 @@ export function done(ctx: Ctx, branch?: string, prs: string[] = []): string {
 		if (step.type === "script") {
 			result = runScriptStep(loaded, step);
 		} else if (step.type === "reviews") {
-			const reviews = loadReviews(loaded.preset, step);
+			const reviews = loadReviews(loaded.workflow, step);
 			const missing = reviews.filter(
 				(r) =>
 					r.kind === "agent" &&

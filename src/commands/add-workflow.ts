@@ -7,12 +7,16 @@ import {
 } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import { readAgent } from "../agent";
-import { setPresetInConfig } from "../config";
+import { setWorkflowInConfig } from "../config";
 import { render } from "../output";
-import { DEFAULT_PRESET_DIR, PresetError, resolvePreset } from "../preset";
 import { parseProcess } from "../process";
 import { parseReviews } from "../reviews";
 import { type Ctx, requireConfig } from "../task";
+import {
+	DEFAULT_WORKFLOW_DIR,
+	resolveWorkflow,
+	WorkflowError,
+} from "../workflow";
 
 const MARKERS = ["process.yaml", "reviews.yaml", "agents"];
 
@@ -25,7 +29,7 @@ export function isGitUrl(value: string): boolean {
 }
 
 /** Adds a workflow (local folder or git repo) and selects it in the project config. */
-export function addPreset(ctx: Ctx, source: string): string {
+export function addWorkflow(ctx: Ctx, source: string): string {
 	const config = requireConfig(ctx.cwd);
 	let dir: string;
 	let value: string;
@@ -42,7 +46,7 @@ export function addPreset(ctx: Ctx, source: string): string {
 			git(ctx.home, ["clone", "-q", "--depth", "1", source, dir]);
 		}
 		try {
-			validatePreset(dir, config.root, ctx.home);
+			validateWorkflow(dir, config.root, ctx.home);
 		} catch (e) {
 			if (action === "added") rmSync(dir, { recursive: true, force: true });
 			throw e;
@@ -50,16 +54,18 @@ export function addPreset(ctx: Ctx, source: string): string {
 	} else {
 		dir = resolve(ctx.cwd, source);
 		if (!existsSync(dir) || !statSync(dir).isDirectory()) {
-			throw new PresetError(`workflow not found: ${source} (looked in ${dir})`);
+			throw new WorkflowError(
+				`workflow not found: ${source} (looked in ${dir})`,
+			);
 		}
 		const rel = relative(config.root, dir);
 		value = rel.startsWith("..") ? rel : `./${rel}`;
-		validatePreset(dir, config.root, ctx.home);
+		validateWorkflow(dir, config.root, ctx.home);
 	}
 
-	setPresetInConfig(config.file, value);
+	setWorkflowInConfig(config.file, value);
 	const files = listFiles(dir).map((f) =>
-		existsSync(join(DEFAULT_PRESET_DIR, f))
+		existsSync(join(DEFAULT_WORKFLOW_DIR, f))
 			? `- ${f} (replaces the default workflow's)`
 			: `- ${f}`,
 	);
@@ -79,13 +85,13 @@ export function addPreset(ctx: Ctx, source: string): string {
 }
 
 /** Checks a workflow's structure and each of its files. */
-export function validatePreset(
+export function validateWorkflow(
 	dir: string,
 	projectRoot: string,
 	home: string,
 ): void {
 	if (!MARKERS.some((m) => existsSync(join(dir, m)))) {
-		throw new PresetError(
+		throw new WorkflowError(
 			`${dir} is not a workflow: none of process.yaml, reviews.yaml, agents/`,
 		);
 	}
@@ -105,10 +111,10 @@ export function validatePreset(
 			readFileSync(processFile, "utf8"),
 			processFile,
 		);
-		const preset = resolvePreset(dir, projectRoot, home);
+		const workflow = resolveWorkflow(dir, projectRoot, home);
 		for (const step of process.steps) {
-			if (step.type === "agent" && !preset.agents[step.target]) {
-				throw new PresetError(
+			if (step.type === "agent" && !workflow.agents[step.target]) {
+				throw new WorkflowError(
 					`${processFile}: step ${step.id}: unknown agent: ${step.target}`,
 				);
 			}
@@ -131,7 +137,7 @@ function listFiles(dir: string, prefix = ""): string[] {
 function git(cwd: string, args: string[]): void {
 	const proc = Bun.spawnSync(["git", ...args], { cwd });
 	if (proc.exitCode !== 0) {
-		throw new PresetError(
+		throw new WorkflowError(
 			`git ${args[0]} failed: ${proc.stderr.toString().trim()}`,
 		);
 	}

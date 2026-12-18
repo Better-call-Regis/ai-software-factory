@@ -48,7 +48,7 @@ const task = (
 	project_root: `/src/${name}`,
 	branch,
 	request: `request ${branch}`,
-	preset: "default",
+	workflow: "default",
 	progress: { step, status, failed_reviews } as never,
 	task_dir: `/w/${name}/${branch}`,
 	worktrees: [],
@@ -292,6 +292,13 @@ describe("factory --init", () => {
 		expect(require("node:fs").readFileSync(claude.prompt, "utf8")).toContain(
 			"factory setup",
 		);
+	});
+
+	test("add-workflow without a config starts the init too", () => {
+		const root = join(tmp(), "neuf");
+		require("./helpers").initRepo(root);
+		const r = run(["add-workflow", "p"], root, tmp(), { CLAUDECODE: "1" });
+		expect(r.out).toContain("reason: no factory config found\n");
 	});
 
 	test("without arguments, with a config, prints the help", () => {

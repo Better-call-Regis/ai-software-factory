@@ -27,7 +27,7 @@ bun run build       # binary for this machine, in dist/
 bun run build:all   # macOS and Linux, arm64 and x64
 ```
 
-The default workflow and the skill are embedded in the binary (`src/embedded.ts`). On first use the binary writes the workflow to `~/.factory/cache/default-workflow-<version>/`. In the code, a workflow is still a `Preset` (`src/preset.ts`).
+The default workflow and the skill are embedded in the binary (`src/embedded.ts`). On first use the binary writes the workflow to `~/.factory/cache/default-workflow-<version>/`. Workflows are read in `src/workflow.ts`.
 
 ## Update check
 

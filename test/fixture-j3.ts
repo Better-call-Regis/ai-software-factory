@@ -28,7 +28,7 @@ export const REVIEWS = `reviews:
     command: /code-review high
 `;
 
-/** "demo" project with a test preset and a started task feat/x. */
+/** "demo" project with a test workflow and a started task feat/x. */
 export function j3(options: { reviews?: string; config?: string } = {}) {
 	const project = demoProject({
 		".factory/config.yaml":

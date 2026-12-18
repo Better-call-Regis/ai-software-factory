@@ -18,7 +18,7 @@ const input = (branch = "feat/export-pdf", project = "demo") => ({
 	project_root: `/src/${project}`,
 	branch,
 	request: "add a PDF export",
-	preset: "default",
+	workflow: "default",
 	progress: { step: "spec", status: "active", failed_reviews: 0 } as const,
 	task_dir: `/home/worktrees/${project}/${branch}`,
 	worktrees: [
@@ -35,6 +35,20 @@ describe("factoryHome", () => {
 });
 
 describe("task state", () => {
+	test("a task saved before the rename, with preset, reads with workflow", () => {
+		const home = tmp();
+		const task = createTask(home, input());
+		const { workflow, ...rest } = task as typeof task & { workflow: string };
+		writeFileSync(
+			taskFile(home, "demo", "feat/export-pdf"),
+			JSON.stringify({ ...rest, preset: "team" }),
+		);
+		const read = readTask(home, "demo", "feat/export-pdf");
+		expect(read?.workflow).toBe("team");
+		expect(read && "preset" in read).toBe(false);
+		expect(listTasks(home)[0]?.workflow).toBe("team");
+	});
+
 	test("a task is one JSON file per project and branch", () => {
 		const home = tmp();
 		const task = createTask(home, input(), new Date("2026-12-16T10:00:00Z"));

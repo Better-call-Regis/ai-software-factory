@@ -1,18 +1,22 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { DEFAULT_PRESET_DIR, PresetError, resolvePreset } from "../src/preset";
 import { advance, parseProcess, returnTo } from "../src/process";
+import {
+	DEFAULT_WORKFLOW_DIR,
+	resolveWorkflow,
+	WorkflowError,
+} from "../src/workflow";
 import { tmp, writeTree } from "./helpers";
 
 const home = tmp();
 
-describe("resolvePreset", () => {
-	test("without a preset, everything comes from the default preset", () => {
-		const preset = resolvePreset(null, "/project", home);
-		expect(preset.name).toBe("default");
-		expect(preset.process).toBe(join(DEFAULT_PRESET_DIR, "process.yaml"));
-		expect(preset.reviews).toBe(join(DEFAULT_PRESET_DIR, "reviews.yaml"));
-		expect(Object.keys(preset.agents).sort()).toEqual([
+describe("resolveWorkflow", () => {
+	test("without a workflow, everything comes from the default workflow", () => {
+		const workflow = resolveWorkflow(null, "/project", home);
+		expect(workflow.name).toBe("default");
+		expect(workflow.process).toBe(join(DEFAULT_WORKFLOW_DIR, "process.yaml"));
+		expect(workflow.reviews).toBe(join(DEFAULT_WORKFLOW_DIR, "reviews.yaml"));
+		expect(Object.keys(workflow.agents).sort()).toEqual([
 			"builder",
 			"planner",
 			"pr",
@@ -22,51 +26,53 @@ describe("resolvePreset", () => {
 		]);
 	});
 
-	test("falls back file by file to the default preset", () => {
+	test("falls back file by file to the default workflow", () => {
 		const root = tmp();
 		writeTree(root, {
 			"presets/house/agents/builder.md": "---\nname: builder\n---\n",
 			"presets/house/agents/security.md": "---\nname: security\n---\n",
 		});
-		const preset = resolvePreset("./presets/house", root, home);
-		expect(preset.name).toBe("house");
-		expect(preset.agents.builder).toBe(
+		const workflow = resolveWorkflow("./presets/house", root, home);
+		expect(workflow.name).toBe("house");
+		expect(workflow.agents.builder).toBe(
 			join(root, "presets/house/agents/builder.md"),
 		);
-		expect(preset.agents.security).toBe(
+		expect(workflow.agents.security).toBe(
 			join(root, "presets/house/agents/security.md"),
 		);
-		expect(preset.agents.spec).toBe(join(DEFAULT_PRESET_DIR, "agents/spec.md"));
-		expect(preset.process).toBe(join(DEFAULT_PRESET_DIR, "process.yaml"));
+		expect(workflow.agents.spec).toBe(
+			join(DEFAULT_WORKFLOW_DIR, "agents/spec.md"),
+		);
+		expect(workflow.process).toBe(join(DEFAULT_WORKFLOW_DIR, "process.yaml"));
 	});
 
 	test("a plain name means a workflow added with add-workflow", () => {
 		writeTree(home, { "workflows/team/process.yaml": "steps: []\n" });
-		const preset = resolvePreset("team", "/project", home);
-		expect(preset.process).toBe(join(home, "workflows/team/process.yaml"));
+		const workflow = resolveWorkflow("team", "/project", home);
+		expect(workflow.process).toBe(join(home, "workflows/team/process.yaml"));
 	});
 
 	test("a plain name also finds a workflow cloned before the rename, in presets/", () => {
 		writeTree(home, { "presets/old/process.yaml": "steps: []\n" });
-		const preset = resolvePreset("old", "/project", home);
-		expect(preset.process).toBe(join(home, "presets/old/process.yaml"));
+		const workflow = resolveWorkflow("old", "/project", home);
+		expect(workflow.process).toBe(join(home, "presets/old/process.yaml"));
 	});
 
-	test("a missing preset gives a readable error", () => {
-		expect(() => resolvePreset("./absent", "/project", home)).toThrow(
-			PresetError,
+	test("a missing workflow gives a readable error", () => {
+		expect(() => resolveWorkflow("./absent", "/project", home)).toThrow(
+			WorkflowError,
 		);
-		expect(() => resolvePreset("unknown", "/project", home)).toThrow(
+		expect(() => resolveWorkflow("unknown", "/project", home)).toThrow(
 			/workflow not found: unknown/,
 		);
 	});
 });
 
-describe("default preset", () => {
+describe("default workflow", () => {
 	test("its process follows the spec", async () => {
-		const preset = resolvePreset(null, "/project", home);
-		const text = await Bun.file(preset.process).text();
-		const process = parseProcess(text, preset.process);
+		const workflow = resolveWorkflow(null, "/project", home);
+		const text = await Bun.file(workflow.process).text();
+		const process = parseProcess(text, workflow.process);
 		expect(process.steps.map((s) => s.id)).toEqual([
 			"spec",
 			"spec-validation",
@@ -81,15 +87,15 @@ describe("default preset", () => {
 			"pr",
 		]);
 		for (const step of process.steps.filter((s) => s.type === "agent")) {
-			expect(preset.agents[step.target]).toBeDefined();
+			expect(workflow.agents[step.target]).toBeDefined();
 		}
 	});
 
 	test("validations send feedback back to their document, and approved plans go to the TDD tests", async () => {
-		const preset = resolvePreset(null, "/project", home);
+		const workflow = resolveWorkflow(null, "/project", home);
 		const process = parseProcess(
-			await Bun.file(preset.process).text(),
-			preset.process,
+			await Bun.file(workflow.process).text(),
+			workflow.process,
 		);
 		const at = (step: string) =>
 			({ step, status: "active", failed_reviews: 0 }) as const;
@@ -104,27 +110,27 @@ describe("default preset", () => {
 	});
 
 	test("the test writer writes failing tests first, and the builder keeps them", async () => {
-		const preset = resolvePreset(null, "/project", home);
+		const workflow = resolveWorkflow(null, "/project", home);
 		const writer = await Bun.file(
-			preset.agents["test-writer"] as string,
+			workflow.agents["test-writer"] as string,
 		).text();
 		expect(writer).toMatch(/fail/);
 		expect(writer).toMatch(/no production code/i);
-		const builder = await Bun.file(preset.agents.builder as string).text();
+		const builder = await Bun.file(workflow.agents.builder as string).text();
 		expect(builder).toMatch(/make the failing tests pass/i);
 	});
 
 	test("the PR agent credits Claude Code and the factory in every PR", async () => {
-		const preset = resolvePreset(null, "/project", home);
-		const pr = await Bun.file(preset.agents.pr as string).text();
+		const workflow = resolveWorkflow(null, "/project", home);
+		const pr = await Bun.file(workflow.agents.pr as string).text();
 		expect(pr).toContain(
 			"🤖 Generated with [Claude Code](https://claude.com/claude-code) and [Local Software Factory](https://github.com/diagngrow/ai-software-factory)",
 		);
 	});
 
 	test("each agent has a header with name and role", async () => {
-		const preset = resolvePreset(null, "/project", home);
-		for (const [name, path] of Object.entries(preset.agents)) {
+		const workflow = resolveWorkflow(null, "/project", home);
+		for (const [name, path] of Object.entries(workflow.agents)) {
 			const text = await Bun.file(path).text();
 			const header = text.match(/^---\n([\s\S]*?)\n---\n/)?.[1];
 			expect(header).toBeDefined();

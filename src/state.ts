@@ -39,7 +39,7 @@ export interface Task {
 	request: string;
 	/** Short title chosen by the agent at start; absent on older tasks. */
 	title?: string;
-	preset: string;
+	workflow: string;
 	progress: Progress;
 	/** Task folder: one worktree per repo of the stack. */
 	task_dir: string;
@@ -147,7 +147,13 @@ export function listTasks(home: string, project?: string): Task[] {
 
 function read(file: string): Task {
 	try {
-		return JSON.parse(readFileSync(file, "utf8")) as Task;
+		const data = JSON.parse(readFileSync(file, "utf8"));
+		// Tasks saved before workflows were renamed hold their name in `preset`.
+		if (data.workflow === undefined && data.preset !== undefined) {
+			const { preset, ...rest } = data;
+			return { ...rest, workflow: preset } as Task;
+		}
+		return data as Task;
 	} catch (e) {
 		throw new StateError(
 			`unreadable state file: ${file} (${(e as Error).message})`,

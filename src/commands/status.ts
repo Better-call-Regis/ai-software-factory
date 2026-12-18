@@ -1,9 +1,9 @@
 import type { Config } from "../config";
 import { render, table } from "../output";
-import { resolvePreset } from "../preset";
 import type { Progress } from "../process";
 import { listTasks } from "../state";
 import { taskTitle } from "../title";
+import { resolveWorkflow } from "../workflow";
 
 const STATUS_LABEL: Record<Progress["status"], string> = {
 	active: "in progress",
@@ -15,12 +15,12 @@ export function status(config: Config | null, home: string): string {
 	const tasks = listTasks(home, config?.project).filter(
 		(t) => t.progress.status !== "done",
 	);
-	const preset = config
-		? resolvePreset(config.preset, config.root, home).name
+	const workflow = config
+		? resolveWorkflow(config.workflow, config.root, home).name
 		: null;
 	const header = {
 		project: config?.project ?? null,
-		workflow: preset,
+		workflow: workflow,
 		tasks: tasks.length,
 	};
 	const title = config

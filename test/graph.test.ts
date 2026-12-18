@@ -101,7 +101,9 @@ describe("factory graph", () => {
 			"house/process.yaml": SMALL,
 		});
 		expect(graph({ cwd: root, home })).toContain("workflow: house\n");
-		const out = graph({ cwd: root, home }, undefined, { defaultPreset: true });
+		const out = graph({ cwd: root, home }, undefined, {
+			defaultWorkflow: true,
+		});
 		expect(out).toContain("workflow: default\n");
 		expect(out).toContain("spec-validation");
 	});

@@ -11,12 +11,12 @@ import {
 	isRepo,
 	removeWorktree,
 } from "../git";
-import { resolvePreset } from "../preset";
 import { firstStep } from "../process";
 import { runScript } from "../runner";
 import { createTask, deleteTask, type Task, type Worktree } from "../state";
 import { type Ctx, load, loadProcess, requireConfig, TaskError } from "../task";
 import { checkTitle } from "../title";
+import { resolveWorkflow } from "../workflow";
 
 interface StackRepo {
 	repo: string;
@@ -68,8 +68,8 @@ export function start(
 		if (branchExists(r.abs, branch))
 			throw new TaskError(`branch ${branch} already exists in ${r.name}`);
 	}
-	const preset = resolvePreset(config.preset, config.root, ctx.home);
-	const process = loadProcess(preset);
+	const workflow = resolveWorkflow(config.workflow, config.root, ctx.home);
+	const process = loadProcess(workflow);
 
 	const taskDir = join(
 		ctx.home,
@@ -87,7 +87,7 @@ export function start(
 		branch,
 		request: request.trim(),
 		...(checked ? { title: checked } : {}),
-		preset: preset.name,
+		workflow: workflow.name,
 		progress: firstStep(process),
 		task_dir: taskDir,
 		worktrees,

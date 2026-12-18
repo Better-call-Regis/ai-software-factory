@@ -86,7 +86,7 @@ export interface ReviewInfo {
 }
 
 export interface TaskDetail extends TaskSummary {
-	preset: string;
+	workflow: string;
 	base_branch: string;
 	created_at: string;
 	/** When the task reached its current step. */
@@ -216,7 +216,7 @@ function summaries(
 		try {
 			out.push(summary(load(task, home), claudeDir));
 		} catch {
-			// a task whose project or preset can no longer be read is left out
+			// a task whose project or workflow can no longer be read is left out
 		}
 	}
 	return out;
@@ -431,8 +431,8 @@ function diffStat(path: string, base: string) {
 
 function reviews(loaded: Loaded, step: Step): ReviewInfo[] {
 	if (step.type !== "reviews") return [];
-	const { home, config, task, preset } = loaded;
-	return loadReviews(preset, step).map((r) => {
+	const { home, config, task, workflow } = loaded;
+	return loadReviews(workflow, step).map((r) => {
 		if (r.kind === "script")
 			return { id: r.id, kind: "script", state: "at-done" };
 		const file = pendingReviewFile(home, config, task, r.id);
@@ -458,7 +458,7 @@ export function taskDetail(
 	const task = readTask(home, project, branch);
 	if (!task) return null;
 	const loaded = load(task, home);
-	const { process, config, preset } = loaded;
+	const { process, config, workflow } = loaded;
 	const current = process.steps.find((s) => s.id === task.progress.step);
 	if (!current) return null;
 
@@ -500,7 +500,7 @@ export function taskDetail(
 
 	return {
 		...summary(loaded, claudeDir),
-		preset: preset.name,
+		workflow: workflow.name,
 		base_branch: [
 			...new Set(task.worktrees.map((w) => repoBaseBranch(config, w.repo))),
 		].join(", "),

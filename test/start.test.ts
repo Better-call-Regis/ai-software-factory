@@ -24,7 +24,7 @@ describe("factory start", () => {
 			project_root: root,
 			branch: "feat/export-pdf",
 			request: "add a PDF export",
-			preset: "default",
+			workflow: "default",
 			progress: { step: "spec", status: "active", failed_reviews: 0 },
 			task_dir: taskDir,
 			worktrees: [{ repo: ".", path: worktree }],

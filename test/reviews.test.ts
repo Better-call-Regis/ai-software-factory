@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { presetFile, resolvePreset } from "../src/preset";
 import {
 	parseReviews,
 	ReviewsError,
@@ -9,6 +8,7 @@ import {
 	reviewRound,
 } from "../src/reviews";
 import type { HistoryEntry } from "../src/state";
+import { resolveWorkflow, workflowFile } from "../src/workflow";
 import { tmp, writeTree } from "./helpers";
 
 describe("parseReviews", () => {
@@ -82,10 +82,10 @@ describe("parseReviews", () => {
 	});
 
 	test("the default file is valid", async () => {
-		const preset = resolvePreset(null, "/p", tmp());
+		const workflow = resolveWorkflow(null, "/p", tmp());
 		const reviews = parseReviews(
-			await Bun.file(preset.reviews).text(),
-			preset.reviews,
+			await Bun.file(workflow.reviews).text(),
+			workflow.reviews,
 		);
 		expect(reviews.map((r) => [r.id, r.kind])).toEqual([
 			["full-tests", "script"],
@@ -183,12 +183,14 @@ describe("readVerdict", () => {
 	});
 });
 
-describe("presetFile", () => {
-	test("takes the preset's file, otherwise the default preset's", () => {
+describe("workflowFile", () => {
+	test("takes the workflow's file, otherwise the default workflow's", () => {
 		const root = tmp();
 		writeTree(root, { "p/autres.yaml": "reviews: []\n" });
-		const preset = resolvePreset("./p", root, tmp());
-		expect(presetFile(preset, "autres.yaml")).toBe(join(root, "p/autres.yaml"));
-		expect(presetFile(preset, "reviews.yaml")).toBe(preset.reviews);
+		const workflow = resolveWorkflow("./p", root, tmp());
+		expect(workflowFile(workflow, "autres.yaml")).toBe(
+			join(root, "p/autres.yaml"),
+		);
+		expect(workflowFile(workflow, "reviews.yaml")).toBe(workflow.reviews);
 	});
 });

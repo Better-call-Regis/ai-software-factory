@@ -1,19 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { addPreset } from "../src/commands/add-preset";
-import { setPresetInConfig } from "../src/config";
+import { addWorkflow } from "../src/commands/add-workflow";
+import { setWorkflowInConfig } from "../src/config";
 import { demoProject, git, initRepo, tmp, writeTree } from "./helpers";
 
 const AGENT = "---\nname: security\nrole: Checks security\n---\nYou check.\n";
 
-describe("setPresetInConfig", () => {
+describe("setWorkflowInConfig", () => {
 	test("replaces the workflow line and keeps the rest of the file", () => {
 		const dir = tmp();
 		writeTree(dir, {
 			"c.yaml": "# my config\nbase_branch: main\nworkflow: ./old   # comment\n",
 		});
-		setPresetInConfig(join(dir, "c.yaml"), "team");
+		setWorkflowInConfig(join(dir, "c.yaml"), "team");
 		expect(readFileSync(join(dir, "c.yaml"), "utf8")).toBe(
 			"# my config\nbase_branch: main\nworkflow: team\n",
 		);
@@ -22,7 +22,7 @@ describe("setPresetInConfig", () => {
 	test("replaces an old preset line with a workflow line", () => {
 		const dir = tmp();
 		writeTree(dir, { "c.yaml": "base_branch: main\npreset: ./old\n" });
-		setPresetInConfig(join(dir, "c.yaml"), "team");
+		setWorkflowInConfig(join(dir, "c.yaml"), "team");
 		expect(readFileSync(join(dir, "c.yaml"), "utf8")).toBe(
 			"base_branch: main\nworkflow: team\n",
 		);
@@ -31,7 +31,7 @@ describe("setPresetInConfig", () => {
 	test("adds the workflow line when missing", () => {
 		const dir = tmp();
 		writeTree(dir, { "c.yaml": "base_branch: main\n" });
-		setPresetInConfig(join(dir, "c.yaml"), "./p");
+		setWorkflowInConfig(join(dir, "c.yaml"), "./p");
 		expect(readFileSync(join(dir, "c.yaml"), "utf8")).toBe(
 			"workflow: ./p\nbase_branch: main\n",
 		);
@@ -45,7 +45,7 @@ describe("factory add-workflow", () => {
 			"presets/house/agents/builder.md":
 				"---\nname: builder\nrole: Builds\n---\nx\n",
 		});
-		const out = addPreset({ cwd: root, home }, "presets/house");
+		const out = addWorkflow({ cwd: root, home }, "presets/house");
 		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
 			"workflow: ./presets/house\n",
 		);
@@ -60,15 +60,15 @@ describe("factory add-workflow", () => {
 
 	test("a git repo is cloned into ~/.factory/workflows, then selected by its name", () => {
 		const { root, home } = demoProject();
-		const source = initRepo(join(tmp(), "team-preset"), {
+		const source = initRepo(join(tmp(), "team-workflow"), {
 			"agents/security.md": AGENT,
 		});
-		addPreset({ cwd: root, home }, `file://${source}`);
+		addWorkflow({ cwd: root, home }, `file://${source}`);
 		expect(
-			existsSync(join(home, "workflows/team-preset/agents/security.md")),
+			existsSync(join(home, "workflows/team-workflow/agents/security.md")),
 		).toBe(true);
 		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
-			"workflow: team-preset\n",
+			"workflow: team-workflow\n",
 		);
 
 		writeTree(source, {
@@ -76,8 +76,8 @@ describe("factory add-workflow", () => {
 		});
 		git(source, "add", "-A");
 		git(source, "commit", "-q", "-m", "reviews");
-		const out = addPreset({ cwd: root, home }, `file://${source}`);
-		expect(existsSync(join(home, "workflows/team-preset/reviews.yaml"))).toBe(
+		const out = addWorkflow({ cwd: root, home }, `file://${source}`);
+		expect(existsSync(join(home, "workflows/team-workflow/reviews.yaml"))).toBe(
 			true,
 		);
 		expect(out).toContain("updated");
@@ -106,7 +106,7 @@ describe("factory add-workflow", () => {
 		(files, message) => {
 			const { root, home } = demoProject(files as Record<string, string>);
 			const before = readFileSync(join(root, ".factory/config.yaml"), "utf8");
-			expect(() => addPreset({ cwd: root, home }, "p")).toThrow(message);
+			expect(() => addWorkflow({ cwd: root, home }, "p")).toThrow(message);
 			expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toBe(
 				before,
 			);
@@ -115,7 +115,7 @@ describe("factory add-workflow", () => {
 
 	test("refuses a missing folder", () => {
 		const { root, home } = demoProject();
-		expect(() => addPreset({ cwd: root, home }, "absent")).toThrow(
+		expect(() => addWorkflow({ cwd: root, home }, "absent")).toThrow(
 			/workflow not found: absent/,
 		);
 	});

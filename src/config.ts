@@ -15,7 +15,7 @@ export interface Config {
 	file: string;
 	/** Project name: the main repo folder name. */
 	project: string;
-	preset: string | null;
+	workflow: string | null;
 	base_branch: string;
 	repos: RepoConfig[];
 	specs_dir: string;
@@ -109,7 +109,7 @@ export function parseConfig(root: string, file: string, text: string): Config {
 		root,
 		file,
 		project: basename(root),
-		preset: text_("workflow", null) ?? text_("preset", null),
+		workflow: text_("workflow", null) ?? text_("preset", null),
 		base_branch: text_("base_branch", "main") as string,
 		repos: parseRepos(data.repos, fail),
 		specs_dir: text_("specs_dir", "specs/") as string,
@@ -171,7 +171,7 @@ export function repoBaseBranch(config: Config, repo: string): string {
  * Sets the workflow in the config file and leaves the rest of the file untouched.
  * An old `preset:` line becomes a `workflow:` line.
  */
-export function setPresetInConfig(file: string, value: string): void {
+export function setWorkflowInConfig(file: string, value: string): void {
 	const text = readFileSync(file, "utf8");
 	const line = `workflow: ${value}`;
 	const current = /^(workflow|preset):.*$/m;

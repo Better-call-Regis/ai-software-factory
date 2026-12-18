@@ -29,10 +29,10 @@ import reviewsYaml from "../workflows/default/reviews.yaml" with {
 };
 
 /**
- * The default preset and the skills, embedded in the compiled binary.
+ * The default workflow and the skills, embedded in the compiled binary.
  * A test checks that these lists match the repo's files.
  */
-export const EMBEDDED_PRESET = {
+export const EMBEDDED_WORKFLOW = {
 	"process.yaml": processYaml,
 	"reviews.yaml": reviewsYaml,
 	"agents/spec.md": spec,
@@ -50,9 +50,9 @@ export const EMBEDDED_SKILLS = {
 	"factory-process/SKILL.md": processSkill,
 } satisfies Record<string, string>;
 
-/** Writes the embedded preset to `dir` (missing or changed files only) and returns `dir`. */
-export function materializePreset(dir: string): string {
-	for (const [rel, content] of Object.entries(EMBEDDED_PRESET)) {
+/** Writes the embedded workflow to `dir` (missing or changed files only) and returns `dir`. */
+export function materializeWorkflow(dir: string): string {
+	for (const [rel, content] of Object.entries(EMBEDDED_WORKFLOW)) {
 		const file = join(dir, rel);
 		if (existsSync(file) && readFileSync(file, "utf8") === content) continue;
 		mkdirSync(dirname(file), { recursive: true });
