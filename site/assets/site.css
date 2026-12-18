@@ -131,9 +131,9 @@ a:hover {
 	height: 1.25em;
 	line-height: 1.25em;
 	overflow: hidden;
-	width: 2ch;
+	width: 11ch;
+	text-align: center;
 	color: #44d895;
-	animation: rollw 7s infinite;
 }
 .roll-in {
 	display: flex;
@@ -153,21 +153,6 @@ a:hover {
 	28.6%,
 	100% {
 		transform: translateY(-11.25em);
-	}
-}
-@keyframes rollw {
-	0% {
-		width: 2ch;
-		animation-timing-function: ease-out;
-	}
-	4%,
-	24% {
-		width: 11ch;
-		animation-timing-function: ease-in-out;
-	}
-	30%,
-	100% {
-		width: 2ch;
 	}
 }
 .sr {
@@ -670,7 +655,6 @@ a:hover {
 @media (prefers-reduced-motion: reduce) {
 	.needs,
 	.cur,
-	.roll,
 	.roll-in {
 		animation: none;
 	}
