@@ -125,7 +125,7 @@ a:hover {
 .logo:hover {
 	color: #fff;
 }
-/* "AI" rolls through the agent names */
+/* "AI" spins through the agent names, slows down, lands on AI, then waits 5 s */
 .roll {
 	display: inline-block;
 	height: 1.25em;
@@ -133,63 +133,39 @@ a:hover {
 	overflow: hidden;
 	width: 2ch;
 	color: #44d895;
-	animation: rollw 10s ease-in-out infinite;
+	animation: rollw 7s infinite;
 }
 .roll-in {
 	display: flex;
 	flex-direction: column;
-	animation: rolly 10s ease-in-out infinite;
+	animation: rolly 7s infinite;
 }
 .roll-in span {
 	height: 1.25em;
 	white-space: nowrap;
 }
+/* 2 s of spin (10 names, ease-out), then 5 s on AI */
 @keyframes rolly {
-	0%,
-	16% {
+	0% {
 		transform: translateY(0);
+		animation-timing-function: cubic-bezier(0.2, 0.55, 0.25, 1);
 	}
-	20%,
-	36% {
-		transform: translateY(-1.25em);
-	}
-	40%,
-	56% {
-		transform: translateY(-2.5em);
-	}
-	60%,
-	76% {
-		transform: translateY(-3.75em);
-	}
-	80%,
-	96% {
-		transform: translateY(-5em);
-	}
+	28.6%,
 	100% {
-		transform: translateY(-6.25em);
+		transform: translateY(-11.25em);
 	}
 }
 @keyframes rollw {
-	0%,
-	16% {
+	0% {
 		width: 2ch;
+		animation-timing-function: ease-out;
 	}
-	20%,
-	36% {
+	4%,
+	24% {
 		width: 11ch;
+		animation-timing-function: ease-in-out;
 	}
-	40%,
-	56% {
-		width: 5ch;
-	}
-	60%,
-	76% {
-		width: 3ch;
-	}
-	80%,
-	96% {
-		width: 8ch;
-	}
+	30%,
 	100% {
 		width: 2ch;
 	}
