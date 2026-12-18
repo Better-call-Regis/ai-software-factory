@@ -138,21 +138,21 @@ a:hover {
 .roll-in {
 	display: flex;
 	flex-direction: column;
-	animation: rolly 7s infinite;
+	animation: rolly 9s infinite;
 }
 .roll-in span {
 	height: 1.25em;
 	white-space: nowrap;
 }
-/* 2 s of spin (10 names, ease-out), then 5 s on AI */
+/* 4 s of spin over 14 names, slowing down all the way, then 5 s on AI */
 @keyframes rolly {
 	0% {
 		transform: translateY(0);
-		animation-timing-function: cubic-bezier(0.2, 0.55, 0.25, 1);
+		animation-timing-function: cubic-bezier(0.5, 1, 0.89, 1);
 	}
-	28.6%,
+	44.4%,
 	100% {
-		transform: translateY(-11.25em);
+		transform: translateY(-16.25em);
 	}
 }
 .sr {
