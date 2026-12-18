@@ -4,6 +4,12 @@ date: 2026-12-18
 summary: Better work from the same agent, safer changes, and quality code that costs you no extra time.
 ---
 
+> **In short.** factory is an open-source AI software factory: a CLI and a Claude Code skill that take a feature request from spec to pull request on your own machine.
+>
+> - **Better work:** the agent writes a spec and a plan you approve, then the failing tests, then the code, and must pass your checks and a code review.
+> - **Safer changes:** each task runs in its own git worktree, your repos are never touched, and every change ends in a pull request you test and merge.
+> - **No time lost:** checks and reviews run on their own, round after round; you only approve the spec, the plan and the result.
+
 A coding agent alone writes code fast. Getting code you can merge is another matter: you check what it understood, you ask for the tests it skipped, you rerun the linter, you ask for a review, you send it back, and you do it again on the next feature. The agent is fast, but you do the process by hand.
 
 factory runs that process for you. You type `/factory "add a PDF export"` in Claude Code, and the same steps run every time: spec, plan, failing tests, code, your checks, reviews, a test plan for you, pull requests.
