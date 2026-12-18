@@ -65,7 +65,19 @@ describe("logo", () => {
 			html.indexOf("</a>", html.indexOf('class="logo')),
 		);
 		expect(logo).toContain('<span class="roll" aria-hidden="true">');
-		for (const name of ["AI", "Claude Code", "Codex", "pi2", "opencode"])
+		for (const name of [
+			"AI",
+			"Claude Code",
+			"Codex",
+			"pi2",
+			"opencode",
+			"Devin",
+			"Cursor",
+			"Gemini CLI",
+			"Aider",
+			"Cline",
+			"Amp",
+		])
 			expect(logo).toContain(`<span>${name}</span>`);
 		expect(logo).toContain('<span class="sr">AI</span>');
 		expect(logo).toContain("Software factory");

@@ -144,7 +144,7 @@ a:hover {
 	height: 1.25em;
 	white-space: nowrap;
 }
-/* 4 s of spin over 14 names, slowing down all the way, then 5 s on AI */
+/* 4 s of spin over 21 names, slowing down all the way, then 5 s on AI */
 @keyframes rolly {
 	0% {
 		transform: translateY(0);
@@ -152,7 +152,7 @@ a:hover {
 	}
 	44.4%,
 	100% {
-		transform: translateY(-16.25em);
+		transform: translateY(-26.25em);
 	}
 }
 .sr {
