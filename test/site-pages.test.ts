@@ -84,6 +84,15 @@ describe("logo", () => {
 	});
 });
 
+describe("footer", () => {
+	test("credits Bettercallregis, not Diag n'Grow", () => {
+		const html = homePage("graph");
+		const footer = html.slice(html.indexOf("<footer"));
+		expect(footer).toContain("by Bettercallregis");
+		expect(html).not.toContain("Diag n'Grow");
+	});
+});
+
 describe("menu", () => {
 	test("lists the marketplace, then the docs, then the blog", () => {
 		const html = homePage("graph");
@@ -173,8 +182,8 @@ describe("blog posts", () => {
 			headline: "Why </script> factory",
 			description: "Short.",
 			datePublished: "2026-12-18",
-			author: { "@type": "Organization", name: "Diag n'Grow" },
-			publisher: { "@type": "Organization", name: "Diag n'Grow" },
+			author: { "@type": "Organization", name: "Bettercallregis" },
+			publisher: { "@type": "Organization", name: "Bettercallregis" },
 		});
 		expect(html.indexOf("ld+json")).toBeLessThan(html.indexOf("</head>"));
 	});

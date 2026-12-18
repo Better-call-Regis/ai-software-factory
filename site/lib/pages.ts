@@ -34,7 +34,7 @@ export function coloredGraph(
 		.join("\n");
 }
 
-const AUTHOR = "Diag n'Grow";
+const AUTHOR = "Bettercallregis";
 
 type Section = "home" | "docs" | "marketplace" | "blog";
 
@@ -78,7 +78,7 @@ ${p.body}
 </main>
 <footer class="footer"><div class="wrap">
 <span class="m logo-foot"><span>&gt;</span> Your AI Software factory</span>
-<span><a href="${REPO}">GitHub</a> · Apache-2.0 · by Diag n'Grow</span>
+<span><a href="${REPO}">GitHub</a> · Apache-2.0 · by ${AUTHOR}</span>
 </div></footer>
 </body>
 </html>
