@@ -73,10 +73,17 @@ function text(kind: Signal["kind"], data: Record<string, unknown>): string {
  * Hook entry point: `factory signal question|notification|stop|clear`, with the
  * hook's JSON on stdin. Prints nothing and never throws: a hook must not get in
  * Claude's way. With several open tasks in the project, the most recently
- * updated one gets the signal.
+ * updated one gets the signal. The headless subagents of `factory run` send none.
  */
-export function signal(home: string, kind: string, input: string): void {
+export function signal(
+	home: string,
+	kind: string,
+	input: string,
+	env: Record<string, string | undefined> = process.env,
+): void {
 	try {
+		// A subagent of factory run works headless: nobody to call.
+		if (env.FACTORY_HEADLESS === "1") return;
 		if (!KINDS.includes(kind)) return;
 		const data = JSON.parse(input) as Record<string, unknown>;
 		if (typeof data.cwd !== "string") return;

@@ -3,11 +3,15 @@ import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import pkg from "../package.json";
 import { addWorkflow } from "./commands/add-workflow";
+import { answer } from "./commands/answer";
 import { approve } from "./commands/approve";
+import { ask } from "./commands/ask";
 import { done } from "./commands/done";
 import { feedback } from "./commands/feedback";
 import { graph } from "./commands/graph";
 import { init } from "./commands/init";
+import { log } from "./commands/log";
+import { run } from "./commands/run";
 import { signal } from "./commands/signal";
 import { start } from "./commands/start";
 import { status } from "./commands/status";
@@ -38,6 +42,10 @@ const USAGE = `Usage:
   factory wait [--branch <name>]                 waits for the developer's answer (in factory ui), then returns the next step
   factory approve [--branch <name>]              approves the human step, or continues a blocked task
   factory feedback "<text>" [--goto <step>]      passes on the developer's feedback
+  factory run [--branch <name>] [--once]         runs the steps headless, each agent step in a subagent (claude -p, codex exec, opencode run), until the developer is needed
+  factory log [--branch <name>] [--lines <n>]    shows the latest subagent's log
+  factory ask "<question>" [--branch <name>]     a subagent asks the developer; waits for the answer and prints it
+  factory answer "<answer>" [--id <n>]           answers a subagent's pending question
   factory status                                 lists open tasks
   factory graph [process.yaml] [--default]       draws a process: the file, the default workflow's, or the project's
   factory ui [--port <n>] [--no-open]            opens the local dashboard in the browser
@@ -54,6 +62,10 @@ const NEED_CONFIG = [
 	"approve",
 	"feedback",
 	"wait",
+	"ask",
+	"answer",
+	"run",
+	"log",
 	"add-workflow",
 ];
 
@@ -66,6 +78,9 @@ function args(argv: string[]) {
 			title: { type: "string" },
 			workflow: { type: "string" },
 			goto: { type: "string" },
+			id: { type: "string" },
+			once: { type: "boolean" },
+			lines: { type: "string" },
 			pr: { type: "string", multiple: true },
 			project: { type: "boolean" },
 			skills: { type: "boolean" },
@@ -110,7 +125,7 @@ function runInit(ctx: Ctx, project: boolean, reason?: string): number {
 }
 
 /** Commands that print no update notice. */
-const NO_NOTICE = ["--version", "-v", "update", "ui", "signal"];
+const NO_NOTICE = ["--version", "-v", "update", "ui", "signal", "ask"];
 
 /** Prints the update notice, if any, as the first line of the output. */
 function printUpdateNotice(home: string): void {
@@ -262,6 +277,30 @@ export function main(argv: string[]): number | null {
 				return print(wait(ctx, args(rest).values.branch));
 			case "approve":
 				return print(approve(ctx, args(rest).values.branch));
+			case "run": {
+				const { values } = args(rest);
+				return print(run(ctx, values.branch, { once: values.once ?? false }));
+			}
+			case "log": {
+				const { values } = args(rest);
+				const lines = Number(values.lines ?? "40");
+				if (!Number.isInteger(lines) || lines < 1)
+					throw new Error(
+						`invalid --lines: "${values.lines}" (a positive number)`,
+					);
+				return print(log(ctx, values.branch, lines));
+			}
+			case "ask": {
+				const { values, positionals } = args(rest);
+				return print(ask(ctx, positionals.join(" "), values.branch));
+			}
+			case "answer": {
+				const { values, positionals } = args(rest);
+				const id = values.id === undefined ? undefined : Number(values.id);
+				if (id !== undefined && !Number.isInteger(id))
+					throw new Error(`invalid question id: "${values.id}" (a number)`);
+				return print(answer(ctx, positionals.join(" "), id, values.branch));
+			}
 			case "feedback": {
 				const { values, positionals } = args(rest);
 				return print(

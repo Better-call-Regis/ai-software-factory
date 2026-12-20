@@ -24,6 +24,7 @@ describe("loadConfig", () => {
 			max_failed_reviews: 15,
 			setup: null,
 			stack: null,
+			run: { coding_agent: null, model: null, agents: {} },
 		});
 	});
 
@@ -37,6 +38,33 @@ describe("loadConfig", () => {
 		const root = tmp();
 		writeTree(root, { ".factory/config.yaml": "preset: ./p\n" });
 		expect(() => loadConfig(root)).toThrow(/unknown key: preset/);
+	});
+
+	test("reads the run section: coding agent and model, overall and per agent", () => {
+		const root = tmp();
+		writeTree(root, {
+			"factory.yaml":
+				"run:\n  coding_agent: opencode\n  model: opencode/free\n  agents:\n    builder:\n      coding_agent: claude-code\n      model: opus\n",
+		});
+		expect(loadConfig(root)?.run).toEqual({
+			coding_agent: "opencode",
+			model: "opencode/free",
+			agents: { builder: { coding_agent: "claude-code", model: "opus" } },
+		});
+	});
+
+	test.each([
+		["run: yes\n", /factory\.yaml: run must be an object/],
+		["run:\n  agent: x\n", /factory\.yaml: run: unknown key: agent/],
+		["run:\n  model: 3\n", /factory\.yaml: run\.model must be a string/],
+		[
+			"run:\n  agents:\n    spec:\n      tools: x\n",
+			/factory\.yaml: run\.agents\.spec: unknown key: tools/,
+		],
+	])("refuses a wrong run section: %p", (text, error) => {
+		const root = tmp();
+		writeTree(root, { "factory.yaml": text });
+		expect(() => loadConfig(root)).toThrow(error);
 	});
 
 	test("reads factory.yaml at the root", () => {

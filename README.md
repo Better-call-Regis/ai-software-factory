@@ -2,7 +2,7 @@
 
 `factory` takes a feature request through a full process, from spec to pull request, with Claude Code doing the work. You type `/factory "add a PDF export"` in Claude Code; factory writes the spec, waits for your approval, plans, writes the failing tests, builds, runs your tests and code reviews, prepares a test plan for you, and opens the PRs.
 
-The `factory` CLI holds the process, the state, the git worktrees and the gates. A Claude Code skill teaches Claude the loop. Everything runs on your machine, in your repos.
+The `factory` CLI holds the process, the state, the git worktrees and the gates. A Claude Code skill teaches Claude the loop: Claude orchestrates and talks to you, and `factory run` hands each step to a headless subagent of the coding agent you pick, Claude Code, OpenCode or Codex. Everything runs on your machine, in your repos.
 
 Open source (Apache-2.0), by Diag n'Grow.
 
@@ -60,6 +60,24 @@ When everything passes, Claude opens one PR per changed repo, each linking to th
 
 To resume after closing Claude Code, ask Claude to resume the factory task, or run `factory status`.
 
+### Subagents: `factory run`
+
+The session you talk to is the orchestrator: it runs the loop and talks to you. The work of each step goes to a subagent: Claude starts `factory run` in the background, and `factory run` runs the step headless with the coding agent named by the step's workflow agent, then the steps after it, until you are needed (a human step, a blocked task, the end).
+
+| Coding agent  | Command it runs                                                             |
+| ------------- | --------------------------------------------------------------------------- |
+| `claude-code` | `claude -p --output-format stream-json --permission-mode bypassPermissions` |
+| `opencode`    | `opencode run --format json --auto`                                         |
+| `codex`       | `codex exec --json --full-auto`                                             |
+
+Each workflow agent names its coding agent and model in its header (`coding_agent: claude-code`, `model: opus`); the project's `run` section can change them (see [Configuration](#configuration)). You can mix them: a Claude orchestrator can have OpenCode write the code and Claude Code write the spec. The subagent runs in the task's main worktree, with its permissions granted, since nobody is there to approve them: keep that in mind when you pick a coding agent. `FACTORY_CLAUDE_BIN`, `FACTORY_OPENCODE_BIN` and `FACTORY_CODEX_BIN` point to another binary; opencode is also looked for in `~/.opencode/bin`.
+
+- **Progress.** The subagent's output goes to a log, in `~/.factory/runs/<project>/<branch>/`. `factory log` shows its last lines as readable text; the dashboard shows it live.
+- **Questions.** When a subagent needs you, it runs `factory ask "<question>"`, which waits for your answer. Claude sees the question (`factory wait` wakes up) and asks you; it passes your answer on with `factory answer "<answer>"`. You can also answer in the dashboard. `factory ask` hands back every 90 seconds without an answer, under the 2 minutes coding agents give a shell command: the subagent then runs it again, and the question stays pending until you answer.
+- **Failure.** When a subagent fails, `factory run` stops with the end of its log; the step stays open. Claude tells you, then runs it again or carries out the step itself.
+
+Without `factory run`, the loop still works as before: Claude carries out each step itself and runs `factory done`.
+
 ### Local dashboard
 
 ```bash
@@ -67,6 +85,8 @@ factory ui
 ```
 
 Opens a dashboard in your browser, served on `127.0.0.1:4317` and nowhere else. Pick a project and a task in the two lists at the top to follow it step by step: the document to approve, the plan tasks ticked by the builder, the changes in each worktree, the reviewers' verdicts and the history. The stepper shows how many review rounds ran, and how many times a step ran again. Each task shows its API cost, in total and per step, and the list of finished tasks shows the total of each: factory reads the token counts in the Claude Code transcripts (`~/.claude/projects/`) of the sessions that worked on the task, subagents included, and prices them at Anthropic's API list prices. On a Claude subscription, this is what the same work would cost on the API. The home page also lists the 5 most recently finished tasks, with a link to all finished tasks. A panel blinks orange when a task waits for you; approve or send feedback from the page: at each human step Claude waits for your answer with `factory wait` in the background, so it resumes by itself. The header says whether an update is available and has a button to check again. `--port <n>` picks another port, `--no-open` does not open the browser.
+
+When a subagent started by `factory run` asks you something with `factory ask`, the dashboard shows its question in an orange panel, with a box to answer it there. While a subagent works, the step's panel shows its coding agent, its model and the end of its log.
 
 Claude may also ask you something in Claude Code in the middle of a step, for example a question about the request while it writes the spec. factory adds hooks to your Claude Code settings (`~/.claude/settings.json`) that run `factory signal` when Claude asks a question, needs a permission or ends its turn, and again when you answer. The dashboard then shows Claude's question in an orange panel; answer it in Claude Code. The hooks do nothing outside a factory task.
 
@@ -110,7 +130,11 @@ You rarely type these yourself: Claude does, through the skill. They are useful 
 | `factory start "<request>" --branch <name> --title "<title>" [--workflow <name>]` | Creates a task and its worktrees; the agent picks the branch and a short title. `--workflow` runs an installed workflow instead of the project's |
 | `factory step [--branch <name>]`                                                  | Shows the step to do now, without changing anything                                                                                              |
 | `factory done [--branch <name>] [--pr <url>…]`                                    | Closes the step, runs scripts and reviews                                                                                                        |
-| `factory wait [--branch <name>]`                                                  | Waits for your answer in `factory ui`, then returns the next step                                                                                |
+| `factory run [--branch <name>] [--once]`                                          | Runs the steps headless, each in a subagent, until you are needed                                                                                |
+| `factory log [--branch <name>] [--lines <n>]`                                     | Shows the end of the latest subagent's log                                                                                                       |
+| `factory ask "<question>"`                                                        | A subagent asks you something; waits for the answer and prints it                                                                                |
+| `factory answer "<answer>" [--id <n>]`                                            | Answers a subagent's pending question                                                                                                            |
+| `factory wait [--branch <name>]`                                                  | Waits for your answer in `factory ui` or a subagent's question, then returns the next step                                                       |
 | `factory approve [--branch <name>]`                                               | Approves a human step, or continues a blocked task                                                                                               |
 | `factory feedback "<text>" [--goto <step>]`                                       | Passes on your feedback                                                                                                                          |
 | `factory status`                                                                  | Lists open tasks and their workflow, for this project or for all projects                                                                        |
@@ -140,7 +164,14 @@ max_failed_reviews: 15 # failed reviews in a row before asking you
 workflow: null # default workflow; see below
 setup: .factory/setup.sh # optional: run once per task, after its worktrees are created
 stack: .factory/stack.sh # optional: started by the agent for the human test
+run: # optional: the coding agent and model of factory run's subagents
+  coding_agent: opencode # every workflow agent (not the reviews)
+  model: opencode/deepseek-v4.1-flash-free
+  agents: # per workflow agent or review id: wins over the rest
+    spec: { coding_agent: claude-code, model: sonnet }
 ```
+
+Without a `run` section, each subagent uses the `coding_agent` and `model` of its workflow agent's header, `claude-code` when it gives none. When the `run` section changes an agent's coding agent, the workflow's model no longer applies: give one in `run`, or the coding agent uses its own default. An agent review keeps its own `agent:` from `reviews.yaml` (`/code-review` is a Claude Code command) unless `run.agents.<review id>` changes it.
 
 `.factory/control.sh` is your control script: it runs your fast checks (lint, unit tests) and gets `--all` for the full test suite at the review step. It runs in the main worktree with these variables: `FACTORY_PROJECT`, `FACTORY_BRANCH`, `FACTORY_STEP`, `FACTORY_TASK_DIR`, `FACTORY_WORKTREES` (colon-separated) and `FACTORY_SLUG`.
 
@@ -217,17 +248,18 @@ To keep one level, write it in the command and leave out `levels` (`command: /co
 
 ## Where files live
 
-| Path                                       | Content                               |
-| ------------------------------------------ | ------------------------------------- |
-| `~/.factory/tasks/`                        | One JSON file per task                |
-| `~/.factory/worktrees/<project>/<branch>/` | The task's worktrees, one per repo    |
-| `~/.factory/reports/`                      | Step reports: control output, reviews |
-| `~/.factory/workflows/`                    | Workflows added from git              |
-| `~/.claude/skills/factory/`                | The Claude Code skill                 |
-| `~/.claude/skills/factory-spec-format/`    | The default spec format               |
-| `~/.claude/skills/factory-process/`        | The process builder                   |
-| `~/.claude/settings.json`                  | Hooks that run `factory signal`       |
-| `~/.factory/signals/`                      | What Claude waits for, per task       |
+| Path                                       | Content                                |
+| ------------------------------------------ | -------------------------------------- |
+| `~/.factory/tasks/`                        | One JSON file per task                 |
+| `~/.factory/worktrees/<project>/<branch>/` | The task's worktrees, one per repo     |
+| `~/.factory/reports/`                      | Step reports: control output, reviews  |
+| `~/.factory/runs/`                         | Logs of the subagents of `factory run` |
+| `~/.factory/workflows/`                    | Workflows added from git               |
+| `~/.claude/skills/factory/`                | The Claude Code skill                  |
+| `~/.claude/skills/factory-spec-format/`    | The default spec format                |
+| `~/.claude/skills/factory-process/`        | The process builder                    |
+| `~/.claude/settings.json`                  | Hooks that run `factory signal`        |
+| `~/.factory/signals/`                      | What Claude waits for, per task        |
 
 Set `FACTORY_HOME` to move `~/.factory`.
 

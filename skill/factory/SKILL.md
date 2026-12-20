@@ -23,23 +23,25 @@ Same as above, with `--workflow <name>` added: `factory start "<request>" --bran
 
 ## The loop
 
+You are the orchestrator: you run the loop and talk to the developer. The steps' work goes to subagents that `factory run` starts headless, each with the coding agent its workflow agent names (`claude -p`, `codex exec` or `opencode run`).
+
 Every `factory` output is a Markdown document with a YAML header. Read the header, then act on `type`:
 
-| `type`    | What you do                                                                                                                                                                                                                                                                                                             |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agent`   | Move to the worktree given under "Context", follow the step's role and prompt, yourself or through a subagent. Then run `factory done`.                                                                                                                                                                                 |
-| `script`  | Run `factory done` right away: the CLI runs the script itself.                                                                                                                                                                                                                                                          |
-| `reviews` | For each agent review listed (for example `/code-review high`), run the command in the worktree and write its report where the step says, with a YAML header `verdict: pass` when there is nothing to fix, `verdict: fail` otherwise. Then run `factory done`: the CLI runs the script reviews and reads your verdicts. |
-| `human`   | Show the developer the previous step's deliverable (spec, plan or test plan) and ask for their answer. Before ending your turn, start `factory wait` in the background (for example with the Bash tool's background mode): the developer may answer in factory ui instead of here. They approve here: `factory approve`. They give feedback here: `factory feedback "<text>"`. At the human test, first start the task's local stack as the step's "Local stack" section says, and stop it once the developer has answered. Then pick the destination: `--goto build` for a bug, `--goto spec` for a change to the spec. Feedback given in factory ui comes without a destination: the step then shows a "Destination to choose" section, and you pick it the same way. |
+| `type`    | What you do |
+| --------- | ----------- |
+| `agent`, `reviews`, `script` | Start `factory run` in the background (for example with the Bash tool's background mode), then `factory wait` in the background too. `factory run` runs this step and the ones after it until the developer is needed, and its output is the step to do next. While it works, `factory log` shows where the subagent stands: tell the developer in a line when they ask, or now and then on a long step. |
+| `human`   | Show the developer the previous step's deliverable (spec, plan or test plan) and ask for their answer. Before ending your turn, start `factory wait` in the background: the developer may answer in factory ui instead of here. They approve here: `factory approve`. They give feedback here: `factory feedback "<text>"`. At the human test, first start the task's local stack as the step's "Local stack" section says, and stop it once the developer has answered. Then pick the destination: `--goto build` for a bug, `--goto spec` for a change to the spec. Feedback given in factory ui comes without a destination: the step then shows a "Destination to choose" section, and you pick it the same way. |
 
 Start again with the next output until `status: done`.
 
-- If the header has `report`, first fix every point of the report: it is why the task came back.
-- If the step shows "Developer feedback", handle it first.
+- When a background `factory wait` ends with `question: pending` in its header, a subagent asks the developer something with `factory ask`: put the question to them as it is, then pass on their answer with `factory answer "<answer>"` (add `--id <n>` when several are pending). The subagent resumes by itself. Then start `factory wait` again while `factory run` goes on. Any other `factory wait` output that arrives while `factory run` works can be ignored: the run's own output says what comes next.
+- If `factory run` returns `type: run` with `outcome: failed`, a subagent failed: show the developer the end of its log, then run `factory run` again if they want to retry, or carry out the step yourself and run `factory done`.
+- If the header has `report`, the task came back with a report to fix: `factory run` hands it to the subagent. When you do a step yourself, fix every point of the report first.
+- If the step shows "Developer feedback", it goes to the subagent the same way; handle it first when you do the step yourself.
 - If `status: blocked`, show the developer the summary of failed reviews and ask whether to continue, and start `factory wait` in the background as at a human step. If they continue: `factory approve`. Otherwise, stop there.
-- When a background `factory wait` ends, its output is the step to do now: the developer answered in factory ui (`last_outcome` says how). Tell them in one line what they decided there, then carry on with that step. If you already moved on because they answered here, ignore it. If it says `outcome: timeout`, ask the developer again.
-- At the `pr` step, open one PR per repo listed under "Changed repos", to the base branch given, with your own tools (for example `gh pr create`). Each PR links to the others. Then run `factory done --pr <url> --pr <url>`, in the order of the list.
-- When the task is done, give the developer the PR links.
+- When a background `factory wait` ends at a human step, its output is the step to do now: the developer answered in factory ui (`last_outcome` says how). Tell them in one line what they decided there, then carry on with that step. If you already moved on because they answered here, ignore it. If it says `outcome: timeout`, ask the developer again.
+- The `pr` step runs in a subagent like the others: it opens one PR per changed repo and closes the step. When the task is done, give the developer the PR links.
+- If `factory run` cannot start the coding agent (not installed, not signed in), carry out the step yourself: follow its role and prompt in the worktree given under "Context", then run `factory done`. For a `reviews` step, run each agent review listed, write its report where the step says with a YAML header `verdict: pass` or `verdict: fail`, then run `factory done`. At the `pr` step, open one PR per repo listed under "Changed repos" with your own tools (for example `gh pr create`), each linking to the others, then run `factory done --pr <url> --pr <url>`, in the order of the list.
 
 ## Updates
 
@@ -53,4 +55,5 @@ After a closed session: `factory status` lists open tasks, then `factory step --
 
 - Work in the task's worktrees, never in the original repos. A task can have one worktree per repo of the stack: they are listed under "Context".
 - You may run the tests while building, but `factory done` decides whether the control passes.
+- Never answer a subagent's question in the developer's place: ask them.
 - If the CLI returns an error, read the message and fix the cause; do not work around the process.

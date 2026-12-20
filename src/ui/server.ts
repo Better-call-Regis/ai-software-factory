@@ -1,3 +1,4 @@
+import { answer } from "../commands/answer";
 import { approve } from "../commands/approve";
 import { feedback } from "../commands/feedback";
 import { readTask } from "../state";
@@ -44,6 +45,7 @@ interface Action {
 	branch?: unknown;
 	text?: unknown;
 	goto?: unknown;
+	id?: unknown;
 	snapshot?: unknown;
 }
 
@@ -144,6 +146,15 @@ export function createHandler(
 						: null;
 				return json(notifications(before, state().tasks));
 			}
+			case "/api/answer":
+				return act(body, (cwd, branch) =>
+					answer(
+						{ cwd, home },
+						typeof body.text === "string" ? body.text : "",
+						typeof body.id === "number" ? body.id : undefined,
+						branch,
+					),
+				);
 			case "/api/approve":
 				return act(body, (cwd, branch) => approve({ cwd, home }, branch));
 			case "/api/feedback":

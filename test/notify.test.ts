@@ -17,6 +17,7 @@ function task(patch: Partial<TaskSummary>): TaskSummary {
 		step_count: 6,
 		waiting: "agent",
 		claude: null,
+		question: null,
 		failed_reviews: 0,
 		max_failed_reviews: 15,
 		updated_at: "2026-12-18T10:00:00.000Z",
@@ -74,6 +75,24 @@ describe("what to notify", () => {
 		expect(r.notes.map((n) => n.body)).toEqual([
 			"Claude asks: Required or optional? · demo / feat/x",
 			"15 failed reviews in a row: continue or stop · demo / feat/y",
+		]);
+	});
+
+	test("says what a subagent asks", () => {
+		const { snapshot } = notifications(null, [task({})]);
+		const r = notifications(snapshot, [
+			task({
+				waiting: "question",
+				question: {
+					id: 1,
+					step: "build",
+					text: "Keep the old API?",
+					asked_at: "2026-12-18T10:01:00.000Z",
+				},
+			}),
+		]);
+		expect(r.notes.map((n) => n.body)).toEqual([
+			"The subagent asks: Keep the old API? · demo / feat/x",
 		]);
 	});
 

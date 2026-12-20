@@ -1,11 +1,13 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { readAgent } from "./agent";
+import { chooseAgent } from "./coding-agents";
 import type { Config } from "./config";
 import { taskEnv } from "./env";
 import { type HeaderValue, render } from "./output";
 import { isPrStep, modifiedRepos } from "./pr";
 import { findStep, type Step } from "./process";
+import { pendingQuestions, questionSection } from "./questions";
 import { pendingReviewFile } from "./reports";
 import { loadReviews, reviewCommand, reviewRound } from "./reviews";
 import type { Task } from "./state";
@@ -45,12 +47,18 @@ export function describeStep(
 	if (step.type === "reviews")
 		header.review_round = reviewRound(task.history, step.id);
 	if (task.last_report) header.report = task.last_report;
+	if (pendingQuestions(task).length > 0) header.question = "pending";
 	Object.assign(header, extra);
 
 	if (progress.status === "blocked")
 		return render(header, blockedSummary(loaded));
 
-	const parts = [`# Step: ${step.id}`, ...instructions(loaded, step)];
+	const question = questionSection(task);
+	const parts = [
+		`# Step: ${step.id}`,
+		...(question ? [question] : []),
+		...instructions(loaded, step),
+	];
 	if (task.feedback) {
 		parts.push(
 			`## Developer feedback\n\nAt step ${task.feedback.step}:\n\n${task.feedback.text}`,
@@ -70,6 +78,9 @@ export function describeStep(
 	];
 	parts.push(`## Context\n\n${context.join("\n")}`);
 	if (note) parts.push(note);
+	if (step.type === "agent" || step.type === "reviews") {
+		parts.push(runSection(loaded, step));
+	}
 	if ((step.type === "agent" && !isPrStep(step)) || step.type === "reviews") {
 		parts.push("## When you are done\n\nRun `factory done`.");
 	}
@@ -121,6 +132,28 @@ function instructions(
 			return [`## Reviews\n\n${lines.join("\n")}`];
 		}
 	}
+}
+
+/** How the orchestrator hands the step to `factory run`. */
+function runSection({ config, workflow }: Loaded, step: Step): string {
+	let who = "the coding agent of each review";
+	if (step.type === "agent") {
+		const file = workflow.agents[step.target];
+		if (file) {
+			try {
+				const { agent, model } = chooseAgent(
+					config,
+					step.target,
+					readAgent(file).meta,
+					file,
+				);
+				who = `${agent.id}${model ? ` (model ${model})` : ""}`;
+			} catch (e) {
+				who = `an unknown coding agent: ${(e as Error).message}`;
+			}
+		}
+	}
+	return `## How to run it\n\nStart \`factory run\` in the background: it runs this step headless with ${who}, then the steps after it, until the developer is needed. Or carry it out yourself, then run \`factory done\`.`;
 }
 
 function shellQuote(value: string): string {

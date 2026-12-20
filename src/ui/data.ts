@@ -1,20 +1,31 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { latestRun } from "../commands/log";
 import { readSignal, type Signal } from "../commands/signal";
 import { repoBaseBranch } from "../config";
 import { lastActivity, type TaskCost, taskCost } from "../cost";
 import { destinationPending } from "../describe";
 import type { Step } from "../process";
+import { pendingQuestions } from "../questions";
 import { pendingReviewFile, reportsDir } from "../reports";
 import { loadReviews, readVerdict } from "../reviews";
-import { type HistoryEntry, listTasks, readTask, type Task } from "../state";
+import {
+	type AgentRun,
+	type HistoryEntry,
+	listTasks,
+	type Question,
+	readTask,
+	type Task,
+} from "../state";
 import { type Loaded, load } from "../task";
 import { taskTitle } from "../title";
 import { compareVersions } from "../update";
 
 /** What a task waits for: the developer at a human step, an agent, or the developer after too many failed reviews. */
 /** claude: Claude asks the developer something in Claude Code, at an agent step. */
-export type Waiting = "human" | "agent" | "blocked" | "done" | "claude";
+/** question: a subagent of factory run asked the developer with `factory ask`. */
+export type Waiting =
+	"human" | "agent" | "blocked" | "done" | "claude" | "question";
 
 export interface TaskSummary {
 	project: string;
@@ -29,6 +40,8 @@ export interface TaskSummary {
 	waiting: Waiting;
 	/** What Claude asks in Claude Code, when waiting is "claude". */
 	claude: Signal | null;
+	/** Oldest question a subagent waits on, when waiting is "question". */
+	question: Question | null;
 	failed_reviews: number;
 	max_failed_reviews: number;
 	updated_at: string;
@@ -113,6 +126,8 @@ export interface TaskDetail extends TaskSummary {
 	history: HistoryEntry[];
 	/** How many times each step ran, and how many of those runs failed (review rounds). */
 	runs: Record<string, { count: number; failed: number }>;
+	/** Latest subagent started by `factory run`, with the end of its log; null when none ran. */
+	agent_run: (AgentRun & { running: boolean; lines: string[] }) | null;
 	/** API cost from the Claude Code transcripts; null without a Claude folder. */
 	cost: TaskCost | null;
 	prs: string[];
@@ -161,6 +176,10 @@ function summary(loaded: Loaded, claudeDir?: string): TaskSummary {
 		claudeDir !== undefined &&
 		lastActivity(claudeDir, task) > Date.parse(raw.at) + STALE_AFTER;
 	const claude = raw && raw.step === task.progress.step && !stale ? raw : null;
+	const question =
+		task.progress.status === "done"
+			? null
+			: (pendingQuestions(task)[0] ?? null);
 	return {
 		project: task.project,
 		branch: task.branch,
@@ -169,8 +188,9 @@ function summary(loaded: Loaded, claudeDir?: string): TaskSummary {
 		step: task.progress.step,
 		step_index: index + 1,
 		step_count: process.steps.length,
-		waiting: claude ? "claude" : waiting,
+		waiting: question ? "question" : claude ? "claude" : waiting,
 		claude,
+		question,
 		failed_reviews: task.progress.failed_reviews,
 		max_failed_reviews: config.max_failed_reviews,
 		updated_at: task.updated_at,
@@ -548,6 +568,12 @@ export function taskDetail(
 		reports,
 		history: task.history,
 		runs: runs(task),
+		agent_run: (() => {
+			const latest = latestRun(task, 60);
+			return latest
+				? { ...latest.run, running: latest.running, lines: latest.lines }
+				: null;
+		})(),
 		cost: claudeDir ? taskCost(claudeDir, task) : null,
 		prs: task.prs ?? [],
 	};

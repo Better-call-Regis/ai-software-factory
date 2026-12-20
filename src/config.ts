@@ -8,6 +8,22 @@ export interface RepoConfig {
 	base_branch?: string;
 }
 
+/** Coding agent and model for one workflow agent or review, from the run section. */
+export interface RunChoice {
+	coding_agent?: string;
+	model?: string;
+}
+
+/** How `factory run` picks the coding agent of each subagent. */
+export interface RunConfig {
+	/** Overrides the coding_agent of every workflow agent (not of the reviews). */
+	coding_agent: string | null;
+	/** Overrides the model of every workflow agent. */
+	model: string | null;
+	/** Per workflow agent or review id: wins over everything else. */
+	agents: Record<string, RunChoice>;
+}
+
 export interface Config {
 	/** Main repo folder, which holds the config. */
 	root: string;
@@ -27,6 +43,7 @@ export interface Config {
 	setup: string | null;
 	/** Script that starts the task's local stack for the human test. */
 	stack: string | null;
+	run: RunConfig;
 }
 
 export class ConfigError extends Error {
@@ -45,6 +62,7 @@ const KEYS = [
 	"max_failed_reviews",
 	"setup",
 	"stack",
+	"run",
 ];
 
 /** Looks for the config in `dir`, then in its parents. Returns null when there is none. */
@@ -111,7 +129,56 @@ export function parseConfig(root: string, file: string, text: string): Config {
 		max_failed_reviews: max as number,
 		setup: text_("setup", null),
 		stack: text_("stack", null),
+		run: parseRun(data.run, fail),
 	};
+}
+
+function parseRun(value: unknown, fail: (message: string) => never): RunConfig {
+	const out: RunConfig = { coding_agent: null, model: null, agents: {} };
+	if (value === undefined || value === null) return out;
+	if (typeof value !== "object" || Array.isArray(value))
+		return fail("run must be an object");
+	const choice = (
+		data: Record<string, unknown>,
+		where: string,
+		extra: string[],
+	) => {
+		for (const key of Object.keys(data)) {
+			if (![...extra, "coding_agent", "model"].includes(key))
+				fail(`${where}: unknown key: ${key}`);
+		}
+		const picked: RunChoice = {};
+		for (const key of ["coding_agent", "model"] as const) {
+			const v = data[key];
+			if (v === undefined || v === null) continue;
+			if (typeof v !== "string" || v === "")
+				fail(`${where}.${key} must be a string`);
+			picked[key] = v as string;
+		}
+		return picked;
+	};
+	const data = value as Record<string, unknown>;
+	const top = choice(data, "run", ["agents"]);
+	out.coding_agent = top.coding_agent ?? null;
+	out.model = top.model ?? null;
+	const agents = data.agents;
+	if (agents === undefined || agents === null) return out;
+	if (typeof agents !== "object" || Array.isArray(agents))
+		return fail(
+			"run.agents must be an object: agent or review id → coding_agent, model",
+		);
+	for (const [name, v] of Object.entries(agents)) {
+		if (typeof v !== "object" || v === null || Array.isArray(v))
+			fail(
+				`run.agents.${name} must be an object with coding_agent and/or model`,
+			);
+		out.agents[name] = choice(
+			v as Record<string, unknown>,
+			`run.agents.${name}`,
+			[],
+		);
+	}
+	return out;
 }
 
 function parseRepos(

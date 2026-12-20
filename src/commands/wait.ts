@@ -1,5 +1,6 @@
 import { describeStep } from "../describe";
 import { render } from "../output";
+import { pendingQuestions } from "../questions";
 import { readTask, type Task } from "../state";
 import { type Ctx, load, resolveTask } from "../task";
 
@@ -11,11 +12,17 @@ export interface WaitOptions {
 }
 
 const snapshot = (t: Task) =>
-	JSON.stringify([t.progress, t.feedback ?? null, t.history.length]);
+	JSON.stringify([
+		t.progress,
+		t.feedback ?? null,
+		t.history.length,
+		pendingQuestions(t).map((q) => q.id),
+	]);
 
 /**
- * Waits until the task moves (the developer answered in factory ui, or anyone ran
- * approve, feedback or done), then returns the step to do now, like `factory step`.
+ * Waits until the task moves (the developer answered in factory ui, anyone ran
+ * approve, feedback or done, or a subagent asked a question), then returns the
+ * step to do now, like `factory step`.
  * Claude runs it in the background at a human step, so it resumes by itself.
  */
 export function wait(ctx: Ctx, branch?: string, options: WaitOptions = {}) {

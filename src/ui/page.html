@@ -167,8 +167,9 @@ const BADGE = {
 	agent: '<span class="badge b-work"><span class="dot cur" style="background:var(--accent)"></span>Agent working</span>',
 	done: '<span class="badge b-pass">✓ Done</span>',
 	claude: '<span class="badge b-wait"><span class="dot" style="background:var(--secondary)"></span>Claude asks you</span>',
+	question: '<span class="badge b-wait"><span class="dot" style="background:var(--secondary)"></span>Subagent asks you</span>',
 };
-const LABEL = { human: "Waiting for you", blocked: "Blocked", agent: "Agent working", done: "Done", claude: "Claude asks you" };
+const LABEL = { human: "Waiting for you", blocked: "Blocked", agent: "Agent working", done: "Done", claude: "Claude asks you", question: "Subagent asks you" };
 
 // ---------- Data ----------
 async function api(path, body) {
@@ -254,7 +255,9 @@ function renderHeader() {
 // ---------- Home ----------
 function taskCard(t) {
 	const human = t.waiting !== "agent";
-	const text = t.waiting === "claude"
+	const text = t.waiting === "question"
+		? `A subagent asks you: ${esc(t.question.text)}`
+		: t.waiting === "claude"
 		? `Claude waits for your answer in Claude Code: ${esc(t.claude.text)}`
 		: t.waiting === "blocked"
 		? `${t.failed_reviews} failed reviews in a row: continue or stop.`
@@ -397,8 +400,32 @@ ${STICK(56, 74)}
 <div class="muted">Answer in Claude Code, in the session that runs this task. This panel goes back to normal once you have answered.</div>
 </div></section>`;
 }
+function questionPanel(d) {
+	return `<section class="card needs-you" style="padding:24px;display:flex;flex-direction:column;gap:14px" aria-labelledby="sub-ask">
+<div style="display:flex;flex-wrap:wrap;gap:24px;align-items:center">${STICK(56, 74)}
+<div style="flex:1 1 420px;display:flex;flex-direction:column;gap:8px">
+<div class="over" style="color:var(--secondary-text)">Subagent at step ${esc(d.question.step)} · ${ago(d.question.asked_at)}</div>
+<h2 id="sub-ask" class="h">The subagent asks you a question</h2>
+<blockquote style="margin:0;padding:12px 16px;background:var(--secondary-tint);border-radius:12px;color:var(--ink);font-size:16px">${esc(d.question.text)}</blockquote>
+</div></div>
+<label for="ans" style="font-size:14px;font-weight:700;color:var(--ink)">Your answer</label>
+<textarea id="ans" rows="3" placeholder="Your answer to the subagent"></textarea>
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+<button type="button" class="btn btn-primary" data-act="answer">Send the answer →</button>
+<span class="muted">The subagent waits for it and resumes by itself. You can also answer in the coding agent that runs the task.</span></div></section>`;
+}
+function runPanel(d) {
+	const r = d.agent_run;
+	if (!r || r.step !== d.step) return "";
+	const model = r.model ? ` · ${esc(r.model)}` : "";
+	const state = r.running ? '<span class="badge b-work"><span class="dot cur" style="background:var(--accent)"></span>running</span>' : r.exit_code === 0 ? '<span class="badge b-pass">✓ finished</span>' : r.exit_code === undefined ? '<span class="badge b-neutral">stopped</span>' : `<span class="badge b-fail">✗ exit ${r.exit_code}</span>`;
+	return `<section class="card" style="padding:24px;display:flex;flex-direction:column;gap:12px" aria-labelledby="sub-log">
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center"><h2 id="sub-log" class="h" style="font-size:18px">Subagent ${esc(r.agent)} <span class="muted" style="font-weight:400;font-size:14px">${esc(r.coding_agent)}${model}</span></h2>${state}</div>
+<pre class="mono" style="margin:0;max-height:360px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:13px;background:var(--sunken);border-radius:12px;padding:12px 16px">${r.lines.length ? esc(r.lines.join("\n")) : "Nothing logged yet."}</pre>
+<div class="mono muted" style="font-size:12px;word-break:break-all">${esc(r.log)}</div></section>`;
+}
 function specNotice(d) {
-	if (d.current.target !== "spec" || d.waiting === "claude") return "";
+	if (d.current.target !== "spec" || d.waiting === "claude" || d.waiting === "question") return "";
 	return `<div class="alert alert-info" role="note"><strong>Stay close to Claude Code.</strong> While it writes the spec, Claude may ask you questions about the request. This page turns orange when it waits for your answer.</div>`;
 }
 function workingPanel(d) {
@@ -411,7 +438,7 @@ function workingPanel(d) {
 <div class="running"><div style="display:flex;flex-direction:column;gap:6px">
 <div class="prompt">&gt; ${esc(what)}<span class="cur">_</span></div>
 <h2 class="h">Step ${esc(d.step)}</h2>
-<div style="font-size:15px;color:#d6f6e7">${d.waiting === "claude" ? "Claude is paused until you answer it in Claude Code." : "Nothing for you to do: Claude Code runs this step. This page follows the plan and the worktrees as they change."}</div></div>
+<div style="font-size:15px;color:#d6f6e7">${d.waiting === "claude" ? "Claude is paused until you answer it in Claude Code." : (d.agent_run && d.agent_run.step === d.step && d.agent_run.running ? `Nothing for you to do: a ${esc(d.agent_run.coding_agent)} subagent runs this step. Its log is below.` : "Nothing for you to do: your coding agent runs this step. This page follows the plan and the worktrees as they change.")}</div></div>
 <div style="text-align:right"><div class="stat">${duration(d.step_since)}</div><div class="stat-label">on this step</div></div></div>`;
 	if (d.current.type === "reviews") {
 		const state = { pass: '<span class="badge b-pass">✓ pass</span>', fail: '<span class="badge b-fail">✗ fail</span>', pending: '<span class="badge b-work"><span class="dot cur" style="background:var(--accent)"></span>running</span>', "at-done": '<span class="badge b-neutral">runs at factory done</span>' };
@@ -425,6 +452,7 @@ ${d.plan_tasks.length ? `<div class="metric"><div class="over">Plan tasks done</
 </div>`;
 	}
 	html += "</section>";
+	html += runPanel(d);
 	if (d.plan_tasks.length) {
 		html += `<section class="card" style="padding:24px" aria-labelledby="plan"><h2 id="plan" class="h" style="font-size:18px;margin-bottom:16px">Plan tasks</h2>
 <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px">${d.plan_tasks.map((t) => `<li class="check"><span class="box${t.done ? " on" : ""}" aria-hidden="true">${t.done ? "✓" : ""}</span><span><span class="mono" style="font-weight:700;color:var(--ink)">${esc(t.id)}</span> ${esc(t.text)}<span class="sr">${t.done ? " (done)" : " (to do)"}</span></span></li>`).join("")}</ul></section>`;
@@ -457,7 +485,7 @@ ${d.reports.length ? `<section class="card side" aria-labelledby="rep"><h2 id="r
 </aside>`;
 }
 function renderTask(d) {
-	const main = d.waiting === "done" ? donePanel(d) : d.waiting === "human" ? humanPanel(d) : d.waiting === "blocked" ? blockedPanel(d) : d.waiting === "claude" ? claudePanel(d) + workingPanel(d) : workingPanel(d);
+	const main = d.waiting === "done" ? donePanel(d) : d.waiting === "human" ? humanPanel(d) : d.waiting === "blocked" ? blockedPanel(d) : d.waiting === "claude" ? claudePanel(d) + workingPanel(d) : d.waiting === "question" ? questionPanel(d) + workingPanel(d) : workingPanel(d);
 	return `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px">
 <div style="display:flex;flex-direction:column;gap:8px"><div class="mono muted">${esc(d.project)} / ${esc(d.branch)}</div>
 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:16px"><h1 class="h">${esc(d.title)}</h1>${BADGE[d.waiting]}</div>${d.request !== d.title ? `<p class="request" style="margin:0;max-width:72ch;color:var(--muted);font-size:15px;line-height:1.5">${esc(d.request)}</p>` : ""}</div>
@@ -479,13 +507,10 @@ function render() {
 	else html += renderHome();
 	if (html === lastRender) return;
 	// Keep what the developer is typing across refreshes.
-	const fb = $("fb");
-	const typed = fb ? fb.value : "";
-	const focused = document.activeElement === fb;
+	const kept = ["fb", "ans"].map((id) => { const el = $(id); return { id, typed: el ? el.value : "", focused: document.activeElement === el }; });
 	$("main").innerHTML = html;
 	lastRender = html;
-	const fb2 = $("fb");
-	if (fb2) { fb2.value = typed; if (focused) fb2.focus(); }
+	for (const k of kept) { const el = $(k.id); if (el) { el.value = k.typed; if (k.focused) el.focus(); } }
 }
 
 async function act(kind) {
@@ -493,12 +518,16 @@ async function act(kind) {
 	if (kind === "feedback") {
 		body.text = $("fb").value;
 	}
+	if (kind === "answer") {
+		body.text = $("ans").value;
+		body.id = detail.question.id;
+	}
 	for (const b of document.querySelectorAll("[data-act]")) b.disabled = true;
 	try {
 		detail = await api(`/api/${kind}`, body);
-		const fb = $("fb");
+		const fb = $(kind === "answer" ? "ans" : "fb");
 		if (fb) fb.value = "";
-		message = { kind: "info", text: `${kind === "approve" ? "Approved" : "Feedback sent"}. Claude Code resumes by itself; if it does not within a few seconds, type “continue” in Claude Code.` };
+		message = { kind: "info", text: kind === "answer" ? "Answer sent. The subagent resumes by itself." : `${kind === "approve" ? "Approved" : "Feedback sent"}. Claude Code resumes by itself; if it does not within a few seconds, type “continue” in Claude Code.` };
 	} catch (e) {
 		message = { kind: "error", text: e.message };
 	}

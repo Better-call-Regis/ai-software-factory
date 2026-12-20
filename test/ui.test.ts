@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import pkg from "../package.json";
+import { ask } from "../src/commands/ask";
 import { signal } from "../src/commands/signal";
 import { start } from "../src/commands/start";
 import { projectDir } from "../src/cost";
@@ -222,6 +223,53 @@ describe("ui data", () => {
 		});
 	});
 
+	test("a subagent's question makes the task wait for the developer, with the question", () => {
+		const { home, ctx } = j3();
+		ask(ctx, "PDF or CSV?", undefined, {
+			sleep: () => {},
+			now: () => 0,
+			maxMs: 0,
+		});
+		const state = uiState(home, { version: "0.1.2", latest: null, skills: [] });
+		expect(state.tasks[0]?.waiting).toBe("question");
+		expect(state.tasks[0]?.question).toMatchObject({
+			id: 1,
+			text: "PDF or CSV?",
+			step: "spec",
+		});
+	});
+
+	test("the task detail shows the latest subagent and the end of its log", () => {
+		const { home, task } = j3();
+		const log = join(home, "run.jsonl");
+		writeTree(home, {
+			"run.jsonl":
+				'{"type":"assistant","message":{"content":[{"type":"text","text":"Writing the spec."}]}}\n',
+		});
+		saveTask(home, {
+			...task(),
+			agent_runs: [
+				{
+					step: "spec",
+					agent: "spec",
+					coding_agent: "claude-code",
+					model: "opus",
+					log,
+					pid: 999999,
+					started_at: "2026-12-20T10:00:00.000Z",
+				},
+			],
+		});
+		const detail = taskDetail(home, "demo", "feat/x");
+		expect(detail?.agent_run).toMatchObject({
+			step: "spec",
+			coding_agent: "claude-code",
+			model: "opus",
+			running: false,
+			lines: ["Writing the spec."],
+		});
+	});
+
 	test("a signal from an earlier step is ignored", () => {
 		const { home, root, moveTo } = j3();
 		signal(home, "stop", JSON.stringify({ cwd: root }));
@@ -415,6 +463,21 @@ describe("ui server", () => {
 		);
 		expect(res.status).toBe(200);
 		expect(task().progress.step).toBe("build");
+	});
+
+	test("answers a subagent's question", async () => {
+		const { home, ctx, task } = j3();
+		ask(ctx, "PDF or CSV?", undefined, {
+			sleep: () => {},
+			now: () => 0,
+			maxMs: 0,
+		});
+		const handle = createHandler(deps(home));
+		const res = await handle(
+			post("/api/answer", { project: "demo", branch: "feat/x", text: "PDF" }),
+		);
+		expect(res.status).toBe(200);
+		expect(task().questions?.[0]?.answer).toBe("PDF");
 	});
 
 	test("continues a blocked task", async () => {

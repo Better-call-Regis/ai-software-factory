@@ -11,17 +11,21 @@ export interface Note {
 /** What each open task waited for at the last look, by "project\tbranch". */
 export type Snapshot = Record<string, string>;
 
-const NEEDS_YOU = new Set(["human", "claude", "blocked"]);
+const NEEDS_YOU = new Set(["human", "claude", "blocked", "question"]);
 
 /** What the developer is waited for: the step, and when Claude asked, so a new question counts again. */
 function state(t: TaskSummary): string {
-	return [t.waiting, t.step, t.claude?.at ?? ""].join("|");
+	return [t.waiting, t.step, t.claude?.at ?? "", t.question?.id ?? ""].join(
+		"|",
+	);
 }
 
 function body(t: TaskSummary): string {
 	const where = `${t.project} / ${t.branch}`;
 	if (t.waiting === "blocked")
 		return `${t.failed_reviews} failed reviews in a row: continue or stop · ${where}`;
+	if (t.waiting === "question" && t.question)
+		return `The subagent asks: ${t.question.text} · ${where}`;
 	if (t.waiting === "claude" && t.claude) {
 		const what =
 			t.claude.kind === "question"

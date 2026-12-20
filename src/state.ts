@@ -31,6 +31,35 @@ export interface Feedback {
 	at: string;
 }
 
+/** A question a subagent asked with `factory ask`, and the developer's answer. */
+export interface Question {
+	id: number;
+	/** Step the task was at when the subagent asked. */
+	step: string;
+	text: string;
+	asked_at: string;
+	answer?: string;
+	answered_at?: string;
+}
+
+/** A subagent run by `factory run`: one per agent step or agent review. */
+export interface AgentRun {
+	step: string;
+	/** Workflow agent or review that ran. */
+	agent: string;
+	coding_agent: string;
+	model: string | null;
+	/** Raw output of the coding agent, one JSON event per line. */
+	log: string;
+	/** Process of the `factory run` that waits for the subagent. */
+	pid: number;
+	started_at: string;
+	ended_at?: string;
+	exit_code?: number;
+	/** API cost the coding agent reported, when it reports one. */
+	cost?: number | null;
+}
+
 export interface Task {
 	version: 1;
 	project: string;
@@ -56,6 +85,10 @@ export interface Task {
 	feedback?: Feedback | null;
 	/** URLs of the PRs the agent opened at the pr step. */
 	prs?: string[];
+	/** Questions asked by the subagents with `factory ask`. */
+	questions?: Question[];
+	/** Subagents started by `factory run`, oldest first. */
+	agent_runs?: AgentRun[];
 	history: HistoryEntry[];
 	created_at: string;
 	updated_at: string;
@@ -124,6 +157,19 @@ export function saveTask(home: string, task: Task, now = new Date()): Task {
 	const saved = { ...task, updated_at: now.toISOString() };
 	write(taskFile(home, task.project, task.branch), saved);
 	return saved;
+}
+
+/** Re-reads the task and saves it with `patch` applied: for writers that run alongside others. */
+export function updateTask(
+	home: string,
+	project: string,
+	branch: string,
+	patch: (task: Task) => Partial<Task>,
+): Task {
+	const task = readTask(home, project, branch);
+	if (!task)
+		throw new StateError(`no task on branch ${branch} of project ${project}`);
+	return saveTask(home, { ...task, ...patch(task) });
 }
 
 export function readTask(

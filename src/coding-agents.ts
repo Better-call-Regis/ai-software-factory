@@ -1,0 +1,233 @@
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import type { Config } from "./config";
+
+type Env = Record<string, string | undefined>;
+type Event = Record<string, unknown>;
+
+/**
+ * What factory needs from a coding agent to run a step headless: the command
+ * line, and how to read its JSON events (one per line) into a readable log,
+ * a final message and a cost.
+ */
+export interface CodingAgent {
+	id: string;
+	/** Command line that runs `prompt` headless in the current folder. */
+	command(prompt: string, model: string | null, env: Env): string[];
+	/** Readable lines for one event; none for the events not worth showing. */
+	lines(event: Event): string[];
+	/** Final message of the run, when this event carries it. */
+	text(event: Event): string | null;
+	/** Cost this event adds, in USD; null when the agent reports none. */
+	cost(event: Event): number | null;
+}
+
+const obj = (v: unknown): Event =>
+	typeof v === "object" && v !== null ? (v as Event) : {};
+const str = (v: unknown): string | null =>
+	typeof v === "string" && v !== "" ? v : null;
+
+/** What a tool call works on, for the readable log. */
+function target(input: Event): string {
+	return (
+		str(input.command) ??
+		str(input.file_path) ??
+		str(input.path) ??
+		str(input.filePath) ??
+		str(input.pattern) ??
+		str(input.description) ??
+		""
+	);
+}
+
+const tool = (name: string, input: Event) => {
+	const what = target(input);
+	return what ? `→ ${name}: ${what}` : `→ ${name}`;
+};
+
+const CLAUDE: CodingAgent = {
+	id: "claude-code",
+	command: (prompt, model, env) => [
+		env.FACTORY_CLAUDE_BIN || "claude",
+		"-p",
+		"--output-format",
+		"stream-json",
+		"--verbose",
+		"--permission-mode",
+		"bypassPermissions",
+		...(model ? ["--model", model] : []),
+		prompt,
+	],
+	lines(event) {
+		if (event.type === "result")
+			return str(event.result) ? [event.result as string] : [];
+		if (event.type !== "assistant") return [];
+		const content = obj(event.message).content;
+		if (!Array.isArray(content)) return [];
+		return content.flatMap((c: Event) => {
+			if (c.type === "text" && str(c.text)) return [c.text as string];
+			if (c.type === "tool_use") return [tool(String(c.name), obj(c.input))];
+			return [];
+		});
+	},
+	text: (event) => (event.type === "result" ? str(event.result) : null),
+	cost: (event) =>
+		event.type === "result" && typeof event.total_cost_usd === "number"
+			? event.total_cost_usd
+			: null,
+};
+
+/** opencode is often installed in ~/.opencode/bin, outside the PATH. */
+function opencodeBin(env: Env): string {
+	if (env.FACTORY_OPENCODE_BIN) return env.FACTORY_OPENCODE_BIN;
+	if (Bun.which("opencode")) return "opencode";
+	const local = join(homedir(), ".opencode/bin/opencode");
+	return existsSync(local) ? local : "opencode";
+}
+
+const OPENCODE: CodingAgent = {
+	id: "opencode",
+	command: (prompt, model, env) => [
+		opencodeBin(env),
+		"run",
+		"--format",
+		"json",
+		"--auto",
+		...(model ? ["-m", model] : []),
+		prompt,
+	],
+	lines(event) {
+		const part = obj(event.part);
+		if (event.type === "text" && str(part.text)) return [part.text as string];
+		if (event.type === "tool_use")
+			return [tool(String(part.tool), obj(obj(part.state).input))];
+		return [];
+	},
+	text: (event) => (event.type === "text" ? str(obj(event.part).text) : null),
+	cost(event) {
+		const cost = obj(event.part).cost;
+		return event.type === "step_finish" && typeof cost === "number"
+			? cost
+			: null;
+	},
+};
+
+const CODEX: CodingAgent = {
+	id: "codex",
+	command: (prompt, model, env) => [
+		env.FACTORY_CODEX_BIN || "codex",
+		"exec",
+		"--json",
+		"--full-auto",
+		...(model ? ["-m", model] : []),
+		prompt,
+	],
+	lines(event) {
+		if (event.type !== "item.completed") return [];
+		const item = obj(event.item);
+		if (item.type === "agent_message" && str(item.text))
+			return [item.text as string];
+		if (item.type === "command_execution") return [tool("shell", item)];
+		if (item.type === "file_change") return [tool("edit", item)];
+		return [];
+	},
+	text(event) {
+		const item = obj(event.item);
+		return event.type === "item.completed" && item.type === "agent_message"
+			? str(item.text)
+			: null;
+	},
+	cost: () => null,
+};
+
+export const CODING_AGENTS: Record<string, CodingAgent> = {
+	"claude-code": CLAUDE,
+	codex: CODEX,
+	opencode: OPENCODE,
+};
+
+export class CodingAgentError extends Error {
+	override name = "CodingAgentError";
+}
+
+/** The adapter of a coding agent; `where` names the file that asked for it. */
+export function codingAgent(id: string, where?: string): CodingAgent {
+	const agent = CODING_AGENTS[id];
+	if (!agent) {
+		const known = Object.keys(CODING_AGENTS).join(", ");
+		throw new CodingAgentError(
+			`${where ? `${where}: ` : ""}unknown coding agent: ${id} (${known})`,
+		);
+	}
+	return agent;
+}
+
+function events(raw: string): (Event | string)[] {
+	return raw
+		.split("\n")
+		.filter((l) => l.trim() !== "")
+		.map((l) => {
+			try {
+				const e = JSON.parse(l);
+				return typeof e === "object" && e !== null ? (e as Event) : l;
+			} catch {
+				return l;
+			}
+		});
+}
+
+/** The raw log of a run as readable lines. A line that is not JSON stays as it is. */
+export function readableLog(agent: CodingAgent, raw: string): string[] {
+	const out: string[] = [];
+	let last: string | null = null;
+	for (const e of events(raw)) {
+		for (const line of typeof e === "string" ? [e] : agent.lines(e)) {
+			// Claude repeats its last message in the result event.
+			if (line === last) continue;
+			out.push(line);
+			last = line;
+		}
+	}
+	return out;
+}
+
+/** Final message and cost of a run, from its raw log. */
+export function runResult(
+	agent: CodingAgent,
+	raw: string,
+): { text: string; cost: number | null } {
+	let text = "";
+	let cost: number | null = null;
+	for (const e of events(raw)) {
+		if (typeof e === "string") continue;
+		text = agent.text(e) ?? text;
+		const c = agent.cost(e);
+		if (c !== null) cost = Math.round(((cost ?? 0) + c) * 1e6) / 1e6;
+	}
+	return { text, cost };
+}
+
+/** Coding agent and model of a workflow agent, after the project's run section. */
+export function chooseAgent(
+	config: Config,
+	name: string,
+	meta: Record<string, unknown>,
+	file: string,
+): { agent: CodingAgent; model: string | null } {
+	const own = config.run.agents[name] ?? {};
+	const fileAgent =
+		typeof meta.coding_agent === "string" ? meta.coding_agent : "claude-code";
+	const fileModel = typeof meta.model === "string" ? meta.model : null;
+	const id = own.coding_agent ?? config.run.coding_agent ?? fileAgent;
+	const fromConfig = id !== fileAgent || own.coding_agent !== undefined;
+	const model =
+		own.model ??
+		(own.coding_agent !== undefined
+			? null
+			: (config.run.model ?? (fromConfig ? null : fileModel)));
+	return {
+		agent: codingAgent(id, fromConfig ? config.file : file),
+		model,
+	};
+}

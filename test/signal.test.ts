@@ -41,6 +41,12 @@ describe("factory signal", () => {
 		expect(readSignal(home, "demo", "feat/x")).toMatchObject({ kind: "stop" });
 	});
 
+	test("a headless subagent started by factory run sends no signal", () => {
+		const { home, root } = j3();
+		signal(home, "stop", input(root), { FACTORY_HEADLESS: "1" });
+		expect(readSignal(home, "demo", "feat/x")).toBeNull();
+	});
+
 	test("clear removes the signal", () => {
 		const { home, root } = j3();
 		signal(home, "stop", input(root));

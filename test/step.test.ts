@@ -46,6 +46,9 @@ describe("factory step", () => {
 			"- Specs folder: docs/specs/\n- Plans folder: docs/plans/",
 		);
 		expect(out).toContain("## When you are done\n\nRun `factory done`.");
+		expect(out).toContain(
+			"## How to run it\n\nStart `factory run` in the background: it runs this step headless with claude-code (model opus)",
+		);
 	});
 
 	test("changes no state and returns the same as start", () => {
