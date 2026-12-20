@@ -112,9 +112,9 @@ function moment(p: {
 export function homePage(graphHtml: string): string {
 	const hero = `<section class="hero wrap">
 <div class="hero-text">
-<h1 class="m">Your workflow, run by Claude Code.</h1>
+<h1 class="m">Your workflow, run by your coding agents.</h1>
 <p class="lead">A feature request goes in, pull requests come out.<br>In between, a workflow: ours, yours, or one from the marketplace.</p>
-<p class="sub">Work in Claude Code alone, or follow along in AI Factory, the optional desktop app. Every loop on the right is real: a failed check sends the task back to build, your test can send it back to the spec.</p>
+<p class="sub">Claude Code orchestrates and talks to you; each step goes to a subagent of the coding agent you pick: Claude Code, OpenCode or Codex. Follow along in AI Factory, the optional desktop app. Every loop on the right is real: a failed check sends the task back to build, your test can send it back to the spec.</p>
 <div class="ctas"><a href="#install" class="cta">Install factory →</a><a href="docs/" class="ghost">Read the docs</a></div>
 </div>
 <figure class="hero-graph"><p class="m prompt-line">$ factory graph --default</p><pre class="m graph">${graphHtml}</pre></figure>
@@ -265,6 +265,17 @@ ${m1}${m2}${m3}${m4}
 </div></section>
 
 <section class="wrap col section">
+<h2 class="m h2">One orchestrator, the coding agents you choose</h2>
+<p class="intro">The Claude Code session you talk to runs the loop. <span class="m sm">factory run</span> hands each step to a headless subagent: <span class="m sm">claude -p</span>, <span class="m sm">opencode run</span> or <span class="m sm">codex exec</span>, picked per agent of your workflow. Have Claude Code write the spec and OpenCode write the code, on a free model if you like.</p>
+<div class="two">
+<div class="choice"><span class="m icon dark">?</span><h3 class="m">Questions come back to you</h3>
+<ul><li>A subagent that needs you runs <span class="m sm">factory ask</span> and waits.</li><li>Claude puts the question to you and passes your answer on.</li><li>Or answer it in the app, in the orange panel.</li></ul></div>
+<div class="choice green"><span class="m icon light">&gt;_</span><h3 class="m">Every step in plain sight</h3>
+<ul><li>Each subagent's output streams to a log.</li><li><span class="m sm">factory log</span> and the app show where it stands.</li><li>A failed subagent stops the run with the end of its log; the step stays open.</li></ul></div>
+</div>
+</section>
+
+<section class="wrap col section">
 <h2 class="m h2">Claude Code alone, or with the app</h2>
 <p class="intro">The app is optional. factory works entirely in Claude Code; AI Factory adds a screen for reading and deciding.</p>
 <div class="two">
@@ -286,9 +297,9 @@ ${copyBox(INSTALL, "dark-box")}
 </section>`;
 
 	return layout({
-		title: "factory: your workflow, run by Claude Code",
+		title: "factory: your workflow, run by your coding agents",
 		description:
-			"A feature request goes in, pull requests come out. factory runs your workflow in Claude Code: spec, plan, tests, build, checks, reviews, your test, PRs.",
+			"A feature request goes in, pull requests come out. factory runs your workflow from Claude Code, each step in a subagent of Claude Code, OpenCode or Codex: spec, plan, tests, build, checks, reviews, your test, PRs.",
 		root: "",
 		current: "home",
 		hero,
