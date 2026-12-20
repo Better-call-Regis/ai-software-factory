@@ -2,7 +2,7 @@ import type { Post } from "./content";
 import type { WorkflowEntry } from "./marketplace";
 
 export const INSTALL =
-	"gh release download --repo Better-call-Regis/ai-software-factory --pattern install.sh --output - | sh";
+	"curl -fsSL https://github.com/Better-call-Regis/ai-software-factory/releases/latest/download/install.sh | sh";
 const PUBLISH = "/factory-process publish my workflow to the marketplace";
 const REPO = "https://github.com/Better-call-Regis/ai-software-factory";
 
@@ -65,19 +65,21 @@ export function layout(p: {
 <script src="${p.root}site.js" defer></script>
 ${p.jsonLd ? `<script type="application/ld+json">${JSON.stringify(p.jsonLd).replace(/</g, "\\u003c")}</script>\n` : ""}</head>
 <body>
-<div class="top">
+<header class="masthead">
 <nav class="nav">
-<a href="${p.root}" class="logo m"><span class="accent">&gt;</span><span>Your</span><span class="roll" aria-hidden="true"><span class="roll-in"><span>AI</span><span>Claude Code</span><span>Codex</span><span>Devin</span><span>Cursor</span><span>pi2</span><span>Gemini CLI</span><span>opencode</span><span>Claude Code</span><span>Codex</span><span>Devin</span><span>Cursor</span><span>pi2</span><span>Gemini CLI</span><span>opencode</span><span>AI</span></span></span><span class="sr">AI</span><span>Software factory</span><span class="cur caret"></span></a>
+<a href="${p.root}" class="logo m"><span class="accent">&gt;</span><span class="roll" aria-hidden="true"><span class="roll-in"><span>AI</span><span>Open</span><span>Agnostic</span><span>Augmented</span><span>Local</span><span>AI</span></span></span><span class="sr">AI</span><span>Software factory</span><span class="cur caret"></span></a>
 <div class="links">${link("marketplace/", "Workflow marketplace", "marketplace")}${link("docs/", "Docs", "docs")}${link("blog/", "Blog", "blog")}</div>
-<a href="${p.root}#install" class="btn-install">Install</a>
+<a href="${p.root}#install" class="btn-install"><span class="long">Install the best open-source software factory</span><span class="short">Install</span></a>
 </nav>
+</header>
+<div class="top">
 ${p.hero ?? ""}
 </div>
 <main>
 ${p.body}
 </main>
 <footer class="footer"><div class="wrap">
-<span class="m logo-foot"><span>&gt;</span> Your AI Software factory</span>
+<span class="m logo-foot"><span>&gt;</span> AI Software factory</span>
 <span><a href="${REPO}">GitHub</a> · Apache-2.0 · by ${AUTHOR}</span>
 </div></footer>
 </body>
@@ -91,8 +93,6 @@ function copyBox(text: string, extra = ""): string {
 
 const term = (title: string, lines: string) =>
 	`<figure class="win term m"><div class="bar dark"><i class="r"></i><i class="y"></i><i class="g"></i><span>${title}</span></div><div class="tx">${lines}</div></figure>`;
-const app = (right: string, inner: string, style = "") =>
-	`<figure class="win app"${style ? ` style="${style}"` : ""}><div class="bar"><span class="m appname"><b>&gt;</b> AI Factory</span><span class="muted">optional</span><span class="muted right">${right}</span></div>${inner}</figure>`;
 const tl = (html: string, cls = "") =>
 	`<p class="tl${cls ? ` ${cls}` : ""}">${html}</p>`;
 const dot = '<span class="dot">⏺</span>';
@@ -103,194 +103,166 @@ function moment(p: {
 	kicker: string;
 	title: string;
 	text: string;
+	list?: string[];
 	stage: string;
 }): string {
-	return `<div class="mo ${p.tone}"><div class="mo-head"><span class="kick"><span class="num m">${p.n}</span><span class="m kicker">${p.kicker}</span></span><h3 class="m">${p.title}</h3><p>${p.text}</p></div><div class="stage">${p.stage}</div></div>`;
+	const list = p.list
+		? `<ul class="mo-list">${p.list.map((li) => `<li>${li}</li>`).join("")}</ul>`
+		: "";
+	return `<div class="mo ${p.tone}"><div class="mo-head"><span class="kick"><span class="num m">${p.n}</span><span class="m kicker">${p.kicker}</span></span><h3 class="m">${p.title}</h3><p>${p.text}</p>${list}</div><div class="stage">${p.stage}</div></div>`;
+}
+
+/** The coding agents the hero's picker offers; site.js reads the same ids. */
+const AGENTS = [
+	{ id: "claude", name: "Claude Code" },
+	{ id: "codex", name: "Codex" },
+	{ id: "opencode", name: "OpenCode" },
+];
+
+const FLOW = [
+	{
+		step: "spec",
+		tone: "t-opencode",
+		tool: "OpenCode",
+		does: "writes the spec",
+	},
+	{
+		step: "build",
+		tone: "t-codex",
+		tool: "Codex",
+		does: "makes the tests pass",
+	},
+	{
+		step: "review",
+		tone: "t-claude",
+		tool: "Claude Code",
+		does: "reviews the code",
+	},
+];
+
+/** The hero scene: Claude Code orchestrates one feature, each step runs in a subagent of another coding agent, and a script opens the PR. site.js plays it. */
+function scene(): string {
+	const chips = FLOW.map(
+		(f) => `<li class="${f.tone}" data-step="${f.step}">${f.step}</li>`,
+	).join("");
+	const orch = `<div class="lane orch t-claude"><div class="lane-head"><span class="task">Claude Code</span><span class="cmd">orchestrator</span></div><div class="req">"add a PDF export"</div><ol class="steps">${chips}<li class="t-script" data-step="pr">PR</li></ol><div class="say" aria-hidden="true">factory run</div></div>`;
+	const subs = FLOW.map(
+		(f) =>
+			`<div class="lane sub ${f.tone}" data-step="${f.step}"><div class="lane-head"><span class="task">${f.step}</span><span class="cmd">${f.tool}</span></div><div class="does">${f.does}</div></div>`,
+	).join("\n");
+	const pr = `<div class="lane script t-script" data-step="pr"><div class="lane-head"><span class="task">PR</span><span class="cmd">script</span></div><div class="does">no agent: opens the PR</div></div>`;
+	return `<div class="scene" role="img" aria-label="An orchestrator takes one feature and hands each step to a subagent, one after the other: spec, build, review. A failed review sends the task back to build. A script opens the PR."><div class="tree" data-play="spec build review:fail build review pr">\n${orch}\n<div class="kids">\n${subs}\n${pr}\n<div class="loop">fail: back to build</div>\n</div>\n<span class="dot"></span>\n</div></div>`;
 }
 
 /** The home page. */
-export function homePage(graphHtml: string): string {
-	const hero = `<section class="hero wrap">
+export function homePage(): string {
+	const hero = `<div class="waves" aria-hidden="true"></div>
+<section class="hero wrap home">
 <div class="hero-text">
-<h1 class="m">Your workflow, run by your coding agents.</h1>
-<p class="lead">A feature request goes in, pull requests come out.<br>In between, a workflow: ours, yours, or one from the marketplace.</p>
-<p class="sub">Claude Code orchestrates and talks to you; each step goes to a subagent of the coding agent you pick: Claude Code, OpenCode or Codex. Follow along in AI Factory, the optional desktop app. Every loop on the right is real: a failed check sends the task back to build, your test can send it back to the spec.</p>
-<div class="ctas"><a href="#install" class="cta">Install factory →</a><a href="docs/" class="ghost">Read the docs</a></div>
+<h1 class="m">Ask for a feature.<br>The factory builds&nbsp;it.</h1>
+<p class="sub"><b>Model-agnostic:</b> Claude Code, Codex or OpenCode, alone or together.<br><b>Workflow-agnostic:</b> a default one, and many more in the <a href="marketplace/">community marketplace</a>.</p>
 </div>
-<figure class="hero-graph"><p class="m prompt-line">$ factory graph --default</p><pre class="m graph">${graphHtml}</pre></figure>
+<figure class="hero-3d m"><div class="pick" role="group" aria-label="Choose your coding agents"><span class="dim">Choose your coding agents:</span><button type="button" class="pick-agent" data-agent="all" aria-pressed="true">All together</button>${AGENTS.map((a) => `<button type="button" class="pick-agent" data-agent="${a.id}" aria-pressed="false">${a.name}</button>`).join("")}</div>
+${scene()}
+<figcaption>One feature, one workflow. The orchestrator hands each step to a subagent; a failed review sends it back to build; a script opens the PR.</figcaption></figure>
 </section>`;
 
-	const m1 = moment({
+	const ask = moment({
 		n: "01",
 		tone: "g",
-		kicker: "You ask",
-		title: "One line, one dev environment per feature",
-		text: 'factory creates a dev environment per feature: a branch and a git worktree for each repo of your stack, your <span class="m sm">.env</span> copied, your setup script run (a database of its own, for example). Run several features at once, with no conflicts; your own checkouts stay untouched.',
-		stage:
-			term(
-				"claude · ~/code/demo",
-				tl(
-					'<span class="accent">&gt;</span> /factory "add a PDF export to the reports page"',
-				) +
-					tl(
-						`${dot} Bash(factory start "add a PDF export to the reports page"`,
-					) +
-					tl('       --branch feat/pdf-export --title "PDF export")') +
-					tl("  ⎿ task: demo · feat/pdf-export", "dim") +
-					tl(
-						"    worktrees: ~/.factory/worktrees/demo/feat-pdf-export/",
-						"dim",
-					) +
-					tl("      web  api", "dim") +
-					tl("    next: spec · agent spec", "dim") +
-					tl(
-						`${dot} Reading specs/ to follow your spec format<span class="cur">_</span>`,
-					),
+		kicker: "What you do",
+		title: "Ask for a feature. That's all.",
+		text: 'One sentence after <span class="m sm">/factory</span>. No spec to write first, no branch to create, no prompt to tune.',
+		stage: term(
+			"claude · ~/code/demo",
+			tl(
+				'<span class="accent">&gt;</span> /factory "add a PDF export to the reports page"',
 			) +
-			app(
-				"demo",
-				`<div class="pad list"><p class="label">Open tasks</p>
-<div class="row"><span class="m strong">PDF export</span><span class="badge ok"><i class="cur"></i>Agent working</span></div>
-<div class="row"><span class="m">Dark mode</span><span class="badge wait"><i></i>Waiting for you</span></div>
-<div class="row"><span class="m">CSV import</span><span class="badge neutral">reviews · round 2</span></div></div>`,
-			),
+				tl(`${dot} Bash(factory start "add a PDF export to the reports page"`) +
+				tl('       --branch feat/pdf-export --title "PDF export")') +
+				tl("  ⎿ task: demo · feat/pdf-export", "dim") +
+				tl("    next: spec", "dim") +
+				tl(`${dot} Writing the spec<span class="cur">_</span>`),
+		),
 	});
 
-	const m2 = moment({
+	const works = moment({
 		n: "02",
 		tone: "o",
-		kicker: "You approve",
-		title: "Check what you want. The agent gets the freedom you give it.",
-		text: "The spec? The plan? The code? Your workflow says where you step in: approve every document, or only test the result, and leave the rest to the agent. Claude shows you each deliverable in Claude Code; with the AI Factory app it is rendered in full, the panel blinks orange and a notification calls you. Approve, or give feedback: Claude reworks it and resumes by itself.",
+		kicker: "What the factory does",
+		title: "It builds the feature, and calls you only when it should",
+		text: "From your one sentence to a pull request:",
+		list: [
+			'It works in a clean worktree of its own: a branch per repo, your <span class="m sm">.env</span> copied, your setup script run. Your checkout stays untouched.',
+			"It follows the workflow, step by step: spec, plan, tests, build, checks, reviews. A failed check or review sends it back to build, by itself.",
+			"It asks you a question, or for your approval, only where the workflow says so.",
+		],
 		stage:
 			term(
-				"claude · ~/code/demo",
+				"claude · feat-pdf-export",
 				tl(`${dot} Write(specs/feat-pdf-export/spec.md)`) +
-					tl("  ⎿ problem, goals, AC-1 … AC-7", "dim") +
 					tl(`${dot} Bash(factory done)`) +
 					tl("  ⎿ next: spec-validation · human approve", "dim") +
 					tl(
-						`${dot} Bash(factory wait) <span class="dim">in background</span>`,
+						`${dot} The spec is ready. Approve it, or tell me what to change.`,
 					) +
 					tl(
-						'  ⎿ waiting for your answer in factory ui<span class="cur">_</span>',
-						"dim",
+						'<span class="accent">&gt;</span> approve<span class="cur">_</span>',
 					),
 			) +
-			app(
-				"demo · PDF export",
-				`<div class="pad stack"><div class="needs ask">
-<svg width="30" height="40" viewBox="0 0 48 64" aria-hidden="true"><g fill="none" stroke="#ff6032" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="12" r="8"></circle><path d="M24 20v22M24 42l-9 18M24 42l9 18M24 27l-11 11M24 27l9-3l5-13"></path></g></svg>
-<div class="grow"><p class="label warn">Waiting for you</p><p class="m strong">Approve the spec</p></div>
-<span class="mini primary">Approve</span><span class="mini soft">Feedback</span></div>
-<div class="doc"><span class="m strong">spec.md</span><span><b>Problem.</b> Users copy report tables by hand into slides.</span><span><b>AC-1.</b> An Export PDF button on the reports page downloads the current view.</span><span><b>AC-2.</b> The PDF keeps the filters shown on screen.</span><span class="muted">AC-3 … AC-7 · edge cases · open questions</span></div></div>`,
-				"flex-grow:1.3",
-			) +
-			`<div role="note" class="toast"><span class="m toast-icon">&gt;_</span><span><b>AI Factory</b><br>PDF export waits for you: spec-validation</span></div>`,
+			term(
+				"claude · feat-pdf-export",
+				tl(`${dot} Bash(factory done)`) +
+					tl(
+						'  ⎿ reviews: <span class="bad">fail</span> · 1 finding → build',
+						"dim",
+					) +
+					tl(`${dot} Bash(factory done)`) +
+					tl(
+						'  ⎿ reviews: <span class="good">pass</span> · next: test-plan',
+						"dim",
+					),
+			),
 	});
 
-	const m3 = moment({
+	const which = moment({
 		n: "03",
 		tone: "g",
-		kicker: "Claude builds, your checks decide",
-		title: "It fails, it fixes, it passes. Without you.",
-		text: "Failing tests first, then the code. After each build, your control script and the code reviews run; a fail sends the task back to build with the report, round after round, by itself. You are not called until the result passes your checks, or after too many failed rounds in a row.",
-		stage:
-			term(
-				"claude · feat-pdf-export",
-				tl(`${dot} Bash(bun test)`) +
-					tl(
-						'  ⎿ <span class="bad">7 fail</span> · 0 pass  tests written, no code yet',
-						"dim",
-					) +
-					tl(`${dot} Update(web/src/reports/export-pdf.ts)`) +
-					tl(`${dot} Bash(factory done)`) +
-					tl(
-						'  ⎿ control: <span class="bad">fail</span> · 2 lint errors → build',
-						"dim",
-					) +
-					tl(`${dot} Bash(factory done)`) +
-					tl(
-						'  ⎿ control: <span class="good">pass</span> · reviews: round 1, high',
-						"dim",
-					) +
-					tl(
-						'  ⎿ reviews: <span class="good">pass</span> · next: test-plan<span class="cur">_</span>',
-						"dim",
-					),
-			) +
-			app(
-				"demo · PDF export",
-				`<div class="pad grid2">
-<div class="doc"><span class="strong">Plan · 6/6</span><span><b class="ok-mark">✓</b> PDF renderer</span><span><b class="ok-mark">✓</b> Export button</span><span><b class="ok-mark">✓</b> Filters in the PDF</span><span class="muted">+ 3 more</span></div>
-<div class="doc"><span class="strong">Reviews · round 1</span><span class="row"><span class="m">full tests</span><b class="ok-mark">pass</b></span><span class="row"><span class="m">/code-review high</span><b class="ok-mark">pass</b></span><span class="row"><span class="m">control</span><b class="ok-mark">pass · run 2</b></span></div>
-<div class="doc span2 row"><span><b class="strong">Changes</b> · web +214 −12 · api +88 −3</span><span>Tokens and API cost, per step</span></div></div>`,
-				"flex-grow:1.2",
-			),
-	});
-
-	const m4 = moment({
-		n: "04",
-		tone: "o",
-		kicker: "You test, PRs open",
-		title: "A test plan, a running stack, one PR per repo",
-		text: "Claude starts the task's own stack from the worktrees and hands you a test plan. Report a bug and it goes back to build or to the spec; approve and the PRs open, each linking to the others.",
-		stage:
-			app(
-				"demo · PDF export",
-				`<div class="pad stack"><div class="doc"><span class="m strong">test-plan.md</span>
-<span><b class="ok-mark">✓</b> <b>TP-1</b> Open Reports, click Export PDF: the file holds the current view (AC-1)</span>
-<span><b class="ok-mark">✓</b> <b>TP-2</b> Filter by month, then export: the PDF shows the filter (AC-2)</span>
-<span class="muted">☐ TP-3 … TP-6</span>
-<span class="muted">Stack: <span class="m link">http://localhost:5181</span></span></div>
-<div class="btns"><span class="mini primary">Approve</span><span class="mini soft">Report a bug</span></div></div>`,
-				"flex-grow:1.2",
-			) +
-			term(
-				"claude · feat-pdf-export",
-				tl(`${dot} You approved the human test.`) +
-					tl(`${dot} Bash(gh pr create … ) <span class="dim">web</span>`) +
-					tl(`${dot} Bash(gh pr create … ) <span class="dim">api</span>`) +
-					tl(`${dot} Bash(factory done --pr … --pr …)`) +
-					tl('  ⎿ <span class="good">done</span> · 2 pull requests', "dim") +
-					tl("    demo/web#41  demo/api#17", "dim"),
-			),
+		kicker: "Which workflow",
+		title: "Ours, one from the marketplace, or yours",
+		text: "The workflow is the list of steps the factory follows, and where it stops for you.",
+		list: [
+			"A default workflow comes built in: spec, plan, tests, build, checks, reviews, your test, PR.",
+			'Install one from the <a href="marketplace/">workflow marketplace</a>, in one command.',
+			'Or create your own with <span class="m sm">/factory-process</span>: Claude asks you questions and draws the workflow as you go.',
+		],
+		stage: term(
+			"~/code/demo",
+			tl('<span class="dim"># the default workflow</span>') +
+				tl('<span class="accent">$</span> factory --init') +
+				tl('<span class="dim"># one from the marketplace</span>') +
+				tl(
+					'<span class="accent">$</span> factory add-workflow https://github.com/acme/workflow.git',
+				) +
+				tl('<span class="dim"># your own, with Claude</span>') +
+				tl(
+					'<span class="accent">&gt;</span> /factory-process<span class="cur">_</span>',
+				),
+		),
 	});
 
 	const body = `<section class="band"><div class="wrap col">
-<p class="eyebrow">One task, start to finish</p>
-<h2 class="m h2">Four moments. Claude does the work in between.</h2>
-<p class="intro">Everything below works in Claude Code alone. The AI Factory windows show the optional app, for when you want the specs and what waits for you on a screen of their own.</p>
-${m1}${m2}${m3}${m4}
+<div class="screen"><p class="eyebrow">How it works</p>
+<h2 class="m h2">You ask. The factory does the rest.</h2>
+${ask}</div>
+<div class="screen">${works}</div>
+<div class="screen">${which}</div>
 </div></section>
 
-<section class="wrap col section">
-<h2 class="m h2">One orchestrator, the coding agents you choose</h2>
-<p class="intro">The Claude Code session you talk to runs the loop. <span class="m sm">factory run</span> hands each step to a headless subagent: <span class="m sm">claude -p</span>, <span class="m sm">opencode run</span> or <span class="m sm">codex exec</span>, picked per agent of your workflow. Have Claude Code write the spec and OpenCode write the code, on a free model if you like.</p>
-<div class="two">
-<div class="choice"><span class="m icon dark">?</span><h3 class="m">Questions come back to you</h3>
-<ul><li>A subagent that needs you runs <span class="m sm">factory ask</span> and waits.</li><li>Claude puts the question to you and passes your answer on.</li><li>Or answer it in the app, in the orange panel.</li></ul></div>
-<div class="choice green"><span class="m icon light">&gt;_</span><h3 class="m">Every step in plain sight</h3>
-<ul><li>Each subagent's output streams to a log.</li><li><span class="m sm">factory log</span> and the app show where it stands.</li><li>A failed subagent stops the run with the end of its log; the step stays open.</li></ul></div>
-</div>
-</section>
-
-<section class="wrap col section">
-<h2 class="m h2">Claude Code alone, or with the app</h2>
-<p class="intro">The app is optional. factory works entirely in Claude Code; AI Factory adds a screen for reading and deciding.</p>
-<div class="two">
-<div class="choice"><span class="m icon dark">&gt;_</span><h3 class="m">Claude Code only <span class="soft-title">(desktop or CLI)</span></h3>
-<ul><li>Install the CLI and the skills, type <span class="m sm">/factory</span>.</li><li>Claude shows you each spec, plan and test plan in the chat.</li><li>Approve or give feedback by answering Claude.</li><li><span class="m sm">factory status</span> tells you where each task stands.</li></ul></div>
-<div class="choice green"><span class="m icon light">AI</span><h3 class="m">Claude Code <span class="soft-title">(desktop or CLI)</span> + Factory UI</h3>
-<ul><li>A native app for macOS and Linux, connected to your Claude Code sessions.</li><li>Specs, plans and test plans rendered in full, with the changes in each worktree.</li><li>An orange panel and a notification when a task waits for you.</li><li>Approve or send feedback in one click: Claude resumes by itself.</li><li>Review rounds, history and API cost of every task.</li></ul>
-<p class="note">Prefer a browser tab? <span class="m">factory ui</span> serves the same dashboard.</p></div>
-</div>
-</section>
-
-<section id="install" class="wrap section">
+<section id="install" class="wrap section screen">
 <div class="install">
 <h2 class="m h2">Install</h2>
-<p>The CLI, the Claude Code skills and the AI Factory app, with no admin rights. macOS and Linux; needs the GitHub CLI, signed in.</p>
+<p>The CLI, the Claude Code skills and the AI Factory app, with no admin rights. macOS and Linux, no GitHub account needed. To open pull requests, the default workflow uses the GitHub CLI.</p>
 ${copyBox(INSTALL, "dark-box")}
 <p class="muted">Then, in your project: <span class="m ink">factory --init</span> · <a href="docs/#install-by-hand">Install by hand</a></p>
 </div>

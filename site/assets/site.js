@@ -81,3 +81,203 @@ if (cards && data) {
 		if (outside || event.target.closest("[data-close]")) dialog.close();
 	});
 }
+
+// The home page's scene: a dot carries each step from the orchestrator to the
+// agent that runs it and back; a failed review goes back to build.
+const tree = document.querySelector(".tree[data-play]");
+if (tree && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+	const orch = tree.querySelector(".orch");
+	const kids = tree.querySelector(".kids");
+	const dot = tree.querySelector(".dot");
+	const say = tree.querySelector(".say");
+	const loop = tree.querySelector(".loop");
+	const card = (step) => kids.querySelector(`.lane[data-step="${step}"]`);
+	const chip = (step) => orch.querySelector(`li[data-step="${step}"]`);
+	const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+	const twig = () => kids.offsetTop - orch.offsetTop - orch.offsetHeight;
+	const top = () => [
+		orch.offsetLeft + orch.offsetWidth / 2,
+		orch.offsetTop + orch.offsetHeight,
+	];
+	const above = (el) => [
+		kids.offsetLeft + el.offsetLeft + el.offsetWidth / 2,
+		kids.offsetTop + el.offsetTop,
+	];
+	const below = (el) => [
+		above(el)[0],
+		kids.offsetTop + el.offsetTop + el.offsetHeight,
+	];
+	// Down the trunk, along the branch, down the twig.
+	const branch = (el) => {
+		const [x0, y0] = top();
+		const [x1, y1] = above(el);
+		const y = y0 + twig() / 2;
+		return [
+			[x0, y0],
+			[x0, y],
+			[x1, y],
+			[x1, y1],
+		];
+	};
+	const move = (points, ms) =>
+		dot.animate(
+			points.map(([x, y]) => ({
+				transform: `translate(${x}px, ${y}px)`,
+				opacity: 1,
+			})),
+			{ duration: ms, easing: "ease-in-out", fill: "forwards" },
+		).finished;
+	const clear = () => {
+		for (const el of tree.querySelectorAll(".on, .fail, .ok"))
+			el.classList.remove("on", "fail", "ok");
+	};
+	// The visitor's coding agents: one alone takes every place; all together are
+	// spread at random over spec, build and review, each at least once.
+	const NAMES = { claude: "Claude Code", codex: "Codex", opencode: "OpenCode" };
+	const picks = [...document.querySelectorAll(".pick-agent")];
+	const chosen = () => {
+		const agent = picks.find((b) => b.getAttribute("aria-pressed") === "true")
+			.dataset.agent;
+		return agent === "all" ? Object.keys(NAMES) : [agent];
+	};
+	const shuffle = (list) => {
+		const out = [...list];
+		for (let i = out.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[out[i], out[j]] = [out[j], out[i]];
+		}
+		return out;
+	};
+	const tone = (el, agent) => {
+		el.classList.remove("t-claude", "t-codex", "t-opencode");
+		el.classList.add(`t-${agent}`);
+	};
+	const assign = () => {
+		const agents = chosen();
+		const lead = agents.includes("claude") ? "claude" : agents[0];
+		tone(orch, lead);
+		orch.querySelector(".task").textContent = NAMES[lead];
+		const steps = [...kids.querySelectorAll(".lane.sub")];
+		const spread = shuffle(agents);
+		while (spread.length < steps.length)
+			spread.push(agents[Math.floor(Math.random() * agents.length)]);
+		const order = shuffle(spread);
+		steps.forEach((el, i) => {
+			tone(el, order[i]);
+			tone(chip(el.dataset.step), order[i]);
+			el.querySelector(".cmd").textContent = NAMES[order[i]];
+		});
+	};
+	// One choice at a time: an agent, or all together.
+	for (const button of picks) {
+		button.addEventListener("click", () => {
+			for (const b of picks)
+				b.setAttribute("aria-pressed", String(b === button));
+			assign();
+		});
+	}
+	const play = async () => {
+		const plan = tree.dataset.play.split(" ");
+		tree.classList.add("playing");
+		for (;;) {
+			clear();
+			if (chosen().length > 1) assign();
+			let from = null;
+			for (const entry of plan) {
+				const [step, outcome] = entry.split(":");
+				const el = card(step);
+				if (from) {
+					// Back from the failed review to build, under the cards.
+					const [x0, y0] = below(from);
+					const [x1] = below(el);
+					const y = kids.offsetTop + loop.offsetTop + loop.offsetHeight;
+					loop.classList.add("on");
+					say.textContent = `${from.dataset.step} failed: back to ${step}`;
+					await move([[x0, y0], [x0, y], [x1, y], below(el)], 1400);
+					from.classList.remove("fail");
+					chip(from.dataset.step).classList.remove("fail");
+					loop.classList.remove("on");
+					from = null;
+				} else {
+					say.textContent = `factory run → ${step}`;
+					await move(branch(el), 900);
+				}
+				chip(step).classList.remove("ok");
+				chip(step).classList.add("on");
+				el.classList.add("on");
+				say.textContent = el.classList.contains("script")
+					? "PR: a script opens it"
+					: `${step}: ${el.querySelector(".cmd").textContent} at work`;
+				await sleep(1600);
+				el.classList.remove("on");
+				chip(step).classList.remove("on");
+				if (outcome === "fail") {
+					el.classList.add("fail");
+					chip(step).classList.add("fail");
+					say.textContent = `${step}: verdict fail`;
+					await sleep(700);
+					from = el;
+					continue;
+				}
+				chip(step).classList.add("ok");
+				say.textContent = `${step} done`;
+				await move([...branch(el)].reverse(), 700);
+			}
+			say.textContent = "PR opened. You test it.";
+			dot.animate([{ opacity: 1 }, { opacity: 0 }], {
+				duration: 400,
+				fill: "forwards",
+			});
+			await sleep(2600);
+		}
+	};
+	play();
+}
+
+// The fixed header: the hero leaves room for it, and it takes a background once the page scrolls.
+const masthead = document.querySelector(".masthead");
+if (masthead) {
+	const fit = () =>
+		document.documentElement.style.setProperty(
+			"--head",
+			`${masthead.offsetHeight}px`,
+		);
+	const paint = () => masthead.classList.toggle("scrolled", scrollY > 4);
+	fit();
+	paint();
+	addEventListener("resize", fit);
+	addEventListener("scroll", paint, { passive: true });
+}
+
+// Waves behind the home hero (Vanta.js on three.js, loaded only here and only
+// when the visitor has not asked for less motion). Without them the hero keeps
+// its plain green gradient.
+const waves = document.querySelector(".waves");
+if (waves && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+	const load = (src) =>
+		new Promise((done, fail) => {
+			const script = document.createElement("script");
+			script.src = src;
+			script.onload = done;
+			script.onerror = fail;
+			document.head.append(script);
+		});
+	load("https://cdn.jsdelivr.net/npm/three@0.134.0/build/three.min.js")
+		.then(() =>
+			load("https://cdn.jsdelivr.net/npm/vanta@0.5.24/dist/vanta.waves.min.js"),
+		)
+		.then(() => {
+			window.VANTA.WAVES({
+				el: waves,
+				mouseControls: true,
+				touchControls: false,
+				gyroControls: false,
+				color: 0x072a20,
+				shininess: 18,
+				waveHeight: 14,
+				waveSpeed: 0.5,
+				zoom: 0.85,
+			});
+		})
+		.catch(() => {});
+}

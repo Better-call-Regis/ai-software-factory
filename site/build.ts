@@ -26,7 +26,6 @@ import {
 import {
 	blogIndexPage,
 	blogPostPage,
-	coloredGraph,
 	docsPage,
 	homePage,
 	marketplacePage,
@@ -55,7 +54,7 @@ export async function buildSite(opts: {
 	const builtIn = defaultEntry(join(REPO_ROOT, "workflows/default"));
 	const all = [builtIn, ...opts.workflows];
 
-	write("index.html", homePage(coloredGraph(builtIn.graph, builtIn.types)));
+	write("index.html", homePage());
 	write("marketplace/index.html", marketplacePage(all, opts.now));
 	write(
 		"docs/index.html",

@@ -59,34 +59,160 @@ describe("coloredGraph", () => {
 });
 
 describe("logo", () => {
-	test("rolls AI through the agent names, and reads as AI", () => {
-		const html = homePage("graph");
+	test("rolls AI, Open, Agnostic, Augmented and Local without end, with no Your", () => {
+		const html = homePage();
 		const logo = html.slice(
 			html.indexOf('class="logo'),
 			html.indexOf("</a>", html.indexOf('class="logo')),
 		);
 		expect(logo).toContain('<span class="roll" aria-hidden="true">');
-		for (const name of [
+		const words = [...logo.matchAll(/<span>([^<]*)<\/span>/g)].map((m) => m[1]);
+		expect(words).toEqual([
 			"AI",
-			"Claude Code",
-			"Codex",
-			"pi2",
-			"opencode",
-			"Devin",
-			"Cursor",
-			"Gemini CLI",
-		])
-			expect(logo).toContain(`<span>${name}</span>`);
-		for (const name of ["Aider", "Cline", "Amp"])
-			expect(logo).not.toContain(`<span>${name}</span>`);
+			"Open",
+			"Agnostic",
+			"Augmented",
+			"Local",
+			"AI",
+			"Software factory",
+		]);
 		expect(logo).toContain('<span class="sr">AI</span>');
-		expect(logo).toContain("Software factory");
+	});
+});
+
+describe("hero", () => {
+	test("shows Claude Code orchestrating one feature, then OpenCode, Codex and Claude Code in turn", () => {
+		const html = homePage();
+		const hero = html.slice(
+			html.indexOf('class="hero '),
+			html.indexOf("</section>"),
+		);
+		expect(hero).not.toContain("factory graph --default");
+		expect(hero).toContain('class="scene"');
+		expect(hero).toContain('class="lane orch');
+		const subagents = [
+			...hero.matchAll(
+				/class="lane sub[^"]*".*?<span class="cmd">([^<]*)<\/span>/g,
+			),
+		].map((m) => m[1]);
+		expect(subagents).toEqual(["OpenCode", "Codex", "Claude Code"]);
+		for (const command of [
+			"opencode run",
+			"codex exec",
+			"claude -p",
+			"gh pr create",
+		])
+			expect(hero).not.toContain(command);
+		const pr = hero.slice(hero.indexOf('class="lane script'));
+		expect(pr).toContain("PR");
+		expect(pr).toContain("script");
+		expect(hero).toMatch(/class="loop"[^>]*>[^<]*fail/);
+		expect(hero).toContain(
+			'data-play="spec build review:fail build review pr"',
+		);
+	});
+});
+
+describe("hero text and agent picker", () => {
+	const hero = () => {
+		const html = homePage();
+		return html.slice(html.indexOf('class="hero '), html.indexOf("</section>"));
+	};
+	test("says it simply: ask for a feature, the factory builds it through a workflow that keeps the code clean", () => {
+		const h = hero();
+		expect(h).toContain("Ask for a feature.");
+		expect(h).toContain("Model-agnostic");
+		expect(h).toContain("Workflow-agnostic");
+		expect(h).toContain('<h1 class="m">Ask for a feature.<br>');
+		expect(h).not.toContain("Read the docs");
+		expect(h).not.toContain('class="ctas"');
+		expect(h).not.toContain("One request in");
+		expect(h).not.toContain("Follow along in AI Factory");
+	});
+	test("lets the visitor pick one coding agent or all together, all together by default", () => {
+		const h = hero();
+		const picks = [
+			...h.matchAll(
+				/<button type="button" class="pick-agent" data-agent="([a-z]+)" aria-pressed="(true|false)">/g,
+			),
+		];
+		expect(picks.map((m) => m[1])).toEqual([
+			"all",
+			"claude",
+			"codex",
+			"opencode",
+		]);
+		expect(picks.filter((m) => m[2] === "true").map((m) => m[1])).toEqual([
+			"all",
+		]);
+	});
+});
+
+describe("below the hero", () => {
+	const body = () => {
+		const html = homePage();
+		return html.slice(html.indexOf("<main>"), html.indexOf('id="install"'));
+	};
+	test("each section is a screen of its own, the install box included, for the scroll to stop on", () => {
+		const html = homePage();
+		const screens = [...html.matchAll(/class="[^"]*\bscreen\b[^"]*"/g)];
+		expect(screens.length).toBe(4);
+		expect(html).toMatch(/<section id="install" class="[^"]*\bscreen\b/);
+	});
+	test("three sections: what you do, what the factory does, which workflow", () => {
+		const b = body();
+		const kickers = [
+			...b.matchAll(/<span class="m kicker">([^<]*)<\/span>/g),
+		].map((m) => m[1]);
+		expect(kickers).toEqual([
+			"What you do",
+			"What the factory does",
+			"Which workflow",
+		]);
+		expect(b).not.toContain("Four moments");
+	});
+	test("the factory works in a clean worktree, follows the workflow, and asks only where the workflow says so", () => {
+		const b = body();
+		expect(b).toContain("worktree");
+		expect(b).toContain("follows the workflow");
+		expect(b).toContain("where the workflow says so");
+	});
+	test("a default workflow, the marketplace, or your own", () => {
+		const b = body();
+		expect(b).toContain("default workflow");
+		expect(b).toContain('href="marketplace/"');
+		expect(b).toContain("/factory-process");
+	});
+});
+
+describe("hero background", () => {
+	test("the home hero holds a decorative layer for the waves, hidden from screen readers", () => {
+		expect(homePage()).toContain(
+			'<div class="waves" aria-hidden="true"></div>',
+		);
+	});
+});
+
+describe("header", () => {
+	test("the logo and the menu sit in a header of their own, outside the hero, so they can stay at the top", () => {
+		const html = homePage();
+		const header = html.slice(
+			html.indexOf('<header class="masthead">'),
+			html.indexOf("</header>"),
+		);
+		expect(header).toContain('class="logo');
+		expect(header).toContain('class="links"');
+		expect(header).toContain("Install the best open-source software factory");
+		expect(header).not.toContain('class="hero');
+		expect(html.indexOf("</header>")).toBeLessThan(
+			html.indexOf('<div class="top">'),
+		);
 	});
 });
 
 describe("footer", () => {
 	test("credits Bettercallregis, not Diag n'Grow", () => {
-		const html = homePage("graph");
+		const html = homePage();
 		const footer = html.slice(html.indexOf("<footer"));
 		expect(footer).toContain("by Bettercallregis");
 		expect(html).not.toContain("Diag n'Grow");
@@ -95,7 +221,7 @@ describe("footer", () => {
 
 describe("menu", () => {
 	test("lists the marketplace, then the docs, then the blog", () => {
-		const html = homePage("graph");
+		const html = homePage();
 		const links = html.slice(html.indexOf('<div class="links">'));
 		const at = (href: string) => links.indexOf(`href="${href}"`);
 		expect(at("marketplace/")).toBeGreaterThan(-1);
@@ -225,10 +351,11 @@ describe("buildSite", () => {
 		}
 		const home = readFileSync(join(out, "index.html"), "utf8");
 		expect(home).toContain('href="site.css"');
-		expect(home).toContain("│ spec ");
+		expect(home).toContain('class="scene"');
 		expect(home).toContain(
-			"gh release download --repo Better-call-Regis/ai-software-factory --pattern install.sh --output - | sh",
+			"curl -fsSL https://github.com/Better-call-Regis/ai-software-factory/releases/latest/download/install.sh | sh",
 		);
+		expect(home).not.toContain("gh release download");
 		const market = readFileSync(join(out, "marketplace/index.html"), "utf8");
 		expect(market).toContain('href="../site.css"');
 		expect(market).toContain(">default<");

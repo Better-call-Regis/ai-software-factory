@@ -100,8 +100,60 @@ a:hover {
 
 /* top: nav and hero on the green gradient */
 .top {
+	position: relative;
 	background: linear-gradient(135deg, #093026, #0e4a37);
 	color: #fff;
+}
+/* Vanta waves behind the home hero (site.js); the content stays above */
+.waves {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+.waves + .hero {
+	position: relative;
+	z-index: 1;
+}
+/* a dark veil over the waves, deeper behind the title, so the text reads */
+.waves::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	background:
+		linear-gradient(90deg, #061a15d9 0%, #061a1599 45%, #061a1559 100%),
+		linear-gradient(180deg, #061a1566 0%, transparent 30%);
+}
+.hero.home h1,
+.hero.home .sub {
+	text-shadow: 0 2px 14px #000c;
+}
+.hero.home .sub {
+	font-size: 17px;
+	line-height: 1.6;
+	color: #f0fff8;
+}
+/* The logo and the menu stay at the top while the page scrolls */
+.masthead {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	z-index: 10;
+	color: #fff;
+	background: transparent;
+	transition: background-color 0.2s;
+}
+/* At the top it melts into the hero; once the page scrolls (site.js), it takes the hero's green */
+.masthead.scrolled {
+	background: linear-gradient(135deg, #093026, #0e4a37);
+	box-shadow: 0 6px 20px -12px #000a;
+}
+/* room for the fixed header, measured by site.js */
+.top {
+	padding-top: var(--head, 76px);
 }
 .nav {
 	max-width: 1200px;
@@ -113,6 +165,9 @@ a:hover {
 	gap: 28px;
 }
 .logo {
+	/* a fixed width: the turning word moves "Software factory", never the menu */
+	flex: none;
+	width: 29ch;
 	display: inline-flex;
 	align-items: center;
 	gap: 0.6ch;
@@ -125,90 +180,87 @@ a:hover {
 .logo:hover {
 	color: #fff;
 }
-/* "AI" spins through the agent names, slows down, lands on AI, then waits 5 s */
+/* The word before "Software factory" turns, one word every 2.5 s, without end */
 .roll {
+	flex: none;
 	display: inline-block;
 	height: 1.25em;
 	line-height: 1.25em;
 	overflow: hidden;
-	width: 11ch;
-	text-align: center;
+	width: 2ch;
+	text-align: left;
 	color: #44d895;
+	/* the width follows the word, so "Software factory" stays next to it */
+	animation: rollw 12.5s infinite;
 }
 .roll-in {
 	display: flex;
 	flex-direction: column;
-	animation: rolly 11.4s infinite;
+	animation: rolly 12.5s infinite;
 }
 .roll-in span {
 	height: 1.25em;
 	white-space: nowrap;
 }
-/* 6.4 s of spin over 15 names, each one slower than the last, then 5 s on AI */
+/* AI, Open, Agnostic, Augmented, Local: 2.1 s still, 0.4 s to the next; the last AI is the first one again */
 @keyframes rolly {
-	0.00% {
+	0%,
+	16.8% {
 		transform: translateY(-0em);
-		animation-timing-function: linear;
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
 	}
-	0.70% {
+	20%,
+	36.8% {
 		transform: translateY(-1.25em);
-		animation-timing-function: linear;
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
 	}
-	1.55% {
+	40%,
+	56.8% {
 		transform: translateY(-2.5em);
-		animation-timing-function: linear;
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
 	}
-	2.59% {
+	60%,
+	76.8% {
 		transform: translateY(-3.75em);
-		animation-timing-function: linear;
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
 	}
-	3.84% {
+	80%,
+	96.8% {
 		transform: translateY(-5em);
-		animation-timing-function: linear;
-	}
-	5.36% {
-		transform: translateY(-6.25em);
-		animation-timing-function: linear;
-	}
-	7.21% {
-		transform: translateY(-7.5em);
-		animation-timing-function: linear;
-	}
-	9.45% {
-		transform: translateY(-8.75em);
 		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
 	}
-	12.17% {
-		transform: translateY(-10em);
-		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
-	}
-	15.46% {
-		transform: translateY(-11.25em);
-		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
-	}
-	19.46% {
-		transform: translateY(-12.5em);
-		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
-	}
-	24.32% {
-		transform: translateY(-13.75em);
-		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
-	}
-	30.21% {
-		transform: translateY(-15em);
-		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
-	}
-	37.36% {
-		transform: translateY(-16.25em);
-		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
-	}
-	46.04% {
-		transform: translateY(-17.5em);
-		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
-	}
-	56.56%,
 	100% {
-		transform: translateY(-18.75em);
+		transform: translateY(-6.25em);
+	}
+}
+@keyframes rollw {
+	0%,
+	16.8% {
+		width: 2ch;
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+	}
+	20%,
+	36.8% {
+		width: 4ch;
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+	}
+	40%,
+	56.8% {
+		width: 8ch;
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+	}
+	60%,
+	76.8% {
+		width: 9ch;
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+	}
+	80%,
+	96.8% {
+		width: 5ch;
+		animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1);
+	}
+	100% {
+		width: 2ch;
 	}
 }
 .sr {
@@ -259,9 +311,84 @@ a:hover {
 	background: #44d895;
 	color: #093026;
 }
+/* the full label where it fits, "Install" on narrower screens */
+.btn-install .short {
+	display: none;
+}
+@media (max-width: 1280px) {
+	.btn-install .long {
+		display: none;
+	}
+	.btn-install .short {
+		display: inline;
+	}
+}
 .btn-install:hover {
 	color: #093026;
 	background: #6fe3ad;
+}
+/* The home hero fills the first screen, under the fixed header */
+.hero.home {
+	min-height: calc(100svh - var(--head, 76px));
+	align-content: center;
+	/* more room below than above: the title sits a little above the middle */
+	padding-top: 16px;
+	padding-bottom: 120px;
+}
+/* On the home page, each scroll stops on the next screen: the hero, each of
+   the three moments, the install box. Each screen is exactly as tall as the
+   window under the fixed header, so every stop lines up. */
+html:has(.hero.home) {
+	scroll-snap-type: y mandatory;
+	scroll-padding-top: var(--head, 76px);
+}
+html:has(.hero.home) .top,
+.screen {
+	scroll-snap-align: start;
+}
+.screen {
+	box-sizing: border-box;
+	min-height: calc(100svh - var(--head, 76px));
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 12px;
+	padding-top: 24px;
+	padding-bottom: 24px;
+}
+.screen > .mo {
+	margin-bottom: 0;
+}
+/* the screens set the rhythm: no extra space around the band */
+.band:has(.screen) {
+	margin-top: 0;
+}
+.band:has(.screen) > .wrap {
+	padding-top: 0;
+	padding-bottom: 0;
+}
+#install.screen {
+	padding-top: 24px;
+}
+/* the install box fills its screen, centred */
+#install.screen .install {
+	justify-content: center;
+}
+html:has(.hero.home) .footer {
+	scroll-snap-align: end;
+}
+/* wide enough for "Ask for a feature." on one line */
+.hero.home .hero-text {
+	flex: 0 1 490px;
+}
+.hero.home h1 {
+	font-size: 44px;
+}
+/* the label on its own line, the four choices on the next */
+.pick > .dim {
+	flex-basis: 100%;
+	color: #d6f6e7;
+	text-shadow: 0 1px 8px #000c;
 }
 .hero {
 	padding-top: 40px;
@@ -292,6 +419,9 @@ a:hover {
 	margin: 0;
 	font-size: 19px;
 	color: #d6f6e7;
+}
+.hero .sub a {
+	color: #44d895;
 }
 .hero .sub {
 	margin: 0;
@@ -342,26 +472,287 @@ a:hover {
 	color: #fff;
 	border-color: #fff;
 }
-.hero-graph {
-	flex: 1 1 520px;
+/* The scene sits on the hero's own green, beside the title: no frame, no backdrop */
+.hero-3d {
+	flex: 1.25 1 560px;
 	min-width: 0;
 	margin: 0;
-	background: #061a15;
-	border: 1px solid #44d89540;
-	border-radius: 20px;
-	padding: 20px;
-	overflow-x: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
 }
 .prompt-line {
 	margin: 0 0 10px;
 	font-size: 13px;
 	color: #44d895;
 }
-.graph {
+.prompt-line .dim,
+.hero-3d figcaption {
+	color: #cfe9dd;
+	text-shadow: 0 1px 8px #000c;
+}
+.hero-3d figcaption {
+	font-size: 13px;
+	text-align: center;
+}
+.mo-list {
 	margin: 0;
-	font-size: 11.5px;
-	line-height: 1.35;
+	padding-left: 20px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+/* The visitor picks their coding agents; the scene follows */
+.pick {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 10px;
+	font-size: 13px;
+}
+.pick-agent {
+	--tool: #44d895;
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+	padding: 6px 14px;
+	border-radius: 99px;
+	border: 1.5px solid #ffffff33;
+	background: #061a15b3;
 	color: #d6f6e7;
+	transition:
+		background 0.2s,
+		color 0.2s,
+		border-color 0.2s;
+}
+.pick-agent[data-agent="all"] {
+	--tool: #44d895;
+}
+.pick-agent[data-agent="claude"] {
+	--tool: #ff9a76;
+}
+.pick-agent[data-agent="codex"] {
+	--tool: #8fb4ff;
+}
+.pick-agent[data-agent="opencode"] {
+	--tool: #f5d76e;
+}
+.pick-agent[aria-pressed="true"] {
+	background: var(--tool);
+	border-color: var(--tool);
+	color: #061a15;
+}
+.pick-agent:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: 2px;
+}
+/* A tree: the orchestrator on top, its steps side by side below. site.js moves a dot along the branches and lights the step at work. */
+
+.scene {
+	padding: 18px 0 8px;
+}
+.tree {
+	--twig: 26px;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+.lane {
+	--tool: #44d895;
+	background: #061a15d9;
+	backdrop-filter: blur(8px);
+	border: 1.5px solid var(--tool);
+	border-radius: 14px;
+	padding: 14px 16px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	font-size: 14px;
+	min-width: 0;
+	position: relative;
+	transition:
+		opacity 0.3s,
+		box-shadow 0.3s,
+		border-color 0.3s;
+}
+.lane.orch {
+	width: min(100%, 520px);
+	box-shadow: 0 0 40px -8px var(--tool);
+}
+.say {
+	color: #44d895;
+	min-height: 1.3em;
+}
+/* the trunk under the orchestrator, the branch, and one twig above each step */
+.lane.orch::after,
+.kids > .lane::before {
+	content: "";
+	position: absolute;
+	left: 50%;
+	height: var(--twig);
+	border-left: 1.5px solid #ffffff40;
+}
+.lane.orch::after {
+	top: 100%;
+}
+.kids > .lane::before {
+	bottom: 100%;
+}
+/* .sub and .script are also used by the hero text and the install box */
+.tree .kids > .lane {
+	font-size: 14px;
+	color: inherit;
+}
+.kids {
+	--col: calc((100% - 3 * 14px) / 4);
+	position: relative;
+	width: 100%;
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 14px;
+	margin-top: calc(2 * var(--twig));
+	padding-bottom: 46px;
+}
+.kids::before {
+	content: "";
+	position: absolute;
+	top: calc(-1 * var(--twig));
+	left: calc(var(--col) / 2);
+	right: calc(var(--col) / 2);
+	border-top: 1.5px solid #ffffff40;
+}
+/* the way back: from under review to under build */
+.loop {
+	position: absolute;
+	bottom: 6px;
+	left: calc(var(--col) * 1.5 + 14px);
+	width: calc(var(--col) + 14px);
+	height: 30px;
+	border: 1.5px dashed #ffffff30;
+	border-top: none;
+	border-radius: 0 0 14px 14px;
+	color: #c2ddd1;
+	font-size: 12px;
+	text-align: center;
+	white-space: nowrap;
+	line-height: 54px;
+	transition:
+		border-color 0.3s,
+		color 0.3s;
+}
+.loop.on {
+	border-color: #ff6b6b;
+	color: #ff6b6b;
+}
+.dot {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 12px;
+	height: 12px;
+	margin: -6px 0 0 -6px;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 0 14px 4px #44d895;
+	opacity: 0;
+	pointer-events: none;
+}
+.t-claude {
+	--tool: #ff9a76;
+}
+.t-codex {
+	--tool: #8fb4ff;
+}
+.t-opencode {
+	--tool: #f5d76e;
+}
+.lane-head {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	column-gap: 12px;
+}
+.lane-head .task {
+	color: #d6f6e7;
+}
+.lane-head .cmd {
+	color: var(--tool);
+	font-weight: 800;
+}
+.req {
+	color: #fff;
+}
+.does {
+	color: #c2ddd1;
+}
+.does {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+.does .tool {
+	color: #d6f6e7;
+}
+.lane-head span,
+.req {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.t-script {
+	--tool: #44d895;
+}
+/* While the scene plays, only the step at work is lit */
+.tree.playing .kids > .lane {
+	opacity: 0.72;
+	border-color: #ffffff33;
+}
+.tree.playing .kids > .lane.on {
+	opacity: 1;
+	border-color: var(--tool);
+	box-shadow: 0 0 40px -6px var(--tool);
+}
+.tree.playing .kids > .lane.fail {
+	opacity: 1;
+	border-color: #ff6b6b;
+	box-shadow: 0 0 40px -6px #ff6b6b;
+}
+.steps {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 8px;
+}
+.steps li {
+	text-align: center;
+	padding: 8px 0;
+	border-radius: 10px;
+	border: 1px solid #ffffff26;
+	color: #8fb8a7;
+}
+.steps li {
+	transition:
+		background 0.3s,
+		color 0.3s;
+}
+.steps li.on {
+	background: var(--tool);
+	border-color: var(--tool);
+	color: #061a15;
+	font-weight: 800;
+}
+.steps li.fail {
+	background: #ff6b6b;
+	border-color: #ff6b6b;
+	color: #061a15;
+	font-weight: 800;
+}
+.steps li.ok {
+	border-color: var(--tool);
+	color: var(--tool);
 }
 .g-human {
 	color: #ffb199;
@@ -711,7 +1102,7 @@ a:hover {
 @media (prefers-reduced-motion: reduce) {
 	.needs,
 	.cur,
-	.roll-in {
+	.roll {
 		animation: none;
 	}
 }
@@ -1265,7 +1656,22 @@ dialog::backdrop {
 		padding-right: 20px;
 	}
 	.logo {
-		font-size: 15px;
+		font-size: 14px;
+	}
+	.lane,
+	.tree .kids > .lane {
+		font-size: 10px;
+		padding: 8px 6px;
+		border-radius: 10px;
+	}
+	.kids {
+		gap: 6px;
+		--col: calc((100% - 3 * 6px) / 4);
+	}
+	.loop {
+		left: calc(var(--col) * 1.5 + 6px);
+		width: calc(var(--col) + 6px);
+		font-size: 10px;
 	}
 	.hero h1 {
 		font-size: 36px;
@@ -1307,5 +1713,29 @@ dialog::backdrop {
 	}
 	.span2 {
 		grid-column: auto;
+	}
+}
+
+/* Below 960 px the menu does not fit beside the logo: two lines */
+@media (max-width: 960px) {
+	/* two lines while it stays on screen: the logo and Install, then the links */
+	.nav {
+		gap: 8px 14px;
+		padding-top: 10px;
+		padding-bottom: 10px;
+	}
+	/* Install keeps the right edge and the links have their own line: the logo can follow its word */
+	.logo {
+		width: auto;
+	}
+	.btn-install {
+		margin-left: auto;
+		height: 32px;
+	}
+	.links {
+		order: 3;
+		flex-basis: 100%;
+		font-size: 14px;
+		gap: 18px;
 	}
 }
