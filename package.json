@@ -1,6 +1,6 @@
 {
 	"name": "@diagngrow/factory",
-	"version": "0.1.16",
+	"version": "0.1.17",
 	"description": "Local Software Factory: takes a feature request from spec to PR, driven from Claude Code",
 	"license": "Apache-2.0",
 	"private": true,
