@@ -5,25 +5,23 @@ import { tmp, writeTree } from "./helpers";
 
 const SCRIPT = join(import.meta.dir, "../install.sh");
 
-/** A fake gh that "downloads" a fake factory logging its arguments, and a fake uname. */
-function fakeTools(os: string, arch: string, options: { gh?: boolean } = {}) {
+/** A fake curl that "downloads" a fake factory logging its arguments, and a fake uname. */
+function fakeTools(os: string, arch: string, options: { fail?: boolean } = {}) {
 	const bin = tmp();
 	const home = tmp();
 	const log = join(tmp(), "calls.log");
 	const files: Record<string, string> = {
 		uname: `#!/bin/sh\ncase "$1" in -s) echo ${os};; -m) echo ${arch};; esac\n`,
-	};
-	if (options.gh !== false)
-		files.gh = `#!/bin/sh
-echo "gh $*" >> "${log}"
-[ "$1" = auth ] && exit 0
+		curl: `#!/bin/sh
+echo "curl $*" >> "${log}"
+${options.fail ? "exit 22" : ""}
 while [ $# -gt 0 ]; do
-	case "$1" in --pattern) name=$2; shift;; --dir) dir=$2; shift;; esac
+	case "$1" in -o) out=$2; shift;; esac
 	shift
 done
-mkdir -p "$dir"
-printf '#!/bin/sh\\necho "factory $*" >> "${log}"\\n' > "$dir/$name"
-`;
+printf '#!/bin/sh\\necho "factory $*" >> "${log}"\\n' > "$out"
+`,
+	};
 	writeTree(bin, files);
 	for (const name of Object.keys(files)) chmodSync(join(bin, name), 0o755);
 	const run = () =>
@@ -42,7 +40,9 @@ describe("install.sh", () => {
 		expect(existsSync(cli)).toBe(true);
 		expect(statSync(cli).mode & 0o111).toBe(0o111);
 		const calls = readFileSync(log, "utf8");
-		expect(calls).toContain("--pattern factory-linux-x64");
+		expect(calls).toContain(
+			"https://github.com/Better-call-Regis/ai-software-factory/releases/latest/download/factory-linux-x64",
+		);
 		expect(calls).toContain("factory update --app");
 		expect(proc.stdout.toString()).toContain("factory --init");
 	});
@@ -51,7 +51,7 @@ describe("install.sh", () => {
 		const { log, run } = fakeTools("Darwin", "arm64");
 		expect(run().exitCode).toBe(0);
 		expect(readFileSync(log, "utf8")).toContain(
-			"--pattern factory-darwin-arm64",
+			"/releases/latest/download/factory-darwin-arm64",
 		);
 	});
 
@@ -62,10 +62,17 @@ describe("install.sh", () => {
 		expect(proc.stderr.toString()).toContain("unsupported platform: FreeBSD");
 	});
 
-	test("stops when the GitHub CLI is missing", () => {
-		const { run } = fakeTools("Linux", "x86_64", { gh: false });
+	test("does not need the GitHub CLI: the repo is public", () => {
+		const script = readFileSync(SCRIPT, "utf8");
+		expect(script).not.toMatch(/^[^#]*\bgh\b/m);
+	});
+
+	test("stops with a readable error when the download fails", () => {
+		const { run } = fakeTools("Linux", "x86_64", { fail: true });
 		const proc = run();
 		expect(proc.exitCode).not.toBe(0);
-		expect(proc.stderr.toString()).toContain("GitHub CLI");
+		expect(proc.stderr.toString()).toContain(
+			"cannot download factory-linux-x64",
+		);
 	});
 });

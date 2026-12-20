@@ -91,7 +91,8 @@ describe("factory update", () => {
 		const { deps } = setup({ latest: () => null });
 		const out = update(deps);
 		expect(out).toContain("cli: unknown");
-		expect(out).toContain("GitHub CLI");
+		expect(out).toContain("could not reach GitHub");
+		expect(out).not.toContain("GitHub CLI");
 		expect(out).toContain("skills: installed");
 	});
 

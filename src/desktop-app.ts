@@ -80,7 +80,7 @@ export function placeApp(
 			const bundle = join(dir, "AI Factory.app");
 			if (!existsSync(bundle))
 				throw new Error(`${file} does not hold AI Factory.app`);
-			// Downloaded with the GitHub CLI, so normally not quarantined; just in case.
+			// Downloaded with curl, so normally not quarantined; just in case.
 			Bun.spawnSync(["xattr", "-dr", "com.apple.quarantine", bundle], {
 				stderr: "ignore",
 			});

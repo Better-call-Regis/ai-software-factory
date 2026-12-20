@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs the factory CLI in ~/.local/bin and the AI Factory desktop app,
-# from the latest GitHub release. Needs the GitHub CLI, signed in.
-#   gh release download --repo Better-call-Regis/ai-software-factory --pattern install.sh --output - | sh
+# from the latest GitHub release. The repo is public: curl is enough.
+#   curl -fsSL https://github.com/Better-call-Regis/ai-software-factory/releases/latest/download/install.sh | sh
 set -eu
 
 REPO=Better-call-Regis/ai-software-factory
@@ -23,14 +23,14 @@ x86_64 | amd64) arch=x64 ;;
 *) fail "unsupported processor: $(uname -m) (arm64 and x64 only)" ;;
 esac
 
-command -v gh >/dev/null 2>&1 || fail "the GitHub CLI (gh) is missing: install it from https://cli.github.com, then run gh auth login"
-gh auth status >/dev/null 2>&1 || fail "the GitHub CLI is not signed in: run gh auth login"
+command -v curl >/dev/null 2>&1 || fail "curl is missing: install it, then run this again"
 
 name="factory-$os-$arch"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 echo "Downloading $name…"
-gh release download --repo "$REPO" --pattern "$name" --dir "$tmp" --clobber
+url="https://github.com/$REPO/releases/latest/download/$name"
+curl -fsSL --retry 2 -o "$tmp/$name" "$url" || fail "cannot download $name from $url"
 mkdir -p "$BIN"
 mv "$tmp/$name" "$BIN/factory"
 chmod +x "$BIN/factory"

@@ -5,7 +5,7 @@ import { hooksInstalled } from "./hooks";
 
 export const REPO = "Better-call-Regis/ai-software-factory";
 const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
-/** A failed check (offline, no GitHub CLI) is asked again sooner. */
+/** A failed check (offline) is asked again sooner. */
 const RETRY_FAILED_MS = 60 * 60 * 1000;
 
 /** Compares two x.y.z versions, with or without a leading "v": 1, 0 or -1. */
@@ -73,16 +73,36 @@ export function refreshLatest(
 	return latest;
 }
 
-/** Latest release on GitHub, through the GitHub CLI (the repo may be private); null when it cannot tell. */
+/** The version in the URL github.com/<repo>/releases/latest redirects to; null when it is not a release tag. */
+export function tagFromLatestUrl(url: string): string | null {
+	const m = url.trim().match(/\/releases\/tag\/v?(\d+\.\d+\.\d+)$/);
+	return m?.[1] ?? null;
+}
+
+/** Public download URL of a release asset: the repo is public, no account needed. */
+export function assetUrl(tag: string, name: string): string {
+	return `https://github.com/${REPO}/releases/download/${tag}/${name}`;
+}
+
+/** Latest release on GitHub, from where /releases/latest redirects (no API, no rate limit); null when it cannot tell. */
 export function githubLatest(): string | null {
 	try {
 		const proc = Bun.spawnSync(
-			["gh", "api", `repos/${REPO}/releases/latest`, "--jq", ".tag_name"],
-			{ timeout: 3000, stderr: "ignore" },
+			[
+				"curl",
+				"-sI",
+				"-o",
+				"/dev/null",
+				"--max-time",
+				"3",
+				"-w",
+				"%{redirect_url}",
+				`https://github.com/${REPO}/releases/latest`,
+			],
+			{ timeout: 4000, stderr: "ignore" },
 		);
-		const tag = proc.stdout.toString().trim();
-		return proc.exitCode === 0 && /^v?\d+\.\d+\.\d+$/.test(tag)
-			? tag.replace(/^v/, "")
+		return proc.exitCode === 0
+			? tagFromLatestUrl(proc.stdout.toString())
 			: null;
 	} catch {
 		return null;

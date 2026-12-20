@@ -10,7 +10,7 @@ import {
 } from "../desktop-app";
 import { render } from "../output";
 import { installSkill, type SkillStatus } from "../skill";
-import { compareVersions, REPO } from "../update";
+import { assetUrl, compareVersions, REPO } from "../update";
 
 export type UpdateDeps = {
 	/** Version of the running CLI. */
@@ -69,7 +69,7 @@ export function update(
 	let cliLine: string;
 	if (latest === null) {
 		cli = "unknown";
-		cliLine = `- CLI: ${deps.current}; could not check the latest release (it needs the GitHub CLI, signed in with access to ${REPO}).`;
+		cliLine = `- CLI: ${deps.current}; could not reach GitHub to check the latest release of ${REPO} (offline?).`;
 	} else if (!newer) {
 		cli = "up to date";
 		cliLine = `- CLI: ${deps.current}, the latest release.`;
@@ -183,7 +183,7 @@ function replaceBinary(deps: UpdateDeps, latest: string): void {
 	}
 }
 
-/** Real dependencies: GitHub CLI for the download, the running process for the rest. */
+/** Real dependencies: curl for the download from the public release, the running process for the rest. */
 export function realUpdateDeps(
 	current: string,
 	claudeDir: string,
@@ -200,24 +200,10 @@ export function realUpdateDeps(
 		execPath: process.execPath,
 		claudeDir,
 		download: (tag, dir) => {
-			const proc = Bun.spawnSync([
-				"gh",
-				"release",
-				"download",
-				tag,
-				"--repo",
-				REPO,
-				"--pattern",
-				name,
-				"--dir",
-				dir,
-			]);
-			if (proc.exitCode !== 0) {
-				throw new Error(
-					`cannot download ${name} ${tag} with the GitHub CLI: ${proc.stderr.toString().trim()}`,
-				);
-			}
-			return join(dir, name);
+			const file = downloadAsset(tag, name, dir);
+			if (!file)
+				throw new Error(`cannot download ${name} ${tag}: not in the release`);
+			return file;
 		},
 		run: (path, args) => {
 			const proc = Bun.spawnSync([path, ...args]);
@@ -229,7 +215,7 @@ export function realUpdateDeps(
 						home: factoryHome,
 						asset,
 						path,
-						download: ghDownloadAsset,
+						download: downloadAsset,
 						place: (file, to) =>
 							placeApp(process.platform, file, to, homedir()),
 					}
@@ -237,29 +223,27 @@ export function realUpdateDeps(
 	};
 }
 
-/** Downloads a release asset with the GitHub CLI; null when the release does not have it. */
-function ghDownloadAsset(
-	tag: string,
-	name: string,
-	dir: string,
-): string | null {
+/** Downloads a public release asset with curl; null when the release does not have it (404). */
+function downloadAsset(tag: string, name: string, dir: string): string | null {
+	mkdirSync(dir, { recursive: true });
+	const file = join(dir, name);
 	const proc = Bun.spawnSync(
 		[
-			"gh",
-			"release",
-			"download",
-			tag,
-			"--repo",
-			REPO,
-			"--pattern",
-			name,
-			"--dir",
-			dir,
+			"curl",
+			"-fsSL",
+			"--retry",
+			"2",
+			"-o",
+			file,
+			"-w",
+			"%{http_code}",
+			assetUrl(tag, name),
 		],
 		{ stderr: "pipe" },
 	);
-	const err = proc.stderr.toString().trim();
-	if (proc.exitCode === 0) return join(dir, name);
-	if (/no assets? match/i.test(err)) return null;
-	throw new Error(`cannot download ${name} ${tag} with the GitHub CLI: ${err}`);
+	if (proc.exitCode === 0) return file;
+	if (proc.stdout.toString().trim() === "404") return null;
+	throw new Error(
+		`cannot download ${name} ${tag} from ${assetUrl(tag, name)}: ${proc.stderr.toString().trim() || `curl exit code ${proc.exitCode}`}`,
+	);
 }

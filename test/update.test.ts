@@ -3,10 +3,13 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { installSkill } from "../src/skill";
 import {
+	assetUrl,
 	compareVersions,
 	latestSource,
 	latestVersion,
 	outdatedSkills,
+	REPO,
+	tagFromLatestUrl,
 	updateNotice,
 } from "../src/update";
 import { tmp } from "./helpers";
@@ -90,6 +93,26 @@ describe("latestVersion", () => {
 		expect(
 			JSON.parse(readFileSync(join(home, "update-check.json"), "utf8")).latest,
 		).toBe("0.3.0");
+	});
+});
+
+describe("GitHub release, without the GitHub CLI", () => {
+	test("the repo is Better-call-Regis/ai-software-factory", () => {
+		expect(REPO).toBe("Better-call-Regis/ai-software-factory");
+	});
+	test("reads the version from the page /releases/latest redirects to", () => {
+		expect(
+			tagFromLatestUrl(
+				"https://github.com/Better-call-Regis/ai-software-factory/releases/tag/v0.1.16",
+			),
+		).toBe("0.1.16");
+		expect(tagFromLatestUrl("https://github.com/x/y/releases")).toBeNull();
+		expect(tagFromLatestUrl("")).toBeNull();
+	});
+	test("downloads an asset from its public URL", () => {
+		expect(assetUrl("v0.1.16", "factory-darwin-arm64")).toBe(
+			"https://github.com/Better-call-Regis/ai-software-factory/releases/download/v0.1.16/factory-darwin-arm64",
+		);
 	});
 });
 

@@ -8,13 +8,13 @@ Open source (Apache-2.0), by Diag n'Grow.
 
 ## Install
 
-You need the [GitHub CLI](https://cli.github.com), signed in (`gh auth login`) with access to this repo. On macOS or Linux, run:
+On macOS or Linux, run:
 
 ```bash
-gh release download --repo Better-call-Regis/ai-software-factory --pattern install.sh --output - | sh
+curl -fsSL https://github.com/Better-call-Regis/ai-software-factory/releases/latest/download/install.sh | sh
 ```
 
-The script installs the `factory` CLI in `~/.local/bin`, the Claude Code skills and the [AI Factory desktop app](#desktop-app): `~/Applications/AI Factory.app` on macOS, an AppImage in `~/.local/share/ai-factory/` with an entry in the applications menu on Linux. It needs no admin rights. Make sure `~/.local/bin` is in your `PATH` (the script says so if it is not), then set up your project from its main repo:
+The script installs the `factory` CLI in `~/.local/bin`, the Claude Code skills and the [AI Factory desktop app](#desktop-app): `~/Applications/AI Factory.app` on macOS, an AppImage in `~/.local/share/ai-factory/` with an entry in the applications menu on Linux. It needs no admin rights, and no GitHub account: the repo is public. Make sure `~/.local/bin` is in your `PATH` (the script says so if it is not), then set up your project from its main repo:
 
 ```bash
 factory --init
@@ -22,12 +22,14 @@ factory --init
 
 In a terminal, `factory --init` opens a Claude Code session that walks you through the setup: it asks you about the repos of your stack, the specs folder, the files to copy into worktrees and the control script, writes `.factory/config.yaml` and `.factory/control.sh` and commits them. From Claude Code, ask Claude to run the command above, then `factory --init`.
 
+To open the pull requests, the default workflow uses the [GitHub CLI](https://cli.github.com), signed in (`gh auth login`).
+
 ### Install by hand
 
-Download the binary for your platform from the [releases](https://github.com/Better-call-Regis/ai-software-factory/releases): `factory-darwin-arm64` (Apple Silicon), `factory-darwin-x64` (Intel Mac), `factory-linux-x64` or `factory-linux-arm64`. With the GitHub CLI:
+Download the binary for your platform from the [releases](https://github.com/Better-call-Regis/ai-software-factory/releases): `factory-darwin-arm64` (Apple Silicon), `factory-darwin-x64` (Intel Mac), `factory-linux-x64` or `factory-linux-arm64`. For example:
 
 ```bash
-gh release download --repo Better-call-Regis/ai-software-factory --pattern 'factory-darwin-arm64' --dir /tmp/factory-install
+mkdir -p /tmp/factory-install && curl -fsSL -o /tmp/factory-install/factory-darwin-arm64 https://github.com/Better-call-Regis/ai-software-factory/releases/latest/download/factory-darwin-arm64
 ```
 
 ```bash
@@ -271,7 +273,7 @@ When a new release or newer skills are out, every `factory` command says so on i
 factory update
 ```
 
-It downloads the latest release with the GitHub CLI, checks it, replaces the binary and updates the skills, the hooks and the desktop app if it is installed (`factory update --app` installs it). Restart AI Factory after an update. factory checks for a new release at most once a day; set `FACTORY_UPDATE_CHECK=off` to turn the check off.
+It downloads the latest release from GitHub, checks it, replaces the binary and updates the skills, the hooks and the desktop app if it is installed (`factory update --app` installs it). Restart AI Factory after an update. factory checks for a new release at most once a day; set `FACTORY_UPDATE_CHECK=off` to turn the check off.
 
 To uninstall:
 
