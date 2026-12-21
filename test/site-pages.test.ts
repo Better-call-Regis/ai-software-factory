@@ -106,6 +106,18 @@ describe("hero", () => {
 		const pr = hero.slice(hero.indexOf('class="lane script'));
 		expect(pr).toContain("PR");
 		expect(pr).toContain("script");
+		// the green "script" takes the agent's place: no "no agent"
+		expect(pr).toContain('<span class="cmd">script</span>');
+		expect(pr).toContain('<div class="does">opens the PR</div>');
+		expect(pr).not.toContain("no agent");
+		// each card has a place for its tick or cross, filled by site.js
+		expect(
+			[
+				...hero.matchAll(
+					/<span class="mark" aria-hidden="true"><\/span><\/div>/g,
+				),
+			].length,
+		).toBe(4);
 		expect(hero).toMatch(/class="loop"[^>]*>[^<]*fail/);
 		expect(hero).toContain(
 			'data-play="spec build review:fail build review pr"',
@@ -123,28 +135,42 @@ describe("hero text and agent picker", () => {
 		expect(h).toContain("Ask for a feature.");
 		expect(h).toContain("Model-agnostic");
 		expect(h).toContain("Workflow-agnostic");
+		expect(h).toContain("<b>Model-agnostic:</b><br>");
+		expect(h).toContain("<b>Workflow-agnostic:</b><br>");
+		// two paragraphs, with room between them
+		expect(h).toContain('<p class="sub"><b>Workflow-agnostic:</b>');
 		expect(h).toContain('<h1 class="m">Ask for a feature.<br>');
 		expect(h).not.toContain("Read the docs");
 		expect(h).not.toContain('class="ctas"');
 		expect(h).not.toContain("One request in");
 		expect(h).not.toContain("Follow along in AI Factory");
 	});
-	test("lets the visitor pick one coding agent or all together, all together by default", () => {
+	test("ends with an arrow that leads to the next screen", () => {
+		const html = homePage();
+		expect(hero()).toContain(
+			'<a class="scroll-down" href="#how" aria-label="Scroll down to how it works">',
+		);
+		expect(html).toContain('<div class="screen" id="how">');
+	});
+	test("lets the visitor pick an agent from the Model-agnostic line, with links, Claude Code by default", () => {
 		const h = hero();
+		expect(h).not.toContain("Choose your coding agents");
+		expect(h).not.toContain("<button");
+		const sub = h.slice(h.indexOf('<p class="sub">'), h.indexOf("</p>"));
 		const picks = [
-			...h.matchAll(
-				/<button type="button" class="pick-agent" data-agent="([a-z]+)" aria-pressed="(true|false)">/g,
+			...sub.matchAll(
+				/<a href="#" class="pick-agent t-([a-z]+)" data-agent="([a-z]+)"(?: aria-current="true")?>([^<]+)<\/a>/g,
 			),
 		];
-		expect(picks.map((m) => m[1])).toEqual([
-			"all",
-			"claude",
-			"codex",
-			"opencode",
+		expect(picks.map((m) => [m[2], m[3]])).toEqual([
+			["claude", "Claude Code"],
+			["codex", "Codex"],
+			["opencode", "OpenCode"],
+			["all", "together"],
 		]);
-		expect(picks.filter((m) => m[2] === "true").map((m) => m[1])).toEqual([
-			"all",
-		]);
+		expect(
+			picks.filter((m) => m[0].includes("aria-current")).map((m) => m[2]),
+		).toEqual(["claude"]);
 	});
 });
 
@@ -158,6 +184,34 @@ describe("below the hero", () => {
 		const screens = [...html.matchAll(/class="[^"]*\bscreen\b[^"]*"/g)];
 		expect(screens.length).toBe(4);
 		expect(html).toMatch(/<section id="install" class="[^"]*\bscreen\b/);
+	});
+	test("each screen but the last ends with an arrow to the next one", () => {
+		const html = homePage();
+		const arrows = [
+			...html.matchAll(/<a class="scroll-down[^"]*" href="#([a-z]+)"/g),
+		].map((m) => m[1]);
+		expect(arrows).toEqual(["how", "does", "workflow", "install"]);
+		for (const id of ["how", "does", "workflow"])
+			expect(html).toContain(`<div class="screen" id="${id}">`);
+	});
+	test("the first sentence fits on one line: no hard break in it", () => {
+		expect(body()).toContain(
+			'One sentence after <span class="m sm">/factory</span>. No spec to write first, no branch to create, no prompt to tune.',
+		);
+	});
+	test("every terminal is a Claude Code session: its name, a prompt box, no shell prompt", () => {
+		const b = body();
+		const terms = [
+			...b.matchAll(/<figure class="win term cc m">(.*?)<\/figure>/g),
+		].map((m) => m[1]);
+		expect(terms.length).toBe(4);
+		for (const t of terms) {
+			expect(t).toContain('<span class="cc-name">✻ Claude Code</span>');
+			expect(t).toContain('<div class="cc-input">');
+			expect(t).toContain("? for shortcuts");
+			expect(t).not.toContain('<span class="accent">$</span>');
+		}
+		expect(b).toContain('<span class="bang">!</span> factory --init');
 	});
 	test("three sections: what you do, what the factory does, which workflow", () => {
 		const b = body();

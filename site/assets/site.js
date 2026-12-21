@@ -136,7 +136,7 @@ if (tree && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
 	const NAMES = { claude: "Claude Code", codex: "Codex", opencode: "OpenCode" };
 	const picks = [...document.querySelectorAll(".pick-agent")];
 	const chosen = () => {
-		const agent = picks.find((b) => b.getAttribute("aria-pressed") === "true")
+		const agent = picks.find((a) => a.getAttribute("aria-current") === "true")
 			.dataset.agent;
 		return agent === "all" ? Object.keys(NAMES) : [agent];
 	};
@@ -169,13 +169,17 @@ if (tree && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
 		});
 	};
 	// One choice at a time: an agent, or all together.
-	for (const button of picks) {
-		button.addEventListener("click", () => {
-			for (const b of picks)
-				b.setAttribute("aria-pressed", String(b === button));
+	for (const link of picks) {
+		link.addEventListener("click", (event) => {
+			event.preventDefault();
+			for (const a of picks)
+				if (a === link) a.setAttribute("aria-current", "true");
+				else a.removeAttribute("aria-current");
 			assign();
 		});
 	}
+	// The page opens on the default pick (Claude Code), not on the mix of the HTML.
+	assign();
 	const play = async () => {
 		const plan = tree.dataset.play.split(" ");
 		tree.classList.add("playing");
@@ -183,6 +187,8 @@ if (tree && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			clear();
 			if (chosen().length > 1) assign();
 			let from = null;
+			// The failed step keeps its cross until the step it sent back is done.
+			let failed = null;
 			for (const entry of plan) {
 				const [step, outcome] = entry.split(":");
 				const el = card(step);
@@ -192,43 +198,46 @@ if (tree && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
 					const [x1] = below(el);
 					const y = kids.offsetTop + loop.offsetTop + loop.offsetHeight;
 					loop.classList.add("on");
-					say.textContent = `${from.dataset.step} failed: back to ${step}`;
-					await move([[x0, y0], [x0, y], [x1, y], below(el)], 1400);
-					from.classList.remove("fail");
-					chip(from.dataset.step).classList.remove("fail");
+					await move([[x0, y0], [x0, y], [x1, y], below(el)], 800);
+					failed = from;
 					loop.classList.remove("on");
 					from = null;
 				} else {
-					say.textContent = `factory run → ${step}`;
-					await move(branch(el), 900);
+					await move(branch(el), 450);
 				}
 				chip(step).classList.remove("ok");
 				chip(step).classList.add("on");
+				el.classList.remove("ok");
 				el.classList.add("on");
 				say.textContent = el.classList.contains("script")
 					? "PR: a script opens it"
 					: `${step}: ${el.querySelector(".cmd").textContent} at work`;
-				await sleep(1600);
+				await sleep(800);
 				el.classList.remove("on");
 				chip(step).classList.remove("on");
 				if (outcome === "fail") {
 					el.classList.add("fail");
 					chip(step).classList.add("fail");
-					say.textContent = `${step}: verdict fail`;
-					await sleep(700);
+					say.textContent = `${step} failed: back to build`;
+					await sleep(380);
 					from = el;
 					continue;
 				}
 				chip(step).classList.add("ok");
-				say.textContent = `${step} done`;
-				await move([...branch(el)].reverse(), 700);
+				el.classList.add("ok");
+				if (failed) {
+					failed.classList.remove("fail");
+					chip(failed.dataset.step).classList.remove("fail");
+					failed = null;
+				}
+				await move([...branch(el)].reverse(), 350);
 			}
 			say.textContent = "PR opened. You test it.";
 			dot.animate([{ opacity: 1 }, { opacity: 0 }], {
 				duration: 400,
 				fill: "forwards",
 			});
-			await sleep(2600);
+			await sleep(1300);
 		}
 	};
 	play();

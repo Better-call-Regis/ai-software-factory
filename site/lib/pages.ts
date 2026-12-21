@@ -91,8 +91,13 @@ function copyBox(text: string, extra = ""): string {
 	return `<div class="copy m ${extra}"><span class="prompt">$</span><span class="txt">${e(text)}</span><button type="button" data-copy="${e(text)}">Copy</button></div>`;
 }
 
-const term = (title: string, lines: string) =>
-	`<figure class="win term m"><div class="bar dark"><i class="r"></i><i class="y"></i><i class="g"></i><span>${title}</span></div><div class="tx">${lines}</div></figure>`;
+/** A Claude Code session: its transcript, then the prompt box with what is being typed. */
+const term = (cwd: string, lines: string, input = "") =>
+	`<figure class="win term cc m"><div class="bar dark"><i class="r"></i><i class="y"></i><i class="g"></i><span class="cc-name">✻ Claude Code</span><span class="cc-cwd">${cwd}</span></div><div class="tx">${lines}</div><div class="cc-box"><div class="cc-input"><span class="cc-caret">&gt;</span> ${input}<span class="cur">_</span></div><div class="cc-foot">? for shortcuts</div></div></figure>`;
+
+/** The arrow at the bottom of a screen, to the next one. */
+const arrow = (id: string, label: string, cls = "") =>
+	`<a class="scroll-down${cls ? ` ${cls}` : ""}" href="#${id}" aria-label="Scroll down to ${label}"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`;
 const tl = (html: string, cls = "") =>
 	`<p class="tl${cls ? ` ${cls}` : ""}">${html}</p>`;
 const dot = '<span class="dot">⏺</span>';
@@ -112,12 +117,19 @@ function moment(p: {
 	return `<div class="mo ${p.tone}"><div class="mo-head"><span class="kick"><span class="num m">${p.n}</span><span class="m kicker">${p.kicker}</span></span><h3 class="m">${p.title}</h3><p>${p.text}</p>${list}</div><div class="stage">${p.stage}</div></div>`;
 }
 
-/** The coding agents the hero's picker offers; site.js reads the same ids. */
-const AGENTS = [
-	{ id: "claude", name: "Claude Code" },
-	{ id: "codex", name: "Codex" },
-	{ id: "opencode", name: "OpenCode" },
-];
+/** The coding agents the hero text lets the visitor pick; site.js reads the same ids. */
+const AGENTS: Record<string, string> = {
+	claude: "Claude Code",
+	codex: "Codex",
+	opencode: "OpenCode",
+	all: "together",
+};
+
+/** A link in the hero text that puts this agent (Claude Code by default, or all together) in the scene. */
+function pick(id: string): string {
+	const current = id === "claude" ? ' aria-current="true"' : "";
+	return `<a href="#" class="pick-agent t-${id}" data-agent="${id}"${current}>${AGENTS[id]}</a>`;
+}
 
 const FLOW = [
 	{
@@ -148,9 +160,9 @@ function scene(): string {
 	const orch = `<div class="lane orch t-claude"><div class="lane-head"><span class="task">Claude Code</span><span class="cmd">orchestrator</span></div><div class="req">"add a PDF export"</div><ol class="steps">${chips}<li class="t-script" data-step="pr">PR</li></ol><div class="say" aria-hidden="true">factory run</div></div>`;
 	const subs = FLOW.map(
 		(f) =>
-			`<div class="lane sub ${f.tone}" data-step="${f.step}"><div class="lane-head"><span class="task">${f.step}</span><span class="cmd">${f.tool}</span></div><div class="does">${f.does}</div></div>`,
+			`<div class="lane sub ${f.tone}" data-step="${f.step}"><div class="lane-head"><span class="task">${f.step}</span><span class="cmd">${f.tool}</span><span class="mark" aria-hidden="true"></span></div><div class="does">${f.does}</div></div>`,
 	).join("\n");
-	const pr = `<div class="lane script t-script" data-step="pr"><div class="lane-head"><span class="task">PR</span><span class="cmd">script</span></div><div class="does">no agent: opens the PR</div></div>`;
+	const pr = `<div class="lane script t-script" data-step="pr"><div class="lane-head"><span class="task">PR</span><span class="cmd">script</span><span class="mark" aria-hidden="true"></span></div><div class="does">opens the PR</div></div>`;
 	return `<div class="scene" role="img" aria-label="An orchestrator takes one feature and hands each step to a subagent, one after the other: spec, build, review. A failed review sends the task back to build. A script opens the PR."><div class="tree" data-play="spec build review:fail build review pr">\n${orch}\n<div class="kids">\n${subs}\n${pr}\n<div class="loop">fail: back to build</div>\n</div>\n<span class="dot"></span>\n</div></div>`;
 }
 
@@ -160,11 +172,12 @@ export function homePage(): string {
 <section class="hero wrap home">
 <div class="hero-text">
 <h1 class="m">Ask for a feature.<br>The factory builds&nbsp;it.</h1>
-<p class="sub"><b>Model-agnostic:</b> Claude Code, Codex or OpenCode, alone or together.<br><b>Workflow-agnostic:</b> a default one, and many more in the <a href="marketplace/">community marketplace</a>.</p>
+<p class="sub"><b>Model-agnostic:</b><br>${pick("claude")}, ${pick("codex")} or ${pick("opencode")}, alone or ${pick("all")}.</p>
+<p class="sub"><b>Workflow-agnostic:</b><br>a default one, and many more in the <a href="marketplace/">community marketplace</a>.</p>
 </div>
-<figure class="hero-3d m"><div class="pick" role="group" aria-label="Choose your coding agents"><span class="dim">Choose your coding agents:</span><button type="button" class="pick-agent" data-agent="all" aria-pressed="true">All together</button>${AGENTS.map((a) => `<button type="button" class="pick-agent" data-agent="${a.id}" aria-pressed="false">${a.name}</button>`).join("")}</div>
-${scene()}
+<figure class="hero-3d m">${scene()}
 <figcaption>One feature, one workflow. The orchestrator hands each step to a subagent; a failed review sends it back to build; a script opens the PR.</figcaption></figure>
+${arrow("how", "how it works")}
 </section>`;
 
 	const ask = moment({
@@ -174,15 +187,16 @@ ${scene()}
 		title: "Ask for a feature. That's all.",
 		text: 'One sentence after <span class="m sm">/factory</span>. No spec to write first, no branch to create, no prompt to tune.',
 		stage: term(
-			"claude · ~/code/demo",
+			"~/code/demo",
 			tl(
-				'<span class="accent">&gt;</span> /factory "add a PDF export to the reports page"',
+				'<span class="dim">&gt; /factory "add a PDF export to the reports page"</span>',
 			) +
 				tl(`${dot} Bash(factory start "add a PDF export to the reports page"`) +
 				tl('       --branch feat/pdf-export --title "PDF export")') +
 				tl("  ⎿ task: demo · feat/pdf-export", "dim") +
 				tl("    next: spec", "dim") +
-				tl(`${dot} Writing the spec<span class="cur">_</span>`),
+				tl(`${dot} Writing the spec`) +
+				tl('<span class="spin">✻ Writing… (esc to interrupt)</span>'),
 		),
 	});
 
@@ -199,19 +213,17 @@ ${scene()}
 		],
 		stage:
 			term(
-				"claude · feat-pdf-export",
+				"~/code/demo · feat/pdf-export",
 				tl(`${dot} Write(specs/feat-pdf-export/spec.md)`) +
 					tl(`${dot} Bash(factory done)`) +
 					tl("  ⎿ next: spec-validation · human approve", "dim") +
 					tl(
 						`${dot} The spec is ready. Approve it, or tell me what to change.`,
-					) +
-					tl(
-						'<span class="accent">&gt;</span> approve<span class="cur">_</span>',
 					),
+				"approve",
 			) +
 			term(
-				"claude · feat-pdf-export",
+				"~/code/demo · feat/pdf-export",
 				tl(`${dot} Bash(factory done)`) +
 					tl(
 						'  ⎿ reviews: <span class="bad">fail</span> · 1 finding → build',
@@ -238,25 +250,25 @@ ${scene()}
 		],
 		stage: term(
 			"~/code/demo",
-			tl('<span class="dim"># the default workflow</span>') +
-				tl('<span class="accent">$</span> factory --init') +
-				tl('<span class="dim"># one from the marketplace</span>') +
+			tl('<span class="bang">!</span> factory --init') +
+				tl("  ⎿ the default workflow, ready", "dim") +
 				tl(
-					'<span class="accent">$</span> factory add-workflow https://github.com/acme/workflow.git',
+					'<span class="bang">!</span> factory add-workflow https://github.com/acme/workflow.git',
 				) +
-				tl('<span class="dim"># your own, with Claude</span>') +
-				tl(
-					'<span class="accent">&gt;</span> /factory-process<span class="cur">_</span>',
-				),
+				tl("  ⎿ a workflow from the marketplace, selected", "dim"),
+			"/factory-process",
 		),
 	});
 
 	const body = `<section class="band"><div class="wrap col">
-<div class="screen"><p class="eyebrow">How it works</p>
+<div class="screen" id="how"><p class="eyebrow">How it works</p>
 <h2 class="m h2">You ask. The factory does the rest.</h2>
-${ask}</div>
-<div class="screen">${works}</div>
-<div class="screen">${which}</div>
+${ask}
+${arrow("does", "what the factory does", "on-light")}</div>
+<div class="screen" id="does">${works}
+${arrow("workflow", "which workflow", "on-light")}</div>
+<div class="screen" id="workflow">${which}
+${arrow("install", "install", "on-light")}</div>
 </div></section>
 
 <section id="install" class="wrap section screen">
