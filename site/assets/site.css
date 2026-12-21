@@ -1874,3 +1874,100 @@ dialog::backdrop {
 	content: "✕";
 	color: #061a15;
 }
+
+/* The developer's part of the hero scene: one command, then the PR to test */
+.you {
+	display: none;
+}
+.you {
+	--tool: #ffffff;
+	width: min(100%, 520px);
+	margin-bottom: var(--twig);
+	padding: 12px 16px;
+	border-radius: 14px;
+	border: 1.5px solid #ffffffb3;
+	background: #ffffff14;
+	backdrop-filter: blur(8px);
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	font-size: 15px;
+	position: relative;
+	transition:
+		box-shadow 0.3s,
+		border-color 0.3s,
+		opacity 0.3s;
+}
+.you::after {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 100%;
+	height: var(--twig);
+	border-left: 1.5px solid #ffffff40;
+}
+.you.on {
+	border-color: #fff;
+	box-shadow: 0 0 40px -6px #ffffffaa;
+}
+.tree.playing .you.idle {
+	opacity: 0.6;
+}
+.you-head {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	font-size: 13px;
+}
+.you .who {
+	color: #fff;
+	font-weight: 800;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+.you-note {
+	padding: 2px 10px;
+	border-radius: 999px;
+	background: #44d895;
+	color: #061a15;
+	font-weight: 800;
+}
+.you .prompt {
+	color: #fff;
+	white-space: nowrap;
+	overflow: hidden;
+}
+.you .ps {
+	color: #44d895;
+}
+.caret {
+	display: inline-block;
+	width: 0.55em;
+	height: 1.05em;
+	margin-left: 2px;
+	vertical-align: -0.15em;
+	background: currentColor;
+	animation: blink 1s steps(1) infinite;
+}
+@keyframes blink {
+	50% {
+		opacity: 0;
+	}
+}
+.chat {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+.you .reply {
+	color: #d6f6e7;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.you .reply .from {
+	color: #ff9a76;
+}
+.chat:has(.reply:not([hidden])) .caret {
+	display: none;
+}

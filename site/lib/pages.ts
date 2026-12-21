@@ -157,13 +157,14 @@ function scene(): string {
 	const chips = FLOW.map(
 		(f) => `<li class="${f.tone}" data-step="${f.step}">${f.step}</li>`,
 	).join("");
-	const orch = `<div class="lane orch t-claude"><div class="lane-head"><span class="task">Claude Code</span><span class="cmd">orchestrator</span></div><div class="req">"add a PDF export"</div><ol class="steps">${chips}<li class="t-script" data-step="pr">PR</li></ol><div class="say" aria-hidden="true">factory run</div></div>`;
+	const orch = `<div class="lane orch t-claude"><div class="lane-head"><span class="cmd">orchestrator</span></div><ol class="steps">${chips}<li class="t-script" data-step="pr">PR</li></ol><div class="say" aria-hidden="true">factory run</div></div>`;
 	const subs = FLOW.map(
 		(f) =>
 			`<div class="lane sub ${f.tone}" data-step="${f.step}"><div class="lane-head"><span class="task">${f.step}</span><span class="cmd">${f.tool}</span><span class="mark" aria-hidden="true"></span></div><div class="does">${f.does}</div></div>`,
 	).join("\n");
 	const pr = `<div class="lane script t-script" data-step="pr"><div class="lane-head"><span class="task">PR</span><span class="cmd">script</span><span class="mark" aria-hidden="true"></span></div><div class="does">opens the PR</div></div>`;
-	return `<div class="scene" role="img" aria-label="An orchestrator takes one feature and hands each step to a subagent, one after the other: spec, build, review. A failed review sends the task back to build. A script opens the PR."><div class="tree" data-play="spec build review:fail build review pr">\n${orch}\n<div class="kids">\n${subs}\n${pr}\n<div class="loop">fail: back to build</div>\n</div>\n<span class="dot"></span>\n</div></div>`;
+	const you = `<div class="you"><div class="you-head"><span class="who">You</span><span class="you-note" data-you-status>1 command, then nothing</span></div><div class="chat"><div class="prompt"><span class="ps">&gt;</span> <span class="typed" data-text='/factory "add a PDF export"'></span><span class="caret"></span></div><div class="reply" hidden><span class="from">⏺</span> PR opened: your turn to test it</div></div></div>`;
+	return `<div class="scene" role="img" aria-label="You type one command. An orchestrator takes the feature and hands each step to a subagent, one after the other: spec, build, review. A failed review sends the task back to build. A script opens the PR."><div class="tree" data-play="spec build review:fail build review pr">\n${you}\n${orch}\n<div class="kids">\n${subs}\n${pr}\n<div class="loop">fail: back to build</div>\n</div>\n<span class="dot"></span>\n</div></div>`;
 }
 
 /** The home page. */

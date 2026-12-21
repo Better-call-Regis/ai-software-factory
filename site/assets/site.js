@@ -82,6 +82,10 @@ if (cards && data) {
 	});
 }
 
+// Without motion, the typed command shows in full.
+for (const t of document.querySelectorAll(".typed"))
+	t.textContent = t.dataset.text;
+
 // The home page's scene: a dot carries each step from the orchestrator to the
 // agent that runs it and back; a failed review goes back to build.
 const tree = document.querySelector(".tree[data-play]");
@@ -91,6 +95,20 @@ if (tree && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
 	const dot = tree.querySelector(".dot");
 	const say = tree.querySelector(".say");
 	const loop = tree.querySelector(".loop");
+	const you = tree.querySelector(".you");
+	const youTyped = you.querySelector(".typed");
+	const youStatus = you.querySelector("[data-you-status]");
+	const reply = you.querySelector(".reply");
+	const typeInto = async (el, text, ms) => {
+		el.textContent = "";
+		for (const ch of text) {
+			el.textContent += ch;
+			await sleep(ms);
+		}
+	};
+	const status = (text) => {
+		youStatus.textContent = text;
+	};
 	const card = (step) => kids.querySelector(`.lane[data-step="${step}"]`);
 	const chip = (step) => orch.querySelector(`li[data-step="${step}"]`);
 	const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -156,7 +174,6 @@ if (tree && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
 		const agents = chosen();
 		const lead = agents.includes("claude") ? "claude" : agents[0];
 		tone(orch, lead);
-		orch.querySelector(".task").textContent = NAMES[lead];
 		const steps = [...kids.querySelectorAll(".lane.sub")];
 		const spread = shuffle(agents);
 		while (spread.length < steps.length)
@@ -186,6 +203,27 @@ if (tree && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
 		for (;;) {
 			clear();
 			if (chosen().length > 1) assign();
+			reply.hidden = true;
+			you.classList.remove("idle");
+			you.classList.add("on");
+			status("your turn: one command");
+			say.textContent = "";
+			await sleep(500);
+			await typeInto(youTyped, youTyped.dataset.text, 60);
+			await sleep(450);
+			you.classList.remove("on");
+			await move(
+				[
+					[
+						you.offsetLeft + you.offsetWidth / 2,
+						you.offsetTop + you.offsetHeight,
+					],
+					[orch.offsetLeft + orch.offsetWidth / 2, orch.offsetTop],
+				],
+				400,
+			);
+			you.classList.add("idle");
+			status("nothing to do: the factory works");
 			let from = null;
 			// The failed step keeps its cross until the step it sent back is done.
 			let failed = null;
@@ -233,6 +271,11 @@ if (tree && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
 				await move([...branch(el)].reverse(), 350);
 			}
 			say.textContent = "PR opened. You test it.";
+			you.classList.remove("idle");
+			you.classList.add("on");
+			reply.hidden = false;
+			status("your turn: test the PR");
+			await sleep(1800);
 			dot.animate([{ opacity: 1 }, { opacity: 0 }], {
 				duration: 400,
 				fill: "forwards",
