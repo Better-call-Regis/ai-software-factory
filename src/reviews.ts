@@ -8,7 +8,8 @@ export type Review =
 	| {
 			id: string;
 			kind: "agent";
-			agent: string;
+			/** Coding agent named by the reviews file; null: the project's (run.coding_agent), else claude-code. */
+			agent: string | null;
 			run: string;
 			/** Values of `{level}` in the command, one per round; the last one stays. */
 			levels?: string[];
@@ -47,10 +48,14 @@ export function parseReviews(text: string, file: string): Review[] {
 			if (!KEYS.includes(key)) fail(`review ${id}: unknown key: ${key}`);
 		}
 		const { script, agent, command, levels } = data;
-		if (script === undefined && agent === undefined)
-			fail(`review ${id}: script or agent is required`);
-		if (script !== undefined && agent !== undefined)
-			fail(`review ${id}: script or agent, not both`);
+		if (script === undefined && command === undefined)
+			fail(
+				agent === undefined
+					? `review ${id}: script or command is required`
+					: `review ${id}: command is required for an agent review`,
+			);
+		if (script !== undefined && (agent !== undefined || command !== undefined))
+			fail(`review ${id}: a script review takes no agent or command`);
 		if (script !== undefined) {
 			if (typeof script !== "string")
 				fail(`review ${id}: script must be a string`);
@@ -58,15 +63,16 @@ export function parseReviews(text: string, file: string): Review[] {
 				fail(`review ${id}: levels is only for an agent review`);
 			return { id, kind: "script", run: script as string };
 		}
-		if (typeof agent !== "string")
+		if (agent !== undefined && typeof agent !== "string")
 			return fail(`review ${id}: agent must be a string`);
 		if (typeof command !== "string")
 			return fail(`review ${id}: command is required for an agent review`);
+		const agentId = (agent as string | undefined) ?? null;
 		const usesLevel = command.includes(LEVEL);
 		if (levels === undefined) {
 			if (usesLevel)
 				fail(`review ${id}: the command uses ${LEVEL}, so levels is required`);
-			return { id, kind: "agent", agent, run: command };
+			return { id, kind: "agent", agent: agentId, run: command };
 		}
 		if (
 			!Array.isArray(levels) ||
@@ -79,7 +85,7 @@ export function parseReviews(text: string, file: string): Review[] {
 		return {
 			id,
 			kind: "agent",
-			agent,
+			agent: agentId,
 			run: command,
 			levels: levels as string[],
 		};

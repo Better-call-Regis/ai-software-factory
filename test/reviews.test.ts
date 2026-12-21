@@ -29,10 +29,18 @@ describe("parseReviews", () => {
 	test.each([
 		["other: 1\n", /must contain reviews/],
 		["reviews:\n  - script: x\n", /reviews\[0\]\.id is required/],
-		["reviews:\n  - id: a\n", /review a: script or agent is required/],
+		["reviews:\n  - id: a\n", /review a: script or command is required/],
 		[
 			"reviews:\n  - id: a\n    script: x\n    agent: y\n",
-			/review a: script or agent, not both/,
+			/review a: a script review takes no agent or command/,
+		],
+		[
+			"reviews:\n  - id: a\n    script: x\n    command: y\n",
+			/review a: a script review takes no agent or command/,
+		],
+		[
+			"reviews:\n  - id: a\n    agent: 3\n    command: y\n",
+			/review a: agent must be a string/,
 		],
 		[
 			"reviews:\n  - id: a\n    agent: claude-code\n",
@@ -65,6 +73,13 @@ describe("parseReviews", () => {
 	])("readable error for %p", (text, message) => {
 		expect(() => parseReviews(text, "r.yaml")).toThrow(ReviewsError);
 		expect(() => parseReviews(text, "r.yaml")).toThrow(message);
+	});
+
+	test("an agent review may leave out its agent: it then runs with the project's coding agent", () => {
+		const text = "reviews:\n  - id: check\n    command: Check the docs\n";
+		expect(parseReviews(text, "r.yaml")).toEqual([
+			{ id: "check", kind: "agent", agent: null, run: "Check the docs" },
+		]);
 	});
 
 	test("reads the levels of an agent review", () => {

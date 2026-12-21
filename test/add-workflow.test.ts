@@ -89,7 +89,7 @@ describe("factory add-workflow", () => {
 		],
 		[
 			{ "p/reviews.yaml": "reviews:\n  - id: a\n" },
-			/review a: script or agent is required/,
+			/review a: script or command is required/,
 		],
 		[{ "p/agents/x.md": "no header" }, /x.md: missing YAML header/],
 	])(

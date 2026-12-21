@@ -73,7 +73,7 @@ steps:
 The default workflow has the agents `spec`, `planner`, `test-writer`, `builder`, `test-planner` and `pr`. A workflow's `agents/<name>.md` replaces the default one of the same name. For a new agent, or one to replace, ask:
 
 1. its role, in one sentence;
-2. its model (`opus` or `sonnet`);
+2. its coding agent and model (for example `claude-code` with `opus`), or none: then each developer's coding agent and its default model run it, which suits a workflow to share;
 3. what it produces and where it writes it.
 
 The default agents are in the `agents/` folder next to the `process` file of `factory graph --default`: read one to match the tone. Then write `agents/<name>.md`:
@@ -82,7 +82,7 @@ The default agents are in the `agents/` folder next to the `process` file of `fa
 ---
 name: <name>
 role: <its role, in one sentence>
-model: opus
+model: opus # leave out coding_agent and model to use the developer's own
 ---
 
 <What the agent does, what it produces and where, and what it must not do.>
@@ -101,6 +101,8 @@ reviews:
     command: /code-review {level}
     levels: [high, medium, low]
 ```
+
+An agent review without `agent:` runs with the developer's coding agent (the project's `run` section, else `claude-code`): write its command as plain instructions, since `/code-review` exists only in Claude Code.
 
 A workflow without `reviews.yaml` uses the default workflow's.
 

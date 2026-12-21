@@ -147,6 +147,62 @@ describe("factory run", () => {
 		expect(task().agent_runs?.[0]?.coding_agent).toBe("opencode");
 	});
 
+	describe("an agent review without agent", () => {
+		const REVIEWS =
+			"reviews:\n  - id: check\n    command: Check the docs {level}\n    levels: [deep, quick]\n";
+
+		test("runs with the run section's coding agent and model", () => {
+			const { ctx, moveTo, reports, task } = j3({
+				reviews: REVIEWS,
+				config:
+					"workflow: ./p\nrun:\n  coding_agent: opencode\n  model: opencode/free\n",
+			});
+			moveTo("reviews");
+			const fake = fakeAgent();
+			run(ctx, undefined, {
+				env: env(fake.bin, { FAKE_REPORT: join(reports, "review-check.md") }),
+				once: true,
+			});
+			const args = fake.call(0).args;
+			expect(args[0]).toBe("run");
+			expect(args[args.indexOf("-m") + 1]).toBe("opencode/free");
+			expect(args.at(-2)).toContain("Check the docs deep");
+			const r = task().agent_runs?.at(-1);
+			expect(r?.coding_agent).toBe("opencode");
+			expect(r?.model).toBe("opencode/free");
+		});
+
+		test("without a run section, runs with Claude Code and its default model", () => {
+			const { ctx, moveTo, reports, task } = j3({ reviews: REVIEWS });
+			moveTo("reviews");
+			const fake = fakeAgent();
+			run(ctx, undefined, {
+				env: env(fake.bin, { FAKE_REPORT: join(reports, "review-check.md") }),
+				once: true,
+			});
+			const args = fake.call(0).args;
+			expect(args[0]).toBe("-p");
+			expect(args).not.toContain("--model");
+			expect(task().agent_runs?.at(-1)?.coding_agent).toBe("claude-code");
+		});
+
+		test("a review's own agent still wins over the run section", () => {
+			const { ctx, moveTo, reports, task } = j3({
+				config: "workflow: ./p\nrun:\n  coding_agent: opencode\n",
+			});
+			moveTo("reviews");
+			const fake = fakeAgent();
+			run(ctx, undefined, {
+				env: env(fake.bin, {
+					FAKE_REPORT: join(reports, "review-code-review.md"),
+				}),
+				once: true,
+			});
+			expect(fake.call(0).args[0]).toBe("-p");
+			expect(task().agent_runs?.at(-1)?.coding_agent).toBe("claude-code");
+		});
+	});
+
 	test("factory log shows the latest run as readable lines", () => {
 		const { ctx } = j3();
 		const fake = fakeAgent();

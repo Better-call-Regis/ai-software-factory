@@ -16,7 +16,7 @@ export interface RunChoice {
 
 /** How `factory run` picks the coding agent of each subagent. */
 export interface RunConfig {
-	/** Overrides the coding_agent of every workflow agent (not of the reviews). */
+	/** Overrides the coding_agent of every workflow agent, and of the agent reviews that name none. */
 	coding_agent: string | null;
 	/** Overrides the model of every workflow agent. */
 	model: string | null;

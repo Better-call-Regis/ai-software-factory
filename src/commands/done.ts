@@ -171,7 +171,7 @@ function runReviews(
 				.replace(/^---\n[\s\S]*?\n---\n?/, "")
 				.trim();
 			sections.push(
-				`## ${review.id}\n\nCommand: \`${review.run}\` (agent ${review.agent})\n\n${body}`,
+				`## ${review.id}\n\nCommand: \`${review.run}\` (agent ${review.agent ?? "the project's"})\n\n${body}`,
 			);
 			pending.push(file);
 		}

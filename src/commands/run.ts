@@ -14,13 +14,19 @@ import {
 	readableLog,
 	runResult,
 } from "../coding-agents";
+import type { Config } from "../config";
 import { describeStep } from "../describe";
 import { taskEnv } from "../env";
 import { render } from "../output";
 import { isPrStep } from "../pr";
 import { findStep, type Step } from "../process";
 import { pendingReviewFile, reportExists } from "../reports";
-import { loadReviews, reviewCommand, reviewRound } from "../reviews";
+import {
+	loadReviews,
+	type Review,
+	reviewCommand,
+	reviewRound,
+} from "../reviews";
 import { type AgentRun, readTask, type Task, updateTask } from "../state";
 import { type Ctx, type Loaded, load, resolveTask, TaskError } from "../task";
 import { done } from "./done";
@@ -164,11 +170,7 @@ function runAgentReviews(loaded: Loaded, step: Step, env: Env): string | null {
 		if (review.kind !== "agent") continue;
 		const report = pendingReviewFile(home, config, task, review.id);
 		if (reportExists(report)) continue;
-		const own = config.run.agents[review.id] ?? {};
-		const agent = codingAgent(
-			own.coding_agent ?? review.agent,
-			own.coding_agent ? config.file : workflow.dir,
-		);
+		const { agent, model } = reviewAgent(config, review, workflow.dir);
 		mkdirSync(join(report, ".."), { recursive: true });
 		const worktrees = task.worktrees
 			.map((w) => `- Worktree ${w.path.split("/").at(-1)}: ${w.path}`)
@@ -184,15 +186,7 @@ Run \`${reviewCommand(review, round)}\` in the main worktree. Then write its rep
 - Request: ${task.request}
 ${worktrees}
 `;
-		const failed = spawn(
-			loaded,
-			step.id,
-			review.id,
-			agent,
-			own.model ?? null,
-			prompt,
-			env,
-		);
+		const failed = spawn(loaded, step.id, review.id, agent, model, prompt, env);
 		if (failed) return failed;
 		if (!reportExists(report))
 			return failure(
@@ -315,4 +309,36 @@ function failure(
 		},
 		parts.join("\n\n"),
 	);
+}
+
+/**
+ * Coding agent and model of an agent review: run.agents.<review id> first, then the
+ * review's own agent, then, for a review that names none, the project's run section,
+ * else claude-code with its default model.
+ */
+function reviewAgent(
+	config: Config,
+	review: Review & { kind: "agent" },
+	workflowDir: string,
+): { agent: CodingAgent; model: string | null } {
+	const own = config.run.agents[review.id] ?? {};
+	if (own.coding_agent)
+		return {
+			agent: codingAgent(own.coding_agent, config.file),
+			model: own.model ?? null,
+		};
+	if (review.agent)
+		return {
+			agent: codingAgent(review.agent, workflowDir),
+			model: own.model ?? null,
+		};
+	if (config.run.coding_agent)
+		return {
+			agent: codingAgent(config.run.coding_agent, config.file),
+			model: own.model ?? config.run.model,
+		};
+	return {
+		agent: codingAgent("claude-code"),
+		model: own.model ?? config.run.model,
+	};
 }

@@ -167,13 +167,13 @@ workflow: null # default workflow; see below
 setup: .factory/setup.sh # optional: run once per task, after its worktrees are created
 stack: .factory/stack.sh # optional: started by the agent for the human test
 run: # optional: the coding agent and model of factory run's subagents
-  coding_agent: opencode # every workflow agent (not the reviews)
+  coding_agent: opencode # every workflow agent, and the agent reviews that name no agent
   model: opencode/deepseek-v4.1-flash-free
   agents: # per workflow agent or review id: wins over the rest
     spec: { coding_agent: claude-code, model: sonnet }
 ```
 
-Without a `run` section, each subagent uses the `coding_agent` and `model` of its workflow agent's header, `claude-code` when it gives none. When the `run` section changes an agent's coding agent, the workflow's model no longer applies: give one in `run`, or the coding agent uses its own default. An agent review keeps its own `agent:` from `reviews.yaml` (`/code-review` is a Claude Code command) unless `run.agents.<review id>` changes it.
+Without a `run` section, each subagent uses the `coding_agent` and `model` of its workflow agent's header, `claude-code` when it gives none. When the `run` section changes an agent's coding agent, the workflow's model no longer applies: give one in `run`, or the coding agent uses its own default. An agent review that names its `agent:` in `reviews.yaml` keeps it (`/code-review` is a Claude Code command) unless `run.agents.<review id>` changes it; one that names none runs with the `run` section's coding agent and model, `claude-code` and its default model without one.
 
 `.factory/control.sh` is your control script: it runs your fast checks (lint, unit tests) and gets `--all` for the full test suite at the review step. It runs in the main worktree with these variables: `FACTORY_PROJECT`, `FACTORY_BRANCH`, `FACTORY_STEP`, `FACTORY_TASK_DIR`, `FACTORY_WORKTREES` (colon-separated) and `FACTORY_SLUG`.
 
@@ -247,6 +247,8 @@ An agent review can lower its level round after round. In `reviews.yaml`, `{leve
 ```
 
 To keep one level, write it in the command and leave out `levels` (`command: /code-review high`); to change the steps, give your own list (`levels: [xhigh, high, medium]`).
+
+A workflow meant to run with any coding agent leaves out `coding_agent` and `model` in its agents' headers, and `agent:` in its agent reviews, with a command written as plain instructions rather than a Claude Code command: each developer's `run` section then picks the coding agent, `claude-code` without one.
 
 ## Where files live
 
