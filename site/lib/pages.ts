@@ -255,7 +255,7 @@ ${arrow("how", "how it works")}
 				tl(
 					'<span class="bang">!</span> factory add-workflow https://github.com/acme/workflow.git',
 				) +
-				tl("  ⎿ a workflow from the marketplace, selected", "dim"),
+				tl("  ⎿ a workflow from the marketplace, installed", "dim"),
 			"/factory-process",
 		),
 	});

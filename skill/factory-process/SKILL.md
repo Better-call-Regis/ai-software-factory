@@ -5,7 +5,7 @@ description: Builds or changes a factory process with the developer, one step at
 
 # Build a factory process
 
-You build a workflow with the developer: a folder holding `process.yaml`, and when needed `reviews.yaml` and `agents/<name>.md`. At the end, `factory add-workflow` checks it and selects it for the project.
+You build a workflow with the developer: a folder holding `process.yaml`, and when needed `reviews.yaml` and `agents/<name>.md`. At the end, `factory add-workflow` checks it, and with `--default` selects it for the project.
 
 ## Rules
 
@@ -108,10 +108,11 @@ A workflow without `reviews.yaml` uses the default workflow's.
 
 ## 3. Finish
 
-1. Run `factory status`. If the project has open tasks, tell the developer that they move to the new process at their next command: a task whose current step no longer exists stops. Ask whether to select the workflow now or once those tasks are done.
-2. Run `factory add-workflow <folder>`. It checks every file of the workflow and selects it in `.factory/config.yaml`. If it fails, fix the file it names and run it again.
-3. Run `factory graph` with no argument: its header now gives the new workflow. Show the drawing.
-4. Tell the developer to commit the workflow folder and `.factory/config.yaml`, so the team works with the same process.
+1. Ask the developer whether this workflow becomes the project's workflow, used by every task, or stays one they pick per task with `/factory workflow <name> "<request>"`.
+2. If it becomes the project's workflow, run `factory status`. If the project has open tasks, tell the developer that they move to the new process at their next command: a task whose current step no longer exists stops. Ask whether to select the workflow now or once those tasks are done.
+3. Run `factory add-workflow <folder>`, with `--default` to make it the project's workflow. It checks every file of the workflow; with `--default` it also selects it in `.factory/config.yaml`. If it fails, fix the file it names and run it again.
+4. With `--default`, run `factory graph` with no argument: its header now gives the new workflow. Show the drawing. Otherwise, tell the developer the command that runs a task with it, as `factory add-workflow` gives it.
+5. Tell the developer to commit the workflow folder, and `.factory/config.yaml` when it changed, so the team works with the same process.
 
 ## 4. Publish to the workflow marketplace
 

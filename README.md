@@ -140,7 +140,7 @@ You rarely type these yourself: Claude does, through the skill. They are useful 
 | `factory approve [--branch <name>]`                                               | Approves a human step, or continues a blocked task                                                                                               |
 | `factory feedback "<text>" [--goto <step>]`                                       | Passes on your feedback                                                                                                                          |
 | `factory status`                                                                  | Lists open tasks and their workflow, for this project or for all projects                                                                        |
-| `factory add-workflow <folder or git URL>`                                        | Adds a workflow and selects it for the project                                                                                                   |
+| `factory add-workflow <folder or git URL> [--default]`                            | Adds a workflow, for a task to run with `--workflow`; `--default` also makes it the project's workflow                                           |
 | `factory graph [process.yaml] [--default]`                                        | Draws a process: the file, the default workflow's or the project's                                                                               |
 | `factory ui [--port <n>] [--no-open]`                                             | Opens the local dashboard in the browser                                                                                                         |
 | `factory update`                                                                  | Updates the CLI and the skills to the latest release                                                                                             |
@@ -207,11 +207,12 @@ A workflow changes the process, the reviews or the agent prompts. It is a folder
 ```bash
 factory add-workflow ./workflows/house                       # a folder in your repo
 factory add-workflow git@github.com:my-team/factory-workflow.git   # a shared git repo
+factory add-workflow ./workflows/house --default             # and make it the project's workflow
 ```
 
-A git workflow is cloned into `~/.factory/workflows/<name>`; adding it again pulls the latest version. The default workflow is in [`workflows/default/`](workflows/default/): start from a copy.
+`factory add-workflow` checks the workflow and leaves the project's workflow as it is: a task runs it with `/factory workflow <name> "<request>"` (see below). With `--default`, it also becomes the project's workflow. A git workflow is cloned into `~/.factory/workflows/<name>`; adding it again pulls the latest version. The default workflow is in [`workflows/default/`](workflows/default/): start from a copy.
 
-The project's workflow is the `workflow:` line of `.factory/config.yaml`, which `factory add-workflow` writes; without it, the project uses the default workflow. `factory status` and `factory graph` give the workflow in use in their header. Commit `.factory/config.yaml` so the team uses the same workflow; with a git workflow, each developer runs `factory add-workflow <git URL>` once to clone it. Open tasks follow the project's workflow at their next command.
+The project's workflow is the `workflow:` line of `.factory/config.yaml`, which `factory add-workflow --default` writes; without it, the project uses the default workflow. `factory status` and `factory graph` give the workflow in use in their header. Commit `.factory/config.yaml` so the team uses the same workflow; with a git workflow, each developer runs `factory add-workflow <git URL>` once to clone it, without `--default` since the config already names it. Open tasks follow the project's workflow at their next command.
 
 ### Run one task with another workflow
 
@@ -221,7 +222,7 @@ To run a single task with another installed workflow, for example an audit workf
 /factory workflow audit-by-someone "Audit the billing module"
 ```
 
-Claude runs `factory start "<request>" … --workflow audit-by-someone`. The name is a folder of `~/.factory/workflows/` (a git workflow also answers to its name without the `factory-` or `factory-workflow-` prefix), `default` for the default workflow, or a path. The task keeps that workflow to the end, whatever the project's `workflow:` line says; `factory status` and the dashboard show each task's workflow. When the name is not installed, the error lists the installed workflows. Note that `factory add-workflow` also selects the workflow for the project: set the `workflow:` line back if you only want it for some tasks.
+Claude runs `factory start "<request>" … --workflow audit-by-someone`. The name is a folder of `~/.factory/workflows/` (a git workflow also answers to its name without the `factory-` or `factory-workflow-` prefix), `default` for the default workflow, or a path. The task keeps that workflow to the end, whatever the project's `workflow:` line says; `factory status` and the dashboard show each task's workflow. When the name is not installed, the error lists the installed workflows.
 
 To build a process with Claude, type `/factory-process` in Claude Code. Claude asks you what each step does, where it goes back to on failure, and which agent or review it runs; after each step it shows the whole process, drawn by `factory graph`:
 

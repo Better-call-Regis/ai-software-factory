@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import pkg from "../package.json";
 import { installSkill } from "../src/skill";
@@ -263,6 +263,17 @@ describe("factory add-workflow", () => {
 		const r = run(["add-workflow", "p"], root, home);
 		expect(r.err).toBe("");
 		expect(r.out).toContain("# Workflow p added");
+	});
+
+	test("add-workflow --default makes it the project's workflow", () => {
+		const { root, home } = demoProject({
+			"p/agents/builder.md": "---\nname: builder\nrole: Builds\n---\nx\n",
+		});
+		const r = run(["add-workflow", "p", "--default"], root, home);
+		expect(r.err).toBe("");
+		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
+			"workflow: ./p\n",
+		);
 	});
 
 	test("add-preset, the old name of add-workflow, is unknown", () => {

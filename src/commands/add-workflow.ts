@@ -28,8 +28,17 @@ export function isGitUrl(value: string): boolean {
 	);
 }
 
-/** Adds a workflow (local folder or git repo) and selects it in the project config. */
-export function addWorkflow(ctx: Ctx, source: string): string {
+/**
+ * Adds a workflow (local folder or git repo, cloned into `<home>/workflows`). The
+ * project's workflow changes only with `makeDefault`; otherwise a task picks it
+ * with `factory start --workflow`.
+ */
+export function addWorkflow(
+	ctx: Ctx,
+	source: string,
+	options: { makeDefault?: boolean } = {},
+): string {
+	const makeDefault = options.makeDefault ?? false;
 	const config = requireConfig(ctx.cwd);
 	let dir: string;
 	let value: string;
@@ -63,21 +72,27 @@ export function addWorkflow(ctx: Ctx, source: string): string {
 		validateWorkflow(dir, config.root, ctx.home);
 	}
 
-	setWorkflowInConfig(config.file, value);
+	const configRel = relative(config.root, config.file);
+	if (makeDefault) setWorkflowInConfig(config.file, value);
 	const files = listFiles(dir).map((f) =>
 		existsSync(join(DEFAULT_WORKFLOW_DIR, f))
 			? `- ${f} (replaces the default workflow's)`
 			: `- ${f}`,
 	);
+	const selection = makeDefault
+		? `Selected in ${configRel}: \`workflow: ${value}\`.`
+		: `The project's workflow is unchanged. To make this one the project's workflow: \`factory add-workflow ${source} --default\`.`;
 	return render(
 		{
 			workflow: basename(dir),
 			source,
-			config: relative(config.root, config.file),
+			default: makeDefault,
+			config: configRel,
 		},
 		[
 			`# Workflow ${basename(dir)} ${action}`,
-			`Selected in ${relative(config.root, config.file)}: \`workflow: ${value}\`.`,
+			`Run a task with it: \`/factory workflow ${value} "<request>"\` in Claude Code (\`factory start … --workflow ${value}\`).`,
+			selection,
 			`## Workflow files\n\n${files.join("\n")}`,
 			"Everything else comes from the default workflow.",
 		].join("\n\n"),

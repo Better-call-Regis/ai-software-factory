@@ -34,7 +34,8 @@ import {
 
 const USAGE = `Usage:
   factory --init [--project]                     sets up the project (runs by itself when no config is found)
-  factory add-workflow <folder|git URL>          adds a workflow and selects it for the project
+  factory add-workflow <folder|git URL> [--default]
+                                                 adds a workflow for factory start --workflow (--default: also the project's workflow)
   factory start "<request>" --branch <name> --title "<title>" [--workflow <name>]
                                                  creates a task and its worktrees (--workflow: an installed workflow instead of the project's)
   factory step [--branch <name>]                 returns the step to do now
@@ -210,12 +211,15 @@ export function main(argv: string[]): number | null {
 				console.log(USAGE);
 				return 0;
 			case "add-workflow": {
-				const [source] = args(rest).positionals;
+				const { values, positionals } = args(rest);
+				const [source] = positionals;
 				if (!source)
 					throw new Error(
 						"give the workflow: factory add-workflow <folder or git URL>",
 					);
-				return print(addWorkflow(ctx, source));
+				return print(
+					addWorkflow(ctx, source, { makeDefault: values.default ?? false }),
+				);
 			}
 			case "update":
 				return print(

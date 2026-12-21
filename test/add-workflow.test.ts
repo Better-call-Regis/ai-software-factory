@@ -30,18 +30,26 @@ describe("setWorkflowInConfig", () => {
 });
 
 describe("factory add-workflow", () => {
-	test("a local folder is checked, then selected in the config as a relative path", () => {
+	test("a local folder is checked, and the project's workflow stays as it is", () => {
 		const { root, home } = demoProject({
 			"workflows/house/agents/security.md": AGENT,
 			"workflows/house/agents/builder.md":
 				"---\nname: builder\nrole: Builds\n---\nx\n",
 		});
+		const before = readFileSync(join(root, ".factory/config.yaml"), "utf8");
 		const out = addWorkflow({ cwd: root, home }, "workflows/house");
-		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
-			"workflow: ./workflows/house\n",
+		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toBe(
+			before,
 		);
 		expect(out).toContain("workflow: house\n");
+		expect(out).toContain("default: false\n");
 		expect(out).toContain("# Workflow house added");
+		expect(out).toContain(
+			'Run a task with it: `/factory workflow ./workflows/house "<request>"`',
+		);
+		expect(out).toContain(
+			"The project's workflow is unchanged. To make this one the project's workflow: `factory add-workflow workflows/house --default`.",
+		);
 		expect(out).toContain(
 			"- agents/builder.md (replaces the default workflow's)",
 		);
@@ -49,17 +57,37 @@ describe("factory add-workflow", () => {
 		expect(out).toContain("Everything else comes from the default workflow");
 	});
 
-	test("a git repo is cloned into ~/.factory/workflows, then selected by its name", () => {
+	test("--default selects a local folder in the config as a relative path", () => {
+		const { root, home } = demoProject({
+			"workflows/house/agents/security.md": AGENT,
+		});
+		const out = addWorkflow({ cwd: root, home }, "workflows/house", {
+			makeDefault: true,
+		});
+		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
+			"workflow: ./workflows/house\n",
+		);
+		expect(out).toContain("default: true\n");
+		expect(out).toContain(
+			"Selected in .factory/config.yaml: `workflow: ./workflows/house`.",
+		);
+	});
+
+	test("a git repo is cloned into ~/.factory/workflows, without changing the project's workflow", () => {
 		const { root, home } = demoProject();
 		const source = initRepo(join(tmp(), "team-workflow"), {
 			"agents/security.md": AGENT,
 		});
-		addWorkflow({ cwd: root, home }, `file://${source}`);
+		const before = readFileSync(join(root, ".factory/config.yaml"), "utf8");
+		const out1 = addWorkflow({ cwd: root, home }, `file://${source}`);
 		expect(
 			existsSync(join(home, "workflows/team-workflow/agents/security.md")),
 		).toBe(true);
-		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
-			"workflow: team-workflow\n",
+		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toBe(
+			before,
+		);
+		expect(out1).toContain(
+			'Run a task with it: `/factory workflow team-workflow "<request>"`',
 		);
 
 		writeTree(source, {
@@ -72,6 +100,17 @@ describe("factory add-workflow", () => {
 			true,
 		);
 		expect(out).toContain("updated");
+	});
+
+	test("--default selects a git workflow by its name", () => {
+		const { root, home } = demoProject();
+		const source = initRepo(join(tmp(), "team-workflow"), {
+			"agents/security.md": AGENT,
+		});
+		addWorkflow({ cwd: root, home }, `file://${source}`, { makeDefault: true });
+		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
+			"workflow: team-workflow\n",
+		);
 	});
 
 	test.each([
