@@ -17,7 +17,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { blogPost, parsePost, readmeDocs } from "./lib/content";
+import { blogPost, parsePost, siteDocs } from "./lib/content";
 import {
 	defaultEntry,
 	findWorkflows,
@@ -58,7 +58,12 @@ export async function buildSite(opts: {
 	write("marketplace/index.html", marketplacePage(all, opts.now));
 	write(
 		"docs/index.html",
-		docsPage(readmeDocs(readFileSync(join(REPO_ROOT, "README.md"), "utf8"))),
+		docsPage(
+			siteDocs(
+				readFileSync(join(REPO_ROOT, "README.md"), "utf8"),
+				readFileSync(join(REPO_ROOT, "docs/reference.md"), "utf8"),
+			),
+		),
 	);
 
 	const blogDir = opts.blogDir ?? join(SITE, "blog");
