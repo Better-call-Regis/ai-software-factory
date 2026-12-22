@@ -1,8 +1,8 @@
 # AI Software Factory
 
-**Ask for a feature. Get a pull request.** You type one sentence in Claude Code; the factory writes the spec, the plan, the tests and the code, checks and reviews it all, and calls you only when it needs you.
+**Ask for a feature. Get a pull request.** You type one sentence in your coding agent; the factory writes the spec, the plan, the tests and the code, checks and reviews it all, and calls you only when it needs you.
 
-![A feature request typed in Claude Code goes through spec, build and review, each run by a coding agent. A failed review goes back to build, then the pull request opens. More features then run side by side.](docs/assets/factory.gif)
+![A feature request goes through spec, build and review, each run by a coding agent. A failed review goes back to build, then the pull request opens. More features then run side by side.](docs/assets/factory.gif)
 
 [Website](https://augmented-software-factory.com/) · [Workflow marketplace](https://augmented-software-factory.com/marketplace/) · [Docs](https://augmented-software-factory.com/docs/) · [Releases](https://github.com/Better-call-Regis/ai-software-factory/releases)
 
@@ -14,40 +14,38 @@
 
 ## Install
 
-You need macOS or Linux, [Claude Code](https://claude.com/claude-code), git, and the [GitHub CLI](https://cli.github.com) signed in (`gh auth login`) to open the pull requests.
+You need:
 
-**1. Install the factory.** No admin rights needed:
+- macOS or Linux, and git;
+- a coding agent to talk to: [Claude Code](https://claude.com/claude-code) or [OpenCode](https://opencode.ai). [Codex](https://developers.openai.com/codex) can run the steps, but cannot start a task yet;
+- the [GitHub CLI](https://cli.github.com), signed in (`gh auth login`), to open the pull requests.
+
+Then run this command. It needs no admin rights:
 
 ```bash
 curl -fsSL https://github.com/Better-call-Regis/ai-software-factory/releases/latest/download/install.sh | sh
 ```
 
-This installs the `factory` command, its Claude Code skills and the [AI Factory desktop app](#follow-the-work). If the script says that `~/.local/bin` is not in your `PATH`, add it. You can also [install by hand](docs/reference.md#install-by-hand).
-
-**2. Set up your project**, from its folder:
-
-```bash
-factory --init
-```
-
-Claude Code opens and asks you a few questions about your project: its repos, where the specs go, how to run the tests. You do this once per project.
+This installs the `factory` command, its skills for your coding agent and the [AI Factory desktop app](#follow-the-work). If the script says that `~/.local/bin` is not in your `PATH`, add it. You can also [install by hand](docs/reference.md#install-by-hand).
 
 ## Your first feature
 
-In Claude Code, from your project:
+In your coding agent, from your project:
 
 ```text
 /factory "add a PDF export to the reports page"
 ```
 
-With the default workflow, here is what happens:
+The first time, your agent sets up the project for you: it looks at your repos, asks you a few questions and writes the configuration. Then, with the default workflow:
 
 1. **Spec, then plan.** The factory writes each one and waits for you. Say "approve", or say what to change.
 2. **Tests, code, checks, reviews.** It works alone here. When a check or a review fails, it fixes the code and tries again.
 3. **Your test.** It gives you a short test plan. Report a bug and it goes back to work.
 4. **Pull request.** It opens one per repo it changed. You merge.
 
-Closed Claude Code in the middle? Open it again and ask it to resume the factory task.
+Closed your agent in the middle? Open it again and ask it to resume the factory task.
+
+If your agent does not know the `/factory` command, ask in plain words: "use the factory skill to add a PDF export".
 
 ## Workflows
 
@@ -67,9 +65,6 @@ A workflow is the path a request follows: its steps, who does each one, and wher
 | [**default**](workflows/default/)                                        | Build any feature      | spec → **you** → plan → **you** → tests → build → checks → reviews → **your test** → PR |
 | [**web**](https://github.com/Better-call-Regis/factory-workflow-web)     | Build web pages        | spec → mockup → UX review → **you** → plan → build → code, SEO and UX/UI reviews → PR   |
 | [**regis**](https://github.com/Better-call-Regis/factory-workflow-regis) | Fix your Regis roadmap | read the roadmap → **you** → plan → **you** → fix → checks → reviews → PR               |
-
-- **web** shows you a mockup to open in your browser before any code is written.
-- **regis** is for users of Regis, the software audit service. It needs the Regis connector (MCP) in your coding agent.
 
 The [marketplace](https://augmented-software-factory.com/marketplace/) lists every published workflow, with a drawing of its steps.
 
@@ -93,13 +88,13 @@ factory workflow web --default
 
 ### Make your own
 
-In Claude Code, type:
+In your coding agent, type:
 
 ```text
 /factory-process
 ```
 
-Claude asks what each step does and draws the workflow as you go. No need to start from nothing: you can change the default one. When it works well for you, share it:
+It asks what each step does and draws the workflow as you go. No need to start from nothing: you can change the default one. When it works well for you, share it:
 
 ```text
 /factory-process publish my workflow to the marketplace
@@ -115,11 +110,11 @@ The app runs on Macs with Apple Silicon and on Linux x64. `factory ui` works eve
 
 ## Good to know
 
-**Which agent does the work?** Claude Code by default. To give some or all steps to Codex or OpenCode, see [Configuration](docs/reference.md#configuration).
+**Which agent does the work?** The one you choose: Claude Code, Codex or OpenCode, for the whole workflow or step by step. If you choose nothing, the workflow decides; the default one uses Claude Code. See [Configuration](docs/reference.md#configuration).
 
 **What does it cost?** The factory is free. Your coding agents use your own subscription or API key, and a full workflow uses more than a single prompt.
 
-**What can the agents touch?** They work without asking you to approve each action. On macOS, Claude Code and OpenCode can write only in the task's folders and a few they need, such as caches; Codex has its own sandbox. On Linux, only Codex is sandboxed. See [Subagents](docs/reference.md#subagents-factory-run).
+**What can the agents touch?** They work without asking you to approve each action. On macOS, the factory runs Claude Code and OpenCode in the system's sandbox; Codex uses its own. On Linux, Claude Code and OpenCode have no sandbox yet. The macOS sandbox limits where they write: the task's own copy of your repos, git data, temporary folders, and the folders their tools need, such as caches. They can still read your files and use the network. See [Subagents](docs/reference.md#subagents-factory-run).
 
 **How do I update it?** Run `factory update`. The factory tells you when a new version is out.
 
