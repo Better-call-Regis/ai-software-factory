@@ -65,3 +65,14 @@ export function commitsAhead(worktree: string, base: string): number {
 		throw new GitError(`cannot compare with ${base} in ${worktree}: ${r.err}`);
 	return Number(r.out);
 }
+
+/** Git folder shared by all the worktrees of this one's repo; null outside a repo. */
+export function gitCommonDir(worktree: string): string | null {
+	if (!isRepo(worktree)) return null;
+	const r = git(worktree, [
+		"rev-parse",
+		"--path-format=absolute",
+		"--git-common-dir",
+	]);
+	return r.ok ? r.out : null;
+}

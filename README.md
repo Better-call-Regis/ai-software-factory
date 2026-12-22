@@ -66,14 +66,17 @@ To resume after closing Claude Code, ask Claude to resume the factory task, or r
 
 The session you talk to is the orchestrator: it runs the loop and talks to you. The work of each step goes to a subagent: Claude starts `factory run` in the background, and `factory run` runs the step headless with the coding agent named by the step's workflow agent, then the steps after it, until you are needed (a human step, a blocked task, the end).
 
-| Coding agent  | Command it runs                                                             |
-| ------------- | --------------------------------------------------------------------------- |
-| `claude-code` | `claude -p --output-format stream-json --permission-mode bypassPermissions` |
-| `opencode`    | `opencode run --format json --auto`                                         |
-| `codex`       | `codex exec --json --full-auto`                                             |
+| Coding agent  | Command it runs                                                |
+| ------------- | -------------------------------------------------------------- |
+| `claude-code` | `claude -p --output-format stream-json --permission-mode auto` |
+| `opencode`    | `opencode run --format json --auto --standalone`               |
+| `codex`       | `codex exec --json --sandbox workspace-write`                  |
 
-Each workflow agent names its coding agent and model in its header (`coding_agent: claude-code`, `model: opus`); the project's `run` section can change them (see [Configuration](#configuration)). You can mix them: a Claude orchestrator can have OpenCode write the code and Claude Code write the spec. The subagent runs in the task's main worktree, with its permissions granted, since nobody is there to approve them: keep that in mind when you pick a coding agent. `FACTORY_CLAUDE_BIN`, `FACTORY_OPENCODE_BIN` and `FACTORY_CODEX_BIN` point to another binary; opencode is also looked for in `~/.opencode/bin`.
+Each workflow agent names its coding agent and model in its header (`coding_agent: claude-code`, `model: opus`); the project's `run` section can change them (see [Configuration](#configuration)). You can mix them: a Claude orchestrator can have OpenCode write the code and Claude Code write the spec. The subagent runs in the task's main worktree, and nobody is there to approve its actions. Claude Code runs in auto mode, with access to all the task's worktrees: it checks each action and blocks the ones it judges risky; the subagent then does without, or asks you. This lowers the risk, it is not a sandbox. `permissions: bypass` in the `run` section turns the checks off. opencode approves everything (`--auto`). `FACTORY_CLAUDE_BIN`, `FACTORY_OPENCODE_BIN` and `FACTORY_CODEX_BIN` point to another binary; opencode is also looked for in `~/.opencode/bin`.
 
+- **Sandbox.** On macOS, a Claude Code or opencode subagent, with every program it starts, writes only in the task's worktrees and what it needs to run: the git folders of the task's repos, factory's state, temporary folders, and the folders of coding agents and package managers (`~/.claude`, `~/.npm`, `~/.cache`…). The original repos' files, the other tasks' worktrees and your Claude Code settings are read-only. If a tool needs another folder, add it to `run.writable`; `run.sandbox: false` turns the sandbox off. Reading and the network are not limited, and the workflow's scripts (control, setup, reviews) run outside it. codex uses its own sandbox, which also cuts the network by default. On Linux, only codex is sandboxed.
+- **Force push.** Claude Code and opencode refuse `git push --force` and its usual variants. The rule reads the command's text, so protect your shared branches on the git host too.
+- **Updates.** The first `factory run` of a task updates the coding agents its workflow uses (`claude update`, `opencode upgrade`, `codex update`), so that a model alias such as `opus` means the latest model. The update stays on the release channel you installed: Homebrew's `claude-code` follows the stable channel, days behind `claude-code@latest`. A failed update is reported and the task goes on; nothing is updated while a subagent of another task runs, nor when a `FACTORY_*_BIN` variable names the binary. Set `FACTORY_AGENT_UPDATE=off` to turn it off.
 - **Progress.** The subagent's output goes to a log, in `~/.factory/runs/<project>/<branch>/`. `factory log` shows its last lines as readable text; the dashboard shows it live.
 - **Questions.** When a subagent needs you, it runs `factory ask "<question>"`, which waits for your answer. Claude sees the question (`factory wait` wakes up) and asks you; it passes your answer on with `factory answer "<answer>"`. You can also answer in the dashboard. `factory ask` hands back every 90 seconds without an answer, under the 2 minutes coding agents give a shell command: the subagent then runs it again, and the question stays pending until you answer.
 - **Failure.** When a subagent fails, `factory run` stops with the end of its log; the step stays open. Claude tells you, then runs it again or carries out the step itself.
@@ -169,6 +172,9 @@ stack: .factory/stack.sh # optional: started by the agent for the human test
 run: # optional: the coding agent and model of factory run's subagents
   coding_agent: opencode # every workflow agent, and the agent reviews that name no agent
   model: opencode/deepseek-v4.1-flash-free
+  permissions: auto # Claude Code subagents: auto (default) or bypass (no permission check)
+  sandbox: true # macOS: subagents write only in the task's worktrees (default)
+  writable: [] # more folders they may write in, e.g. [~/.wdm]
   agents: # per workflow agent or review id: wins over the rest
     spec: { coding_agent: claude-code, model: sonnet }
 ```

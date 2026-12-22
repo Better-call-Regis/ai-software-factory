@@ -1,10 +1,31 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { Config } from "./config";
+import type { Config, Permissions } from "./config";
 
 type Env = Record<string, string | undefined>;
 type Event = Record<string, unknown>;
+
+/** What a subagent may do: only claude-code reads it, the others have their own mode. */
+export interface Access {
+	permissions: Permissions;
+	/** Folders it works in besides the current one. */
+	dirs: string[];
+	/** Folders its commands write in without working there: git folders, factory's state. */
+	internal?: string[];
+}
+
+/**
+ * A force push rewrites what others may have pulled: no subagent may run one.
+ * The leading wildcard also matches `git -C <dir> push`, and a command that a hook
+ * rewrote (`rtk git push`) before the check.
+ */
+const FORCE_PUSH = [
+	"*git* push *--force*",
+	"*git* push -f*",
+	"*git* push * -f*",
+	"*git* push * +*",
+];
 
 /**
  * What factory needs from a coding agent to run a step headless: the command
@@ -13,8 +34,22 @@ type Event = Record<string, unknown>;
  */
 export interface CodingAgent {
 	id: string;
+	/** Environment variable that points to another binary. */
+	binVar: string;
+	bin(env: Env): string;
+	/** Arguments that update the coding agent itself. */
+	update: string[];
+	/** Whether it confines itself: macOS cannot nest a sandbox in another. */
+	ownSandbox?: boolean;
+	/** Variables to add to its environment. */
+	env?(env: Env): Record<string, string>;
 	/** Command line that runs `prompt` headless in the current folder. */
-	command(prompt: string, model: string | null, env: Env): string[];
+	command(
+		prompt: string,
+		model: string | null,
+		env: Env,
+		access?: Access,
+	): string[];
 	/** Readable lines for one event; none for the events not worth showing. */
 	lines(event: Event): string[];
 	/** Final message of the run, when this event carries it. */
@@ -48,14 +83,21 @@ const tool = (name: string, input: Event) => {
 
 const CLAUDE: CodingAgent = {
 	id: "claude-code",
-	command: (prompt, model, env) => [
-		env.FACTORY_CLAUDE_BIN || "claude",
+	binVar: "FACTORY_CLAUDE_BIN",
+	bin: (env) => env.FACTORY_CLAUDE_BIN || "claude",
+	update: ["update"],
+	command: (prompt, model, env, access) => [
+		CLAUDE.bin(env),
 		"-p",
 		"--output-format",
 		"stream-json",
 		"--verbose",
+		// Each takes every value up to the next flag: keep a flag after it.
+		...(access?.dirs.length ? ["--add-dir", ...access.dirs] : []),
+		"--disallowedTools",
+		...FORCE_PUSH.map((c) => `Bash(${c})`),
 		"--permission-mode",
-		"bypassPermissions",
+		access?.permissions === "bypass" ? "bypassPermissions" : "auto",
 		...(model ? ["--model", model] : []),
 		prompt,
 	],
@@ -86,14 +128,39 @@ function opencodeBin(env: Env): string {
 	return existsSync(local) ? local : "opencode";
 }
 
+/** The developer's inline opencode config, if any, with the force push denied: the last rule wins. */
+function opencodeConfig(own: string | undefined): string {
+	let config: Event = {};
+	try {
+		config = obj(JSON.parse(own || "{}"));
+	} catch {
+		throw new CodingAgentError("OPENCODE_CONFIG_CONTENT is not valid JSON");
+	}
+	const rules = Array.isArray(config.permissions) ? config.permissions : [];
+	const denied = FORCE_PUSH.map((resource) => ({
+		action: "shell",
+		resource,
+		effect: "deny",
+	}));
+	return JSON.stringify({ ...config, permissions: [...rules, ...denied] });
+}
+
 const OPENCODE: CodingAgent = {
 	id: "opencode",
+	binVar: "FACTORY_OPENCODE_BIN",
+	bin: opencodeBin,
+	update: ["upgrade"],
+	env: (env) => ({
+		OPENCODE_CONFIG_CONTENT: opencodeConfig(env.OPENCODE_CONFIG_CONTENT),
+	}),
 	command: (prompt, model, env) => [
 		opencodeBin(env),
 		"run",
 		"--format",
 		"json",
 		"--auto",
+		// The background service runs outside the sandbox, without our config.
+		"--standalone",
 		...(model ? ["-m", model] : []),
 		prompt,
 	],
@@ -115,11 +182,20 @@ const OPENCODE: CodingAgent = {
 
 const CODEX: CodingAgent = {
 	id: "codex",
-	command: (prompt, model, env) => [
-		env.FACTORY_CODEX_BIN || "codex",
+	binVar: "FACTORY_CODEX_BIN",
+	bin: (env) => env.FACTORY_CODEX_BIN || "codex",
+	update: ["update"],
+	ownSandbox: true,
+	command: (prompt, model, env, access) => [
+		CODEX.bin(env),
 		"exec",
 		"--json",
-		"--full-auto",
+		"--sandbox",
+		"workspace-write",
+		...[...(access?.dirs ?? []), ...(access?.internal ?? [])].flatMap((d) => [
+			"--add-dir",
+			d,
+		]),
 		...(model ? ["-m", model] : []),
 		prompt,
 	],

@@ -1,7 +1,8 @@
 import type { Config } from "../config";
 import { render, table } from "../output";
 import type { Progress } from "../process";
-import { listTasks } from "../state";
+import { pendingQuestions } from "../questions";
+import { listTasks, type Task } from "../state";
 import { taskTitle } from "../title";
 import { resolveWorkflow } from "../workflow";
 
@@ -10,6 +11,13 @@ const STATUS_LABEL: Record<Progress["status"], string> = {
 	blocked: "blocked: the developer decides whether to continue",
 	done: "done",
 };
+
+function label(task: Task): string {
+	const { status } = task.progress;
+	return status === "active" && pendingQuestions(task).length > 0
+		? "waiting for the developer's answer"
+		: STATUS_LABEL[status];
+}
 
 export function status(config: Config | null, home: string): string {
 	const tasks = listTasks(home, config?.project).filter(
@@ -42,7 +50,7 @@ export function status(config: Config | null, home: string): string {
 		t.branch,
 		t.workflow,
 		t.progress.step,
-		STATUS_LABEL[t.progress.status],
+		label(t),
 		reviews(t.progress.failed_reviews),
 		taskTitle(t),
 	]);

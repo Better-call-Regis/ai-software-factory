@@ -24,7 +24,14 @@ describe("loadConfig", () => {
 			max_failed_reviews: 15,
 			setup: null,
 			stack: null,
-			run: { coding_agent: null, model: null, agents: {} },
+			run: {
+				coding_agent: null,
+				model: null,
+				permissions: "auto",
+				sandbox: true,
+				writable: [],
+				agents: {},
+			},
 		});
 	});
 
@@ -44,11 +51,14 @@ describe("loadConfig", () => {
 		const root = tmp();
 		writeTree(root, {
 			"factory.yaml":
-				"run:\n  coding_agent: opencode\n  model: opencode/free\n  agents:\n    builder:\n      coding_agent: claude-code\n      model: opus\n",
+				"run:\n  coding_agent: opencode\n  model: opencode/free\n  permissions: bypass\n  sandbox: false\n  writable: [~/.wdm]\n  agents:\n    builder:\n      coding_agent: claude-code\n      model: opus\n",
 		});
 		expect(loadConfig(root)?.run).toEqual({
 			coding_agent: "opencode",
 			model: "opencode/free",
+			permissions: "bypass",
+			sandbox: false,
+			writable: ["~/.wdm"],
 			agents: { builder: { coding_agent: "claude-code", model: "opus" } },
 		});
 	});
@@ -57,6 +67,12 @@ describe("loadConfig", () => {
 		["run: yes\n", /factory\.yaml: run must be an object/],
 		["run:\n  agent: x\n", /factory\.yaml: run: unknown key: agent/],
 		["run:\n  model: 3\n", /factory\.yaml: run\.model must be a string/],
+		["run:\n  sandbox: 1\n", /run\.sandbox must be true or false/],
+		["run:\n  writable: x\n", /run\.writable must be a list of paths/],
+		[
+			"run:\n  permissions: all\n",
+			/factory\.yaml: run\.permissions must be auto or bypass/,
+		],
 		[
 			"run:\n  agents:\n    spec:\n      tools: x\n",
 			/factory\.yaml: run\.agents\.spec: unknown key: tools/,

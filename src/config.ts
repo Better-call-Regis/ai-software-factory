@@ -14,12 +14,21 @@ export interface RunChoice {
 	model?: string;
 }
 
+/** auto: Claude Code checks each action and blocks the risky ones; bypass: no check. */
+export type Permissions = "auto" | "bypass";
+
 /** How `factory run` picks the coding agent of each subagent. */
 export interface RunConfig {
 	/** Overrides the coding_agent of every workflow agent, and of the agent reviews that name none. */
 	coding_agent: string | null;
 	/** Overrides the model of every workflow agent. */
 	model: string | null;
+	/** Permission mode of the claude-code subagents. */
+	permissions: Permissions;
+	/** Subagents write only in the task's worktrees and what they need to run (macOS). */
+	sandbox: boolean;
+	/** More folders the sandboxed subagents may write in. */
+	writable: string[];
 	/** Per workflow agent or review id: wins over everything else. */
 	agents: Record<string, RunChoice>;
 }
@@ -134,7 +143,14 @@ export function parseConfig(root: string, file: string, text: string): Config {
 }
 
 function parseRun(value: unknown, fail: (message: string) => never): RunConfig {
-	const out: RunConfig = { coding_agent: null, model: null, agents: {} };
+	const out: RunConfig = {
+		coding_agent: null,
+		model: null,
+		permissions: "auto",
+		sandbox: true,
+		writable: [],
+		agents: {},
+	};
 	if (value === undefined || value === null) return out;
 	if (typeof value !== "object" || Array.isArray(value))
 		return fail("run must be an object");
@@ -158,9 +174,29 @@ function parseRun(value: unknown, fail: (message: string) => never): RunConfig {
 		return picked;
 	};
 	const data = value as Record<string, unknown>;
-	const top = choice(data, "run", ["agents"]);
+	const top = choice(data, "run", [
+		"agents",
+		"permissions",
+		"sandbox",
+		"writable",
+	]);
 	out.coding_agent = top.coding_agent ?? null;
 	out.model = top.model ?? null;
+	const permissions = data.permissions ?? "auto";
+	if (permissions !== "auto" && permissions !== "bypass")
+		return fail("run.permissions must be auto or bypass");
+	out.permissions = permissions;
+	const sandbox = data.sandbox ?? true;
+	if (typeof sandbox !== "boolean")
+		return fail("run.sandbox must be true or false");
+	out.sandbox = sandbox;
+	const writable = data.writable ?? [];
+	if (
+		!Array.isArray(writable) ||
+		!writable.every((p): p is string => typeof p === "string" && p !== "")
+	)
+		return fail("run.writable must be a list of paths");
+	out.writable = writable;
 	const agents = data.agents;
 	if (agents === undefined || agents === null) return out;
 	if (typeof agents !== "object" || Array.isArray(agents))

@@ -7,6 +7,7 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import { readAgent } from "../agent";
+import { updateCodingAgents } from "../agent-update";
 import {
 	type CodingAgent,
 	chooseAgent,
@@ -20,16 +21,24 @@ import { taskEnv } from "../env";
 import { render } from "../output";
 import { isPrStep } from "../pr";
 import { findStep, type Step } from "../process";
-import { pendingReviewFile, reportExists } from "../reports";
+import { pendingReviewFile, reportExists, reportsDir } from "../reports";
 import {
 	loadReviews,
 	type Review,
 	reviewCommand,
 	reviewRound,
 } from "../reviews";
-import { type AgentRun, readTask, type Task, updateTask } from "../state";
+import { confine, taskGitDirs, taskLimits } from "../sandbox";
+import {
+	type AgentRun,
+	listTasks,
+	readTask,
+	type Task,
+	updateTask,
+} from "../state";
 import { type Ctx, type Loaded, load, resolveTask, TaskError } from "../task";
 import { done } from "./done";
+import { isRunning } from "./log";
 
 type Env = Record<string, string | undefined>;
 
@@ -65,7 +74,8 @@ export function selfCommand(env: Env = process.env): string {
  * in a subagent of the coding agent its workflow agent names (claude -p, codex
  * exec, opencode run), the scripts through `factory done`. Stops at a human
  * step, at a blocked or done task, or when a subagent fails, and returns what
- * comes next, like `factory step`.
+ * comes next, like `factory step`. The task's first run also updates the coding
+ * agents its workflow uses, and says so at the end of what it returns.
  */
 export function run(
 	ctx: Ctx,
@@ -73,7 +83,45 @@ export function run(
 	options: RunOptions = {},
 ): string {
 	const env: Env = { ...process.env, ...options.env };
-	let loaded = resolveTask(ctx, branch);
+	const loaded = resolveTask(ctx, branch);
+	const updates = updateAtFirstRun(loaded, env);
+	const out = runSteps(ctx, loaded, env, options.once ?? false);
+	if (updates.length === 0) return out;
+	return `${out.trimEnd()}\n\n## Coding agent updates\n\n${updates.join("\n")}\n`;
+}
+
+/** Updates the coding agents before the task's first subagent; one line per agent. */
+function updateAtFirstRun(loaded: Loaded, env: Env): string[] {
+	const { task, home, process: steps } = loaded;
+	if (env.FACTORY_AGENT_UPDATE === "off") return [];
+	if (task.agent_runs?.length || task.progress.status !== "active") return [];
+	if (findStep(steps, task.progress.step).type === "human") return [];
+	// Replacing the binary under a subagent at work could break it.
+	if (listTasks(home).some((t) => t.agent_runs?.some(isRunning)))
+		return ["- not updated: a subagent of another task is running"];
+	return updateCodingAgents(agentsUsed(loaded), runsDir(home, task), env);
+}
+
+/** Coding agents of the workflow's agent steps and agent reviews, each once. */
+function agentsUsed({ workflow, config, process }: Loaded): CodingAgent[] {
+	const used = process.steps.flatMap((step) => {
+		if (step.type === "agent") {
+			const file = workflow.agents[step.target];
+			// A missing agent is reported when its step runs.
+			if (!file) return [];
+			const { meta } = readAgent(file);
+			return [chooseAgent(config, step.target, meta, file).agent];
+		}
+		if (step.type !== "reviews") return [];
+		return loadReviews(workflow, step).flatMap((r) =>
+			r.kind === "agent" ? [reviewAgent(config, r, workflow.dir).agent] : [],
+		);
+	});
+	return [...new Set(used)];
+}
+
+function runSteps(ctx: Ctx, first: Loaded, env: Env, once: boolean): string {
+	let loaded = first;
 	const { home } = loaded;
 	const { project } = loaded.task;
 	const name = loaded.task.branch;
@@ -112,7 +160,7 @@ export function run(
 			}
 		}
 		loaded = reload();
-		if (options.once) return out;
+		if (once) return out;
 	}
 	throw new TaskError(
 		`more than ${MAX_STEPS} steps in one factory run: check the process's on_fail entries`,
@@ -124,17 +172,25 @@ function moves(t: Task): string {
 	return JSON.stringify([t.progress, t.history.length]);
 }
 
-function headless(self: string, pr: boolean): string {
+/** Whether the subagent's actions go through Claude Code's auto mode. */
+function isChecked(agent: CodingAgent, config: Config): boolean {
+	return agent.id === "claude-code" && config.run.permissions === "auto";
+}
+
+function headless(self: string, pr: boolean, checked: boolean): string {
 	const closing = pr
 		? `- Once the PRs are open, close the step yourself as it says, with \`${self} done --pr <url> …\`.`
 		: "- Do not run `factory done`, `factory approve` or `factory feedback`: factory closes the step once you finish.";
+	const blocked = checked
+		? `\n- If a permission check blocks an action, do not work around it: carry on without it, or, if the step needs it, ask the developer with \`${self} ask\`, giving the exact command and why.`
+		: "";
 	return `# You are a factory subagent
 
 \`factory run\` started you headless to carry out one step of a task. Nobody reads your messages while you work.
 
 - Work in the task's worktrees, listed under "Context", never in the original repos.
 ${closing}
-- If you need the developer, for a choice the request, the spec and the code do not settle, run \`${self} ask "<question>"\` in the shell. It waits for their answer and prints it; if it prints \`outcome: timeout\`, run it again. Ask only what you cannot decide yourself.
+- If you need the developer, for a choice the request, the spec and the code do not settle, run \`${self} ask "<question>"\` in the shell. It waits for their answer and prints it; if it prints \`outcome: timeout\`, run it again. Ask only what you cannot decide yourself.${blocked}
 - End with a short summary of what you did.`;
 }
 
@@ -158,7 +214,7 @@ function runAgentStep(loaded: Loaded, step: Step, env: Env): string | null {
 			"\n",
 		);
 	else stepText = stepText.replaceAll("`factory done", `\`${self} done`);
-	const prompt = `${headless(self, pr)}\n\n${stepText.trim()}\n`;
+	const prompt = `${headless(self, pr, isChecked(agent, config))}\n\n${stepText.trim()}\n`;
 	return spawn(loaded, step.id, step.target, agent, model, prompt, env);
 }
 
@@ -175,7 +231,7 @@ function runAgentReviews(loaded: Loaded, step: Step, env: Env): string | null {
 		const worktrees = task.worktrees
 			.map((w) => `- Worktree ${w.path.split("/").at(-1)}: ${w.path}`)
 			.join("\n");
-		const prompt = `${headless(self, false)}
+		const prompt = `${headless(self, false, isChecked(agent, config))}
 
 # Review: ${review.id} (step ${step.id}, round ${round})
 
@@ -209,7 +265,7 @@ function spawn(
 	prompt: string,
 	env: Env,
 ): string | null {
-	const { home, task } = loaded;
+	const { home, task, config } = loaded;
 	const dir = runsDir(home, task);
 	mkdirSync(dir, { recursive: true });
 	const n = readdirSync(dir).filter((f) => f.endsWith(".jsonl")).length + 1;
@@ -230,7 +286,21 @@ function spawn(
 	}));
 
 	const cwd = (task.worktrees[0] ?? { path: task.task_dir }).path;
-	const command = agent.command(prompt, model, env);
+	let command = agent.command(prompt, model, env, {
+		permissions: config.run.permissions,
+		dirs: [
+			...task.worktrees.map((w) => w.path),
+			reportsDir(home, config, task),
+		].filter((d) => existsSync(d)),
+		internal: [...taskGitDirs(task), join(home, "tasks")],
+	});
+	// Under another factory run's sandbox, that one already applies.
+	const sandboxed =
+		config.run.sandbox && !agent.ownSandbox && !env.FACTORY_SANDBOX;
+	if (sandboxed)
+		command = confine(command, taskLimits(home, config, task), undefined, [
+			task.task_dir,
+		]);
 	let code: number;
 	try {
 		const proc = Bun.spawnSync(command, {
@@ -240,6 +310,8 @@ function spawn(
 				...taskEnv(task),
 				FACTORY_STEP: stepId,
 				FACTORY_HEADLESS: "1",
+				...(sandboxed ? { FACTORY_SANDBOX: "1" } : {}),
+				...agent.env?.(env),
 			},
 			stdin: "ignore",
 			stdout: Bun.file(log),
