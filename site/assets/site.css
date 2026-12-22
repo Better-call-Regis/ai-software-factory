@@ -438,9 +438,14 @@ html:has(.hero.home) .footer {
 	flex: 0 1 490px;
 }
 .hero.home h1 {
-	font-size: 44px;
+	font-size: 62px;
 	/* room between the title and Model-agnostic */
 	margin-bottom: 20px;
+}
+/* "Just ask." stands a little apart from the rest of the title */
+.hero.home h1 .first {
+	display: block;
+	margin-bottom: 0.32em;
 }
 .hero {
 	padding-top: 40px;
@@ -576,10 +581,29 @@ html:has(.hero.home) .footer {
 .t-all {
 	--tool: #44d895;
 }
-/* A tree: the orchestrator on top, its steps side by side below. site.js moves a dot along the branches and lights the step at work. */
+/* A tree: the workflow on top, its steps side by side below. site.js moves a dot along the branches and lights the step at work. */
 
 .scene {
-	padding: 18px 0 8px;
+	position: relative;
+	z-index: 2;
+	padding: 0 14px 6px;
+	border: 1.5px solid #ffffff80;
+	border-radius: 14px;
+	background: #061a15f0;
+}
+.scene.closed {
+	visibility: hidden;
+}
+.win-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 -14px 16px;
+	padding: 7px 12px;
+	border-radius: 12px 12px 0 0;
+	background: #ffffff14;
+	color: #d6f6e7;
+	font-size: 12px;
 }
 .tree {
 	--twig: 26px;
@@ -614,7 +638,7 @@ html:has(.hero.home) .footer {
 	color: #44d895;
 	min-height: 1.3em;
 }
-/* the trunk under the orchestrator, the branch, and one twig above each step */
+/* the trunk under the workflow, the branch, and one twig above each step */
 .lane.orch::after,
 .kids > .lane::before {
 	content: "";
@@ -1830,7 +1854,7 @@ dialog::backdrop {
 }
 
 /* A green tick on a step that passed, a red cross on one that failed: on its
-   card and on its chip in the orchestrator */
+   card and on its chip in the workflow */
 .lane-head .mark {
 	display: none;
 	position: absolute;
@@ -1876,9 +1900,6 @@ dialog::backdrop {
 }
 
 /* The developer's part of the hero scene: one command, then the PR to test */
-.you {
-	display: none;
-}
 .you {
 	--tool: #ffffff;
 	width: min(100%, 520px);
@@ -1940,7 +1961,7 @@ dialog::backdrop {
 .you .ps {
 	color: #44d895;
 }
-.caret {
+.you .caret {
 	display: inline-block;
 	width: 0.55em;
 	height: 1.05em;
@@ -1948,11 +1969,6 @@ dialog::backdrop {
 	vertical-align: -0.15em;
 	background: currentColor;
 	animation: blink 1s steps(1) infinite;
-}
-@keyframes blink {
-	50% {
-		opacity: 0;
-	}
 }
 .chat {
 	display: flex;
@@ -1970,4 +1986,112 @@ dialog::backdrop {
 }
 .chat:has(.reply:not([hidden])) .caret {
 	display: none;
+}
+/* The hero stage: an open session (the big window) over the row of closed ones (the small windows) */
+.v-par {
+	display: none;
+}
+html[data-view="par"] .v-par {
+	display: revert;
+}
+html[data-view="par"] .not-par {
+	display: none;
+}
+.hero-stage {
+	position: relative;
+}
+.hero-3d {
+	transition: opacity 0.45s;
+}
+.hero-3d.swap {
+	opacity: 0;
+}
+/* The scene's title, above it: one feature first, then many workflows */
+.hero-3d figcaption {
+	font-size: 19px;
+	font-weight: 800;
+	color: #fff;
+	text-align: center;
+}
+.dots {
+	display: inline-flex;
+	gap: 3px;
+}
+.dots i {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: #ffffff55;
+}
+/* Background sessions: under the open one, just their prompt and where they are */
+.dock {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	/* room for three background sessions, so nothing moves as they arrive */
+	min-height: 100px;
+	margin-top: 10px;
+}
+.dock-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 5px 10px;
+	border-radius: 8px;
+	border: 1px solid #ffffff40;
+	background: #061a15d9;
+	font-size: 12px;
+	color: #d6f6e7;
+	transition:
+		border-color 0.3s,
+		opacity 0.3s;
+}
+.dock-item .cmd-text {
+	flex: 1;
+	min-width: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.dock-item .where {
+	flex: none;
+	color: #ff9a76;
+}
+.dock-item .where::before {
+	content: "";
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	margin-right: 6px;
+	border-radius: 50%;
+	background: currentColor;
+	vertical-align: 1px;
+	animation: blink 1.2s steps(1) infinite;
+}
+.dock-item.done {
+	border-color: #44d895;
+}
+.dock-item.done .where {
+	color: #44d895;
+}
+.dock-item.done .where::before {
+	animation: none;
+}
+.dock.fading .dock-item {
+	opacity: 0;
+}
+/* A failed review in the dock: red, with a cross */
+.dock-item.fail {
+	border-color: #ff6b6b;
+}
+.dock-item.fail .where {
+	color: #ff6b6b;
+	font-weight: 800;
+}
+.dock-item.fail .where::before {
+	content: "✕";
+	width: auto;
+	height: auto;
+	background: none;
+	animation: none;
 }

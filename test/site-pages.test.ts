@@ -130,16 +130,16 @@ describe("hero text and agent picker", () => {
 		const html = homePage();
 		return html.slice(html.indexOf('class="hero '), html.indexOf("</section>"));
 	};
-	test("says it simply: ask for a feature, the factory builds it through a workflow that keeps the code clean", () => {
+	test("says it simply: just ask, the factory builds it through a workflow that keeps the code clean", () => {
 		const h = hero();
-		expect(h).toContain("Ask for a feature.");
+		expect(h).toContain("Just ask.");
 		expect(h).toContain("Model-agnostic");
 		expect(h).toContain("Workflow-agnostic");
 		expect(h).toContain("<b>Model-agnostic:</b><br>");
 		expect(h).toContain("<b>Workflow-agnostic:</b><br>");
 		// two paragraphs, with room between them
 		expect(h).toContain('<p class="sub"><b>Workflow-agnostic:</b>');
-		expect(h).toContain('<h1 class="m">Ask for a feature.<br>');
+		expect(h).toContain('<h1 class="m"><span class="first">Just ask.</span>');
 		expect(h).not.toContain("Read the docs");
 		expect(h).not.toContain('class="ctas"');
 		expect(h).not.toContain("One request in");

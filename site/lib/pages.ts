@@ -157,14 +157,27 @@ function scene(): string {
 	const chips = FLOW.map(
 		(f) => `<li class="${f.tone}" data-step="${f.step}">${f.step}</li>`,
 	).join("");
-	const orch = `<div class="lane orch t-claude"><div class="lane-head"><span class="cmd">orchestrator</span></div><ol class="steps">${chips}<li class="t-script" data-step="pr">PR</li></ol><div class="say" aria-hidden="true">factory run</div></div>`;
+	const orch = `<div class="lane orch t-claude"><div class="lane-head"><span class="cmd">the workflow</span></div><ol class="steps">${chips}<li class="t-script" data-step="pr">PR</li></ol><div class="say" aria-hidden="true">factory run</div></div>`;
 	const subs = FLOW.map(
 		(f) =>
 			`<div class="lane sub ${f.tone}" data-step="${f.step}"><div class="lane-head"><span class="task">${f.step}</span><span class="cmd">${f.tool}</span><span class="mark" aria-hidden="true"></span></div><div class="does">${f.does}</div></div>`,
 	).join("\n");
 	const pr = `<div class="lane script t-script" data-step="pr"><div class="lane-head"><span class="task">PR</span><span class="cmd">script</span><span class="mark" aria-hidden="true"></span></div><div class="does">opens the PR</div></div>`;
 	const you = `<div class="you"><div class="you-head"><span class="who">You</span><span class="you-note" data-you-status>1 command, then nothing</span></div><div class="chat"><div class="prompt"><span class="ps">&gt;</span> <span class="typed" data-text='/factory "add a PDF export"'></span><span class="caret"></span></div><div class="reply" hidden><span class="from">⏺</span> PR opened: your turn to test it</div></div></div>`;
-	return `<div class="scene" role="img" aria-label="You type one command. An orchestrator takes the feature and hands each step to a subagent, one after the other: spec, build, review. A failed review sends the task back to build. A script opens the PR."><div class="tree" data-play="spec build review:fail build review pr">\n${you}\n${orch}\n<div class="kids">\n${subs}\n${pr}\n<div class="loop">fail: back to build</div>\n</div>\n<span class="dot"></span>\n</div></div>`;
+	return `<div class="scene" role="img" aria-label="You type one command. The workflow takes the feature and hands each step to a subagent, one after the other: spec, build, review. A failed review sends the task back to build. A script opens the PR."><div class="win-head"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span data-win-title>session 1</span></div><div class="tree" data-play="spec build review:fail build review pr">\n${you}\n${orch}\n<div class="kids">\n${subs}\n${pr}\n<div class="loop">fail: back to build</div>\n</div>\n<span class="dot"></span>\n</div></div>`;
+}
+
+/** The features of the hero story: the first runs in front, the others are sent to the background one after the other. */
+const FEATURES = [
+	"add a PDF export",
+	"dark mode on the dashboard",
+	"fix the login redirect",
+	"import contacts from CSV",
+];
+
+/** The background sessions, under the open one: just their prompt and where they are. site.js fills it. */
+function dock(): string {
+	return `<div class="dock" aria-hidden="true" data-features='${JSON.stringify(FEATURES.map((f) => `/factory "${f}"`))}'></div>`;
 }
 
 /** The home page. */
@@ -172,12 +185,11 @@ export function homePage(): string {
 	const hero = `<div class="waves" aria-hidden="true"></div>
 <section class="hero wrap home">
 <div class="hero-text">
-<h1 class="m">Ask for a feature.<br>The factory builds&nbsp;it.</h1>
+<h1 class="m"><span class="first">Just ask.</span>The factory builds&nbsp;it.</h1>
 <p class="sub"><b>Model-agnostic:</b><br>${pick("claude")}, ${pick("codex")} or ${pick("opencode")}, alone or ${pick("all")}.</p>
 <p class="sub"><b>Workflow-agnostic:</b><br>a default one, and many more in the <a href="marketplace/">community marketplace</a>.</p>
 </div>
-<figure class="hero-3d m">${scene()}
-<figcaption>One feature, one workflow. The orchestrator hands each step to a subagent; a failed review sends it back to build; a script opens the PR.</figcaption></figure>
+<figure class="hero-3d m"><figcaption><span class="not-par">Start with one feature.</span><span class="v-par">Then go fast: many independent workflows.</span></figcaption><div class="hero-stage">${scene()}${dock()}</div></figure>
 ${arrow("how", "how it works")}
 </section>`;
 

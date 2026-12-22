@@ -86,7 +86,17 @@ if (cards && data) {
 for (const t of document.querySelectorAll(".typed"))
 	t.textContent = t.dataset.text;
 
-// The home page's scene: a dot carries each step from the orchestrator to the
+// The hero tells one story: a session opens in the big window and runs one
+// feature; it closes into a small window and keeps running; more sessions open,
+// one feature each. The caption follows: one feature, then many.
+const view = (v) => {
+	document.documentElement.dataset.view = v;
+};
+view("one");
+// Each part plays when the scheduler at the end calls it.
+const scenes = {};
+
+// The home page's scene: a dot carries each step from the workflow to the
 // agent that runs it and back; a failed review goes back to build.
 const tree = document.querySelector(".tree[data-play]");
 if (tree && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -197,20 +207,32 @@ if (tree && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
 	}
 	// The page opens on the default pick (Claude Code), not on the mix of the HTML.
 	assign();
-	const play = async () => {
-		const plan = tree.dataset.play.split(" ");
+	// Plays one session in the big window. short: only until its command is typed.
+	const play = async ({
+		text = youTyped.dataset.text,
+		short = false,
+		steps = tree.dataset.play,
+	} = {}) => {
+		const plan = steps.split(" ");
 		tree.classList.add("playing");
-		for (;;) {
+		{
 			clear();
 			if (chosen().length > 1) assign();
 			reply.hidden = true;
+			youTyped.textContent = "";
 			you.classList.remove("idle");
 			you.classList.add("on");
 			status("your turn: one command");
 			say.textContent = "";
 			await sleep(500);
-			await typeInto(youTyped, youTyped.dataset.text, 60);
+			await typeInto(youTyped, text, 60);
 			await sleep(450);
+			// Sent: this session goes to the background before its spec starts.
+			if (short) {
+				await sleep(400);
+				you.classList.remove("on");
+				return;
+			}
 			you.classList.remove("on");
 			await move(
 				[
@@ -275,15 +297,14 @@ if (tree && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			you.classList.add("on");
 			reply.hidden = false;
 			status("your turn: test the PR");
-			await sleep(1800);
 			dot.animate([{ opacity: 1 }, { opacity: 0 }], {
 				duration: 400,
 				fill: "forwards",
 			});
-			await sleep(1300);
+			await sleep(1600);
 		}
 	};
-	play();
+	scenes.one = play;
 }
 
 // The fixed header: the hero leaves room for it, and it takes a background once the page scrolls.
@@ -332,4 +353,180 @@ if (waves && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			});
 		})
 		.catch(() => {});
+}
+
+// The background sessions: one line each under the open session, with its
+// prompt and the step it is at.
+const dockEl = document.querySelector(".dock");
+if (dockEl && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+	const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+	const features = JSON.parse(dockEl.dataset.features);
+	const finish = (el) => {
+		el.classList.add("done");
+		el.querySelector(".where").textContent = "PR ready";
+	};
+	scenes.dock = {
+		features,
+		async clear() {
+			dockEl.classList.add("fading");
+			await sleep(350);
+			dockEl.textContent = "";
+			dockEl.classList.remove("fading");
+		},
+		// Its place in the dock, kept invisible until the session lands there.
+		slot(i) {
+			const el = document.createElement("div");
+			el.className = "dock-item";
+			el.style.visibility = "hidden";
+			el.innerHTML =
+				'<span class="cmd-text"></span><span class="where">spec</span>';
+			el.querySelector(".cmd-text").textContent = features[i];
+			// The newest background session goes on top; the others slide down.
+			const before = [...dockEl.children].map((c) => [c, c.offsetTop]);
+			dockEl.prepend(el);
+			for (const [c, top] of before)
+				c.animate(
+					[
+						{ transform: `translateY(${top - c.offsetTop}px)` },
+						{ transform: "none" },
+					],
+					{ duration: 400, easing: "cubic-bezier(.65,0,.35,1)" },
+				);
+			return el;
+		},
+		// The window lands exactly on its line: the line simply takes over.
+		show(el, done) {
+			el.style.visibility = "";
+			if (done) finish(el);
+		},
+
+		// The session goes on in the background.
+		async run(el, i) {
+			const where = el.querySelector(".where");
+			// Session 2 goes back and forth three times: each failed review sends it back to build.
+			const plan =
+				i === 1
+					? "spec build review:fail build review:fail build review:fail build review PR"
+					: "spec build review PR";
+			for (const entry of plan.split(" ")) {
+				const [step, outcome] = entry.split(":");
+				el.classList.remove("fail");
+				where.textContent = step;
+				await sleep(1300 + Math.random() * 900);
+				if (outcome === "fail") {
+					el.classList.add("fail");
+					await sleep(900);
+				}
+			}
+			el.classList.remove("fail");
+			finish(el);
+		},
+	};
+}
+
+// The hero story: session 1 runs one feature to its PR, then goes to the
+// background; new sessions open one after the other, each takes a feature and
+// goes to the background in turn; the last one stays in front to its PR.
+if (scenes.one && scenes.dock) {
+	const scene = document.querySelector(".scene");
+	const title = scene.querySelector("[data-win-title]");
+	const { features } = scenes.dock;
+	const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+	// Minimise: the window keeps its look, loses height and slides down into
+	// its line of the dock, where the line takes over.
+	const minimise = async (el) => {
+		const stage = scene.parentElement;
+		const s = scene.getBoundingClientRect();
+		const t = el.getBoundingClientRect();
+		const p = stage.getBoundingClientRect();
+		// A spacer keeps the dock in place while the window leaves the flow.
+		const spacer = document.createElement("div");
+		spacer.style.height = `${s.height}px`;
+		stage.insertBefore(spacer, scene);
+		Object.assign(scene.style, {
+			position: "absolute",
+			left: `${s.left - p.left}px`,
+			top: `${s.top - p.top}px`,
+			width: `${s.width}px`,
+			overflow: "hidden",
+		});
+		await scene.animate(
+			[
+				{
+					height: `${s.height}px`,
+					width: `${s.width}px`,
+					transform: "none",
+					borderRadius: "14px",
+				},
+				{
+					height: `${t.height}px`,
+					width: `${t.width}px`,
+					transform: `translate(${t.left - s.left}px, ${t.top - s.top}px)`,
+					borderRadius: "8px",
+				},
+			],
+			{ duration: 650, easing: "cubic-bezier(.65,0,.35,1)" },
+		).finished;
+		scene.classList.add("closed");
+		scene.removeAttribute("style");
+		spacer.remove();
+	};
+	// A new session: its window opens in place, rising a little as it fades in.
+	const open = async (n, play) => {
+		title.textContent = `session ${n}`;
+		const playing = play();
+		scene.classList.remove("closed");
+		await scene.animate(
+			[
+				{ opacity: 0, transform: "translateY(16px) scale(0.97)" },
+				{ opacity: 1, transform: "none" },
+			],
+			{ duration: 420, easing: "cubic-bezier(.2,.8,.2,1)" },
+		).finished;
+		return playing;
+	};
+	(async () => {
+		let first = true;
+		for (;;) {
+			view("one");
+			if (first) {
+				first = false;
+				await scenes.one({ text: features[0] });
+			} else {
+				await Promise.all([
+					scene
+						.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350 })
+						.finished.then(() => scene.classList.add("closed")),
+					scenes.dock.clear(),
+				]);
+				await await open(1, () => scenes.one({ text: features[0] }));
+			}
+			const runs = [];
+			const one = scenes.dock.slot(0);
+			await minimise(one);
+			scenes.dock.show(one, true);
+			view("par");
+			await wait(250);
+			for (let i = 1; i < features.length; i++) {
+				const last = i === features.length - 1;
+				await await open(i + 1, () =>
+					// The last session passes its review at once.
+					scenes.one({
+						text: features[i],
+						short: !last,
+						steps: "spec build review pr",
+					}),
+				);
+				if (last) break;
+				const el = scenes.dock.slot(i);
+				await minimise(el);
+				scenes.dock.show(el);
+				runs.push(scenes.dock.run(el, i));
+				await wait(200);
+			}
+			await Promise.all(runs);
+			// Session 4 stays in front, its PR opened, for 3 seconds before it all starts again.
+			await wait(3000);
+		}
+	})();
 }
