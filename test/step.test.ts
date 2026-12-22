@@ -97,6 +97,31 @@ describe("factory step", () => {
 		expect(out).toContain("factory feedback");
 	});
 
+	test("the human test asks to show the test plan and gives its destinations", () => {
+		const { ctx, home } = started();
+		moveTo(home, "human-test");
+		const out = step(ctx);
+		expect(out).toContain("Show them what step `test-plan` produced");
+		expect(out).toContain('`factory feedback "<text>" --goto build` for a bug');
+		expect(out).toContain("`--goto spec` for a change to the spec");
+	});
+
+	test("a feedback step offers its own destinations, not the default process's", () => {
+		const { root, home } = demoProject({
+			"w/process.yaml":
+				"steps:\n  - id: spec\n    agent: spec\n  - id: mockup\n    agent: builder\n  - id: look\n    human: feedback\n    goto: [mockup, spec]\n",
+		});
+		const ctx = { cwd: root, home };
+		start(ctx, "request", "feat/export-pdf", undefined, "./w");
+		moveTo(home, "look");
+		const out = step(ctx);
+		expect(out).toContain("Show them what step `mockup` produced");
+		expect(out).toContain('`factory feedback "<text>" --goto mockup`');
+		expect(out).toContain("`--goto spec` for a change to the spec");
+		expect(out).not.toContain("--goto build");
+		expect(out).not.toContain("test plan");
+	});
+
 	test("a script step runs through factory done", () => {
 		const { ctx, home } = started();
 		moveTo(home, "control");

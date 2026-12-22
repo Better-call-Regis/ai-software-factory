@@ -6,12 +6,13 @@ import type { Config } from "./config";
 import { taskEnv } from "./env";
 import { type HeaderValue, render } from "./output";
 import { isPrStep, modifiedRepos } from "./pr";
-import { findStep, type Step } from "./process";
+import { findStep, type Process, type Step } from "./process";
 import { pendingQuestions, questionSection } from "./questions";
 import { pendingReviewFile } from "./reports";
 import { loadReviews, reviewCommand, reviewRound } from "./reviews";
 import type { Task } from "./state";
 import type { Loaded } from "./task";
+import { skillsSection } from "./workflow-skills";
 
 const REPORT_TAIL = 80;
 
@@ -79,6 +80,10 @@ export function describeStep(
 	parts.push(`## Context\n\n${context.join("\n")}`);
 	if (note) parts.push(note);
 	if (step.type === "agent" || step.type === "reviews") {
+		const skills = skillsSection(loaded.workflow.dir);
+		if (skills) parts.push(skills);
+	}
+	if (step.type === "agent" || step.type === "reviews") {
 		parts.push(runSection(loaded, step));
 	}
 	if ((step.type === "agent" && !isPrStep(step)) || step.type === "reviews") {
@@ -88,7 +93,7 @@ export function describeStep(
 }
 
 function instructions(
-	{ home, task, config, workflow }: Loaded,
+	{ home, task, config, workflow, process }: Loaded,
 	step: Step,
 ): string[] {
 	switch (step.type) {
@@ -114,10 +119,7 @@ function instructions(
 				return [
 					'Waiting for the developer. Show them the previous step\'s deliverable, then pass on their answer: `factory approve` if they approve, `factory feedback "<text>"` otherwise.',
 				];
-			return [
-				'Waiting for the developer. Show them the test plan, then pass on their answer: `factory approve` if they approve, `factory feedback "<text>" --goto build` for a bug, `--goto spec` for a change to the spec.',
-				stackSection(task, config),
-			];
+			return [feedbackInstructions(process, step), stackSection(task, config)];
 		case "reviews": {
 			// The folder must exist for the agent to write its reports there.
 			mkdirSync(dirname(pendingReviewFile(home, config, task, "x")), {
@@ -168,12 +170,31 @@ function stackSection(task: Task, config: Config): string {
 	const stop =
 		"Stop it once the developer has answered, before running `factory approve` or `factory feedback`.";
 	if (!config.stack) {
-		return `## Local stack\n\nBefore showing the test plan, if the project runs locally, start it from the task's worktrees (never from the main repo), with the task's own database and on ports no other task uses, in the background. Give the developer the URLs. ${stop}`;
+		return `## Local stack\n\nIf the task has changed code and the project runs locally, first start it from the task's worktrees (never from the main repo), with the task's own database and on ports no other task uses, in the background. Give the developer the URLs. ${stop}`;
 	}
 	const vars = Object.entries(taskEnv(task))
 		.map(([k, v]) => `${k}=${shellQuote(v)}`)
 		.join(" ");
-	return `## Local stack\n\nBefore showing the test plan, start the task's local stack in the background (for example with the Bash tool's background mode):\n\n\`\`\`sh\ncd ${main} && ${vars} ${config.stack}\n\`\`\`\n\nWait until it is ready, then give the developer the URLs it prints. ${stop}`;
+	return `## Local stack\n\nIf the task has changed code, first start its local stack in the background (for example with the Bash tool's background mode):\n\n\`\`\`sh\ncd ${main} && ${vars} ${config.stack}\n\`\`\`\n\nWait until it is ready, then give the developer the URLs it prints. ${stop}`;
+}
+
+/** What to show at a feedback step, and where the developer can send the task back. */
+function feedbackInstructions(process: Process, step: Step): string {
+	const last = process.steps
+		.slice(0, process.steps.indexOf(step))
+		.findLast((s) => s.type === "agent");
+	const show = last
+		? `Show them what step \`${last.id}\` produced, then pass on`
+		: "Pass on";
+	const options = (step.goto ?? []).map((g, i) => {
+		const command = `${i === 0 ? 'factory feedback "<text>" ' : ""}--goto ${g}`;
+		return `\`${command}\` ${GOTO_HINT[g] ?? `to send it back to step ${g}`}`;
+	});
+	const feedback =
+		options.length > 0
+			? options.join(", ")
+			: '`factory feedback "<text>"` otherwise';
+	return `Waiting for the developer. ${show} their answer: \`factory approve\` if they approve, ${feedback}.`;
 }
 
 /** Feedback given at a step with a goto, with no destination yet: the agent picks it. */

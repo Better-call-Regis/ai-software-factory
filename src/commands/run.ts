@@ -37,6 +37,7 @@ import {
 	updateTask,
 } from "../state";
 import { type Ctx, type Loaded, load, resolveTask, TaskError } from "../task";
+import { installSkills, skillsFolder, skillsSection } from "../workflow-skills";
 import { done } from "./done";
 import { isRunning } from "./log";
 
@@ -84,6 +85,12 @@ export function run(
 ): string {
 	const env: Env = { ...process.env, ...options.env };
 	const loaded = resolveTask(ctx, branch);
+	const { progress } = loaded.task;
+	if (
+		progress.status === "active" &&
+		findStep(loaded.process, progress.step).type !== "human"
+	)
+		installSkills(loaded.workflow.dir, env);
 	const updates = updateAtFirstRun(loaded, env);
 	const out = runSteps(ctx, loaded, env, options.once ?? false);
 	if (updates.length === 0) return out;
@@ -103,7 +110,11 @@ function updateAtFirstRun(loaded: Loaded, env: Env): string[] {
 }
 
 /** Coding agents of the workflow's agent steps and agent reviews, each once. */
-function agentsUsed({ workflow, config, process }: Loaded): CodingAgent[] {
+export function agentsUsed({
+	workflow,
+	config,
+	process,
+}: Pick<Loaded, "workflow" | "config" | "process">): CodingAgent[] {
 	const used = process.steps.flatMap((step) => {
 		if (step.type === "agent") {
 			const file = workflow.agents[step.target];
@@ -222,6 +233,7 @@ function runAgentReviews(loaded: Loaded, step: Step, env: Env): string | null {
 	const { home, config, task, workflow } = loaded;
 	const round = reviewRound(task.history, step.id);
 	const self = selfCommand(env);
+	const skills = skillsSection(workflow.dir);
 	for (const review of loadReviews(workflow, step)) {
 		if (review.kind !== "agent") continue;
 		const report = pendingReviewFile(home, config, task, review.id);
@@ -241,7 +253,7 @@ Run \`${reviewCommand(review, round)}\` in the main worktree. Then write its rep
 
 - Request: ${task.request}
 ${worktrees}
-`;
+${skills ? `\n${skills}\n` : ""}`;
 		const failed = spawn(loaded, step.id, review.id, agent, model, prompt, env);
 		if (failed) return failed;
 		if (!reportExists(report))
@@ -265,7 +277,7 @@ function spawn(
 	prompt: string,
 	env: Env,
 ): string | null {
-	const { home, task, config } = loaded;
+	const { home, task, config, workflow } = loaded;
 	const dir = runsDir(home, task);
 	mkdirSync(dir, { recursive: true });
 	const n = readdirSync(dir).filter((f) => f.endsWith(".jsonl")).length + 1;
@@ -292,6 +304,7 @@ function spawn(
 			...task.worktrees.map((w) => w.path),
 			reportsDir(home, config, task),
 		].filter((d) => existsSync(d)),
+		read: skillsFolder(workflow.dir),
 		internal: [...taskGitDirs(task), join(home, "tasks")],
 	});
 	// Under another factory run's sandbox, that one already applies.

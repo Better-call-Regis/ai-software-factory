@@ -14,6 +14,7 @@
 		"includes": [
 			"**",
 			"!workflows/**/*.md",
+			"!workflows/**/skills-lock.json",
 			"!skill/**/*.md",
 			"!site/blog/**/*.md"
 		]

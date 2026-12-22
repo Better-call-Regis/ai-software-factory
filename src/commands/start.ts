@@ -17,6 +17,7 @@ import { createTask, deleteTask, type Task, type Worktree } from "../state";
 import { type Ctx, load, loadProcess, requireConfig, TaskError } from "../task";
 import { checkTitle } from "../title";
 import { resolveWorkflow } from "../workflow";
+import { installSkills } from "../workflow-skills";
 
 interface StackRepo {
 	repo: string;
@@ -77,6 +78,7 @@ export function start(
 		ctx.home,
 	);
 	const process = loadProcess(workflow);
+	installSkills(workflow.dir);
 
 	const taskDir = join(
 		ctx.home,
