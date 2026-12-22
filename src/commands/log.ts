@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { codingAgent, readableLog } from "../coding-agents";
 import { render } from "../output";
 import type { AgentRun, Task } from "../state";
@@ -32,6 +32,14 @@ export function latestRun(
 	return { run: r, running: isRunning(r), lines: readable.slice(-lines) };
 }
 
+/** Minutes since the subagent last wrote to its log: a long command, or a stall. */
+function silentFor(r: AgentRun): string {
+	const last = existsSync(r.log)
+		? statSync(r.log).mtimeMs
+		: Date.parse(r.started_at);
+	return `${Math.max(0, Math.floor((Date.now() - last) / 60_000))} min`;
+}
+
 /** `factory log`: where the subagent stands, for the orchestrator to tell the developer. */
 export function log(ctx: Ctx, branch?: string, lines = 40): string {
 	const { task } = resolveTask(ctx, branch);
@@ -52,6 +60,7 @@ export function log(ctx: Ctx, branch?: string, lines = 40): string {
 			coding_agent: r.coding_agent,
 			model: r.model,
 			running,
+			...(running ? { silent_for: silentFor(r) } : {}),
 			log: r.log,
 		},
 		`# Subagent ${r.agent} (${r.coding_agent}) ${running ? "at work" : "finished"}\n\nLast ${latest.lines.length} lines of its log:\n\n\`\`\`\n${latest.lines.join("\n")}\n\`\`\``,

@@ -6,6 +6,9 @@ import { step } from "../src/commands/step";
 import { wait } from "../src/commands/wait";
 import { j3 } from "./fixture-j3";
 
+/** Returns at once, answered or not. */
+const quick = { sleep: () => {}, now: () => 0, maxMs: 0 };
+
 describe("factory ask", () => {
 	test("records the question, waits for the answer, then prints it", () => {
 		const { ctx, task } = j3();
@@ -43,6 +46,45 @@ describe("factory ask", () => {
 		expect(task().questions?.length).toBe(1);
 	});
 
+	test("an answer given between two calls is delivered, not asked again", () => {
+		const { ctx, task } = j3();
+		ask(ctx, "PDF or CSV?", undefined, quick);
+		answer(ctx, "PDF only");
+		expect(task().questions?.[0]?.delivered_at).toBeUndefined();
+
+		const out = ask(ctx, "PDF or CSV?", undefined, quick);
+		expect(out).toContain("outcome: answered\n");
+		expect(out).toContain("question: 1\n");
+		expect(out).toContain("PDF only");
+		expect(task().questions?.length).toBe(1);
+		expect(task().questions?.[0]?.delivered_at).toBeDefined();
+		expect(step(ctx)).not.toContain("question: pending");
+	});
+
+	test("once delivered, the same text asks a new question", () => {
+		const { ctx, task } = j3();
+		ask(ctx, "PDF or CSV?", undefined, {
+			sleep: () => {
+				answer(ctx, "PDF only");
+			},
+		});
+		expect(task().questions?.[0]?.delivered_at).toBeDefined();
+		const out = ask(ctx, "PDF or CSV?", undefined, quick);
+		expect(out).toContain("outcome: timeout\n");
+		expect(task().questions?.map((q) => q.id)).toEqual([1, 2]);
+		expect(step(ctx)).toContain("question: pending\n");
+	});
+
+	test("an answer left undelivered at another step is not reused", () => {
+		const { ctx, task, moveTo } = j3();
+		ask(ctx, "PDF or CSV?", undefined, quick);
+		answer(ctx, "PDF only");
+		moveTo("build");
+		const out = ask(ctx, "PDF or CSV?", undefined, quick);
+		expect(out).toContain("outcome: timeout\n");
+		expect(task().questions?.length).toBe(2);
+	});
+
 	test("refuses an empty question", () => {
 		const { ctx } = j3();
 		expect(() => ask(ctx, "  ")).toThrow("give the question");
@@ -57,7 +99,6 @@ describe("factory answer", () => {
 
 	test("answers the oldest pending question, or the one given by id", () => {
 		const { ctx, task } = j3();
-		const quick = { sleep: () => {}, now: () => 0, maxMs: 0 };
 		ask(ctx, "first?", undefined, quick);
 		ask(ctx, "second?", undefined, quick);
 		answer(ctx, "two", 2);
@@ -95,6 +136,22 @@ describe("pending questions in the step and in wait", () => {
 		});
 		expect(out).toContain("question: pending\n");
 		expect(out).toContain("PDF or CSV?");
+	});
+
+	test("factory wait does not wake up when an answer is delivered", () => {
+		const { ctx } = j3();
+		ask(ctx, "PDF or CSV?", undefined, quick);
+		answer(ctx, "PDF only");
+		let now = 0;
+		const out = wait(ctx, undefined, {
+			sleep: () => {
+				if (now === 0) ask(ctx, "PDF or CSV?", undefined, quick);
+				now += 1000;
+			},
+			now: () => now,
+			maxMs: 3000,
+		});
+		expect(out).toContain("outcome: timeout\n");
 	});
 
 	test("through the CLI, ask blocks until the answer is recorded", async () => {
