@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { init } from "../src/commands/init";
 import { EMBEDDED_SKILLS } from "../src/embedded";
@@ -10,7 +11,7 @@ import {
 	detectSpecs,
 	initPrompt,
 } from "../src/init";
-import { installSkill } from "../src/skill";
+import { installSkill, skillFolders } from "../src/skill";
 import { demoProject, git, initRepo, tmp, writeTree } from "./helpers";
 
 describe("detections", () => {
@@ -124,6 +125,25 @@ describe("installSkill", () => {
 		);
 	});
 
+	test("installs them for Codex too, in .agents/skills", () => {
+		const claude = tmp();
+		installSkill(claude);
+		const file = join(claude, ".agents/skills/factory/SKILL.md");
+		expect(readFileSync(file, "utf8")).toBe(
+			EMBEDDED_SKILLS["factory/SKILL.md"],
+		);
+		rmSync(join(claude, ".agents"), { recursive: true });
+		expect(installSkill(claude)).toBe("updated");
+		expect(existsSync(file)).toBe(true);
+	});
+
+	test("the developer's own folders are ~/.claude/skills and ~/.agents/skills", () => {
+		expect(skillFolders(join(homedir(), ".claude"))).toEqual([
+			join(homedir(), ".claude/skills"),
+			join(homedir(), ".agents/skills"),
+		]);
+	});
+
 	test("an install that misses only some skills counts as updated", () => {
 		const claude = tmp();
 		installSkill(claude);
@@ -141,7 +161,7 @@ describe("factory --init", () => {
 		const claude = tmp();
 		const r = init(
 			{ cwd: root, home },
-			{ project: false, claudeDir: claude, insideClaude: true },
+			{ project: false, claudeDir: claude, insideAgent: true },
 		);
 		expect(r.mode).toBe("print");
 		expect(r.output).toStartWith(
@@ -155,7 +175,7 @@ describe("factory --init", () => {
 		const root = initRepo(join(tmp(), "neuf"));
 		const r = init(
 			{ cwd: root, home: tmp() },
-			{ project: true, claudeDir: tmp(), insideClaude: false },
+			{ project: true, claudeDir: tmp(), insideAgent: false },
 		);
 		expect(r.mode).toBe("spawn");
 		expect(r.output).toContain("`factory.yaml`");
@@ -166,7 +186,7 @@ describe("factory --init", () => {
 		expect(() =>
 			init(
 				{ cwd: tmp(), home: tmp() },
-				{ project: false, claudeDir: tmp(), insideClaude: true },
+				{ project: false, claudeDir: tmp(), insideAgent: true },
 			),
 		).toThrow(/run factory --init in the project's main repo/);
 	});

@@ -17,7 +17,7 @@ import {
 	runResult,
 } from "../coding-agents";
 import type { Config } from "../config";
-import { describeStep } from "../describe";
+import { describeStep, SUBAGENT_HEADING } from "../describe";
 import { taskEnv } from "../env";
 import { render } from "../output";
 import { isPrStep } from "../pr";
@@ -220,7 +220,8 @@ function runAgentStep(loaded: Loaded, step: Step, env: Env): string | null {
 	const self = selfCommand(env);
 	let stepText = describeStep(loaded)
 		.replace(/^---\n[\s\S]*?\n---\n/, "")
-		.replace(/\n*## How to run it\n\n[^\n]*\n?/, "\n");
+		.replace(/\n*## How to run it\n\n[^\n]*\n?/, "\n")
+		.replace(SUBAGENT_HEADING, "## Your instructions");
 	if (!pr)
 		stepText = stepText.replace(
 			/\n*## When you are done\n\nRun `factory done`\.\n?/,

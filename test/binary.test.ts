@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import pkg from "../package.json";
 import { binaryName, build, currentTarget, TARGETS } from "../scripts/build";
@@ -45,7 +45,8 @@ describe("compiled binary", () => {
 			FACTORY_CLAUDE_DIR: join(home, "claude"),
 			FACTORY_LATEST_VERSION: pkg.version,
 		};
-		delete env.CLAUDECODE;
+		for (const name of Object.keys(env))
+			if (/^(CLAUDECODE|OPENCODE|CODEX_)/.test(name)) delete env[name];
 		Object.assign(env, extra);
 		const proc = Bun.spawnSync([bin, ...args], { cwd, env });
 		return {
@@ -107,6 +108,17 @@ describe("compiled binary", () => {
 		} finally {
 			proc.kill();
 		}
+	});
+
+	test("where it cannot write, prints its version and Codex's sandbox message", () => {
+		const { root } = demoProject();
+		// A file, so no folder can be created under it.
+		const home = join(root, "package.json", "home");
+		writeFileSync(join(root, "package.json"), "{}");
+		expect(run(["--version"], root, home).out.trim()).toBe(pkg.version);
+		const r = run(["run"], root, home, { CODEX_SANDBOX: "seatbelt" });
+		expect(r.code).toBe(1);
+		expect(r.err).toStartWith("factory: factory run cannot work in Codex's");
 	});
 
 	test("installs the embedded skill", () => {

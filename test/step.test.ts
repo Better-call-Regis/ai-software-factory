@@ -47,7 +47,16 @@ describe("factory step", () => {
 		);
 		expect(out).toContain("## When you are done\n\nRun `factory done`.");
 		expect(out).toContain(
-			"## How to run it\n\nStart `factory run` in the background: it runs this step headless with claude-code (model opus)",
+			"## How to run it\n\nStart `factory run` now, in the background, before you ask the developer anything, then `factory wait`, which returns when the subagent asks a question. `factory run` runs this step headless with claude-code (model opus)",
+		);
+		expect(out).toContain(
+			"Do not carry it out yourself, unless `factory run` cannot start the coding agent",
+		);
+		// The orchestrator reads what to do before the subagent's instructions.
+		expect(out.indexOf("## How to run it")).toBeLessThan(
+			out.indexOf(
+				"## The subagent's instructions\n\nFor the subagent only: it does this work and asks the developer its own questions.\n\nRole:",
+			),
 		);
 	});
 

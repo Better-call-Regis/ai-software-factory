@@ -17,7 +17,7 @@
 You need:
 
 - macOS or Linux, and git;
-- a coding agent to talk to: [Claude Code](https://claude.com/claude-code) or [OpenCode](https://opencode.ai). [Codex](https://developers.openai.com/codex) can run the steps, but cannot start a task yet;
+- a coding agent: [Claude Code](https://claude.com/claude-code), [OpenCode](https://opencode.ai) or [Codex](https://developers.openai.com/codex);
 - the [GitHub CLI](https://cli.github.com), signed in (`gh auth login`), to open the pull requests.
 
 Then run this command. It needs no admin rights:
@@ -45,7 +45,7 @@ The first time, your agent sets up the project for you: it looks at your repos, 
 
 Closed your agent in the middle? Open it again and ask it to resume the factory task.
 
-If your agent does not know the `/factory` command, ask in plain words: "use the factory skill to add a PDF export".
+In Codex, type `$factory` instead of `/factory`, and let it run `factory` commands outside its sandbox when it asks. In OpenCode, you can also ask in plain words: "use the factory skill to add a PDF export".
 
 ## Workflows
 

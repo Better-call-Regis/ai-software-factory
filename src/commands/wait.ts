@@ -22,7 +22,7 @@ const snapshot = (t: Task) =>
 /**
  * Waits until the task moves (the developer answered in factory ui, anyone ran
  * approve, feedback or done, or a subagent asked a question), then returns the
- * step to do now, like `factory step`.
+ * step to do now, like `factory step`. A question already pending returns at once.
  * Claude runs it in the background at a human step, so it resumes by itself.
  */
 export function wait(ctx: Ctx, branch?: string, options: WaitOptions = {}) {
@@ -32,6 +32,8 @@ export function wait(ctx: Ctx, branch?: string, options: WaitOptions = {}) {
 	const maxMs = options.maxMs ?? 6 * 60 * 60 * 1000;
 
 	const { task, home } = resolveTask(ctx, branch);
+	// Asked before the wait began: nothing would wake it up.
+	if (pendingQuestions(task).length > 0) return describeStep(load(task, home));
 	const before = snapshot(task);
 	const start = now();
 	while (now() - start < maxMs) {
@@ -57,6 +59,6 @@ export function wait(ctx: Ctx, branch?: string, options: WaitOptions = {}) {
 			step: task.progress.step,
 			outcome: "timeout",
 		},
-		"# Still waiting\n\nThe developer has not answered yet. Ask them in Claude Code, or run `factory wait` again in the background.",
+		"# Still waiting\n\nThe developer has not answered yet. Ask them in this session, or run `factory wait` again in the background.",
 	);
 }

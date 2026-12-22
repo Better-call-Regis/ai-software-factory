@@ -73,6 +73,9 @@ describe("factory update", () => {
 		expect(calls.download).toEqual([]);
 		expect(out).toContain("cli: up to date");
 		expect(out).toContain("skills: installed");
+		expect(out).toContain(
+			`in ${join(claude, "skills")} and ${join(claude, ".agents/skills")}`,
+		);
 		for (const [rel, content] of Object.entries(EMBEDDED_SKILLS)) {
 			expect(readFileSync(join(claude, "skills", rel), "utf8")).toBe(content);
 		}

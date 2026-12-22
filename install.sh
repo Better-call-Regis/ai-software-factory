@@ -46,4 +46,4 @@ case ":$PATH:" in
 *":$BIN:"*) ;;
 *) echo "Add $BIN to your PATH, for example: echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.zshrc" ;;
 esac
-echo "Next: run factory --init in your project's main repo."
+echo "Next: open your coding agent in your project and type: /factory \"<your request>\" (\$factory in Codex)."

@@ -79,6 +79,7 @@ describe("factory run", () => {
 		expect(prompt).toContain("factory ask");
 		expect(prompt).not.toContain("Run `factory done`.");
 		expect(prompt).not.toContain("## How to run it");
+		expect(prompt).toContain("# Step: spec\n\n## Your instructions\n\nRole:");
 
 		expect(out).toContain("step: spec-validation\n");
 		expect(out).toContain("last_step: spec\n");
@@ -105,6 +106,23 @@ describe("factory run", () => {
 			args.indexOf("--add-dir"),
 		);
 		expect(args.at(-2)).toContain("If a permission check blocks an action");
+	});
+
+	test("Codex may write in the worktree's own git folder: a commit locks its index there", () => {
+		const { ctx, worktree } = j3({ config: "run:\n  coding_agent: codex\n" });
+		const fake = fakeAgent();
+		run(ctx, undefined, {
+			env: env(fake.bin),
+			once: true,
+		});
+		const args = fake.call(0).args;
+		const added = args.filter((_, i) => args[i - 1] === "--add-dir");
+		const own = readFileSync(join(worktree, ".git"), "utf8")
+			.replace("gitdir: ", "")
+			.trim();
+		expect(own).toContain("/.git/worktrees/");
+		expect(added).toContain(realpathSync(own));
+		expect(added).toContain(realpathSync(join(own, "../..")));
 	});
 
 	test("a review subagent can also write in the reports folder", () => {

@@ -44,7 +44,7 @@ describe("install.sh", () => {
 			"https://github.com/Better-call-Regis/ai-software-factory/releases/latest/download/factory-linux-x64",
 		);
 		expect(calls).toContain("factory update --app");
-		expect(proc.stdout.toString()).toContain("factory --init");
+		expect(proc.stdout.toString()).toContain('/factory "<your request>"');
 	});
 
 	test("maps Apple Silicon to darwin-arm64", () => {

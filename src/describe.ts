@@ -55,9 +55,13 @@ export function describeStep(
 		return render(header, blockedSummary(loaded));
 
 	const question = questionSection(task);
+	const delegated = step.type === "agent" || step.type === "reviews";
 	const parts = [
 		`# Step: ${step.id}`,
 		...(question ? [question] : []),
+		// First, so that the orchestrator does not take the instructions for its own.
+		...(delegated ? [runSection(loaded, step)] : []),
+		...(step.type === "agent" ? [SUBAGENT_HEADING] : []),
 		...instructions(loaded, step),
 	];
 	if (task.feedback) {
@@ -79,12 +83,9 @@ export function describeStep(
 	];
 	parts.push(`## Context\n\n${context.join("\n")}`);
 	if (note) parts.push(note);
-	if (step.type === "agent" || step.type === "reviews") {
+	if (delegated) {
 		const skills = skillsSection(loaded.workflow.dir);
 		if (skills) parts.push(skills);
-	}
-	if (step.type === "agent" || step.type === "reviews") {
-		parts.push(runSection(loaded, step));
 	}
 	if ((step.type === "agent" && !isPrStep(step)) || step.type === "reviews") {
 		parts.push("## When you are done\n\nRun `factory done`.");
@@ -137,6 +138,10 @@ function instructions(
 }
 
 /** How the orchestrator hands the step to `factory run`. */
+/** Heads an agent's prompt: the orchestrator must not follow it. factory run replaces it for the subagent. */
+export const SUBAGENT_HEADING =
+	"## The subagent's instructions\n\nFor the subagent only: it does this work and asks the developer its own questions.";
+
 function runSection({ config, workflow }: Loaded, step: Step): string {
 	let who = "the coding agent of each review";
 	if (step.type === "agent") {
@@ -155,7 +160,7 @@ function runSection({ config, workflow }: Loaded, step: Step): string {
 			}
 		}
 	}
-	return `## How to run it\n\nStart \`factory run\` in the background: it runs this step headless with ${who}, then the steps after it, until the developer is needed. Or carry it out yourself, then run \`factory done\`.`;
+	return `## How to run it\n\nStart \`factory run\` now, in the background, before you ask the developer anything, then \`factory wait\`, which returns when the subagent asks a question. \`factory run\` runs this step headless with ${who}, then the steps after it, until the developer is needed. Do not carry it out yourself, unless \`factory run\` cannot start the coding agent: then run \`factory done\` once it is done.`;
 }
 
 function shellQuote(value: string): string {

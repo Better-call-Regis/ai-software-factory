@@ -5,7 +5,7 @@ import { type Ask, type FoundWorkflow, findWorkflow } from "../find-workflow";
 import { render } from "../output";
 import { type Ctx, loadProcess, requireConfig } from "../task";
 import { validateWorkflow } from "../validate-workflow";
-import { DEFAULT_WORKFLOW_DIR, resolveWorkflow } from "../workflow";
+import { defaultDir, resolveWorkflow } from "../workflow";
 import { agentsUsed } from "./run";
 
 /**
@@ -26,7 +26,7 @@ export function workflow(
 	const configRel = relative(config.root, config.file);
 	if (makeDefault) setWorkflowInConfig(config.file, ref);
 	const files = listFiles(dir).map((f) =>
-		existsSync(join(DEFAULT_WORKFLOW_DIR, f)) && dir !== DEFAULT_WORKFLOW_DIR
+		existsSync(join(defaultDir(), f)) && dir !== defaultDir()
 			? `- ${f} (replaces the default workflow's)`
 			: `- ${f}`,
 	);
@@ -43,7 +43,7 @@ export function workflow(
 		},
 		[
 			`# Workflow ${basename(dir)} ready`,
-			`Run a task with it: \`/factory workflow ${ref} "<request>"\` in Claude Code.`,
+			`Run a task with it: \`/factory workflow ${ref} "<request>"\` in your coding agent (\`$factory\` in Codex).`,
 			selection,
 			`## Workflow files\n\n${files.join("\n")}`,
 			`## Requirements\n\n${requirements(found, config, ctx.home).join("\n")}`,

@@ -22,7 +22,9 @@ function run(
 		FACTORY_LATEST_VERSION: pkg.version,
 		...extra,
 	};
-	if (!("CLAUDECODE" in extra)) delete env.CLAUDECODE;
+	for (const name of Object.keys(env))
+		if (/^(CLAUDECODE|OPENCODE|CODEX_)/.test(name) && !(name in extra))
+			delete env[name];
 	const proc = Bun.spawnSync(["bun", CLI, ...args], { cwd, env });
 	return {
 		code: proc.exitCode,
@@ -349,6 +351,44 @@ describe("factory --init", () => {
 		).toBeGreaterThan(0);
 	});
 
+	test("inside Codex or OpenCode, returns the init prompt too", () => {
+		const agents: Record<string, string>[] = [
+			{ CODEX_THREAD_ID: "019f" },
+			{ OPENCODE: "1" },
+		];
+		for (const agent of agents) {
+			const { root, home } = demoProject();
+			const r = run(["--init"], root, home, agent);
+			expect(r.code).toBe(0);
+			expect(r.out).toContain("type: init\n");
+		}
+	});
+
+	test("in Codex's sandbox, a command that needs more asks to run outside it", () => {
+		const { root, home } = demoProject();
+		const sandbox = { CODEX_SANDBOX: "seatbelt" };
+		const r = run(["run", "--branch", "feat/x"], root, home, sandbox);
+		expect(r.code).toBe(1);
+		expect(r.err).toContain("Codex's sandbox");
+		expect(r.err).toContain("factory run");
+		expect(run(["status"], root, home, sandbox).code).toBe(0);
+	});
+
+	test("factory ask is for subagents: the orchestrator is sent to factory run", () => {
+		const { root, home } = demoProject();
+		const r = run(["ask", "Which colour?"], root, home, {
+			CODEX_THREAD_ID: "019f",
+		});
+		expect(r.code).toBe(1);
+		expect(r.err).toContain("factory ask is for the subagents");
+		expect(r.err).toContain("`factory run`");
+		const headless = run(["ask", "Which colour?"], root, home, {
+			CODEX_THREAD_ID: "019f",
+			FACTORY_HEADLESS: "1",
+		});
+		expect(headless.err).not.toContain("is for the subagents");
+	});
+
 	test("from a terminal, opens a Claude Code session with the prompt", () => {
 		const { root, home } = demoProject();
 		const claude = fakeClaude();
@@ -392,13 +432,15 @@ describe("factory --init", () => {
 		expect(run([], root, home).out).toContain("Usage");
 	});
 
-	test("a missing Claude Code binary gives a readable error", () => {
+	test("a missing coding agent binary gives a readable error", () => {
 		const { root, home } = demoProject();
 		const r = run(["--init"], root, home, {
 			FACTORY_CLAUDE_BIN: "/absent/claude",
 		});
 		expect(r.code).toBe(1);
-		expect(r.err).toContain("cannot start Claude Code (/absent/claude)");
+		expect(r.err).toContain(
+			"cannot start the coding agent /absent/claude (FACTORY_CLAUDE_BIN",
+		);
 	});
 });
 

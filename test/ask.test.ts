@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { answer } from "../src/commands/answer";
 import { ask } from "../src/commands/ask";
+import { log } from "../src/commands/log";
 import { step } from "../src/commands/step";
 import { wait } from "../src/commands/wait";
 import { j3 } from "./fixture-j3";
@@ -138,6 +139,30 @@ describe("pending questions in the step and in wait", () => {
 		expect(out).toContain("PDF or CSV?");
 	});
 
+	test("factory wait returns at once when a question was already pending", () => {
+		const { ctx } = j3();
+		ask(ctx, "PDF or CSV?", undefined, quick);
+		let sleeps = 0;
+		const out = wait(ctx, undefined, {
+			sleep: () => {
+				sleeps++;
+			},
+			now: () => sleeps,
+			maxMs: 3,
+		});
+		expect(sleeps).toBe(0);
+		expect(out).toContain("question: pending\n");
+		expect(out).toContain("PDF or CSV?");
+	});
+
+	test("factory log shows the pending question", () => {
+		const { ctx } = j3();
+		ask(ctx, "PDF or CSV?", undefined, quick);
+		const out = log(ctx);
+		expect(out).toContain("question: pending\n");
+		expect(out).toContain('factory answer "<answer>"');
+	});
+
 	test("factory wait does not wake up when an answer is delivered", () => {
 		const { ctx } = j3();
 		ask(ctx, "PDF or CSV?", undefined, quick);
@@ -162,6 +187,7 @@ describe("pending questions in the step and in wait", () => {
 				cwd: root,
 				env: {
 					...process.env,
+					FACTORY_HEADLESS: "1",
 					FACTORY_HOME: home,
 					FACTORY_CLAUDE_DIR: join(home, "claude"),
 					FACTORY_LATEST_VERSION: "0.0.0",
