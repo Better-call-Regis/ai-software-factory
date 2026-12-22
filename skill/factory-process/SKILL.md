@@ -5,7 +5,7 @@ description: Builds or changes a factory process with the developer, one step at
 
 # Build a factory process
 
-You build a workflow with the developer: a folder holding `process.yaml`, and when needed `reviews.yaml`, `agents/<name>.md` and `skills-lock.json`. At the end, `factory add-workflow` checks it, and with `--default` selects it for the project.
+You build a workflow with the developer: a folder holding `process.yaml`, and when needed `reviews.yaml`, `agents/<name>.md` and `skills-lock.json`. At the end, `factory workflow` checks it, and with `--default` selects it for the project.
 
 ## Rules
 
@@ -114,14 +114,14 @@ When an agent or a review needs a public skill, the workflow carries it, so nobo
 npx -y skills add <owner>/<repo> --skill <name> --agent codex -y
 ```
 
-It writes `skills-lock.json`, which pins the skill to a commit, and puts the skill in `.agents/skills/` (`--agent codex` picks that folder; every coding agent can use it). Commit `skills-lock.json` and add `.agents/` to the folder's `.gitignore`: `factory add-workflow`, `factory start` and `factory run` install the skills in the workflow's folder, and each step gives the subagent their path. In the agent or the review, name the skill: "Use the <name> skill to…".
+It writes `skills-lock.json`, which pins the skill to a commit, and puts the skill in `.agents/skills/` (`--agent codex` picks that folder; every coding agent can use it). Commit `skills-lock.json` and add `.agents/` to the folder's `.gitignore`: `factory workflow`, `factory start` and `factory run` install the skills in the workflow's folder, and each step gives the subagent their path. In the agent or the review, name the skill: "Use the <name> skill to…".
 
 ## 3. Finish
 
 1. Ask the developer whether this workflow becomes the project's workflow, used by every task, or stays one they pick per task with `/factory workflow <name> "<request>"`.
 2. If it becomes the project's workflow, run `factory status`. If the project has open tasks, tell the developer that they move to the new process at their next command: a task whose current step no longer exists stops. Ask whether to select the workflow now or once those tasks are done.
-3. Run `factory add-workflow <folder>`, with `--default` to make it the project's workflow. It checks every file of the workflow; with `--default` it also selects it in `.factory/config.yaml`. If it fails, fix the file it names and run it again.
-4. With `--default`, run `factory graph` with no argument: its header now gives the new workflow. Show the drawing. Otherwise, tell the developer the command that runs a task with it, as `factory add-workflow` gives it.
+3. Run `factory workflow <folder>` (with its path, such as `./workflows/<name>`), with `--default` to make it the project's workflow. It checks every file of the workflow; with `--default` it also selects it in `.factory/config.yaml`. If it fails, fix the file it names and run it again.
+4. With `--default`, run `factory graph` with no argument: its header now gives the new workflow. Show the drawing. Otherwise, tell the developer the command that runs a task with it, as `factory workflow` gives it: a folder in `workflows/` answers to its name.
 5. Tell the developer to commit the workflow folder, and `.factory/config.yaml` when it changed, so the team works with the same process.
 
 ## 4. Publish to the workflow marketplace
@@ -130,9 +130,9 @@ When the developer asks to publish or share their workflow (for example `/factor
 
 1. **Which workflow.** Run `factory graph` with no argument: its header gives the project's `workflow` and `process` file. Ask whether to publish that one or another folder. The default workflow is already listed: there is nothing to publish if the project uses it.
 2. **Check it.** Run `factory graph <folder>/process.yaml` and show the drawing. Read every file of the workflow (`process.yaml`, `reviews.yaml`, `agents/*.md`, `skills-lock.json`) and list for the developer anything that should not be public: names of customers, people or internal systems, hostnames, paths of their machine, secrets. Fix them only with the developer's agreement.
-3. **Where.** Run `gh auth status`; if the GitHub CLI is missing or not signed in, tell the developer to install it or run `gh auth login`, and stop. Ask for the owner (their account or an organization) and the repo name; propose `factory-workflow-<name>`. If the workflow already lives in a git repo of its own, publish that repo instead of creating one.
+3. **Where.** Run `gh auth status`; if the GitHub CLI is missing or not signed in, tell the developer to install it or run `gh auth login`, and stop. Ask for the owner (their account or an organization) and the repo name; propose `factory-workflow-<name>`, which lets anyone run it with `/factory workflow <name>`. Run `gh search repos --topic software-factory-workflow` first: if another repo already has that name, propose a different one, since factory cannot tell them apart by name. If the workflow already lives in a git repo of its own, publish that repo instead of creating one.
 4. **Prepare the repo.** In a new folder outside the project, put the workflow's files at the root, as they are, without `.agents/`. Add:
-   - `README.md`: what the workflow does and for whom, in two or three sentences; the drawing of `factory graph process.yaml` in a code block; how to add it: `factory add-workflow https://github.com/<owner>/<name>.git`.
+   - `README.md`: what the workflow does and for whom, in two or three sentences; the drawing of `factory graph process.yaml` in a code block; how to use it: `/factory workflow <name without the factory-workflow- prefix> "<request>"` in Claude Code, which downloads it.
    - `LICENSE`: ask which licence; propose Apache-2.0.
    Show the developer the list of files and the README.
 5. **Ask before going public.** Say that the repo will be public and that anyone can read it, then ask for a clear yes. Without it, stop and leave the folder where it is.

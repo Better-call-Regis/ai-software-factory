@@ -148,7 +148,7 @@ describe("factory", () => {
 		expect(d.out).toContain("last_step: build\n");
 	});
 
-	test("start --workflow runs the task with that installed workflow, and every later step follows it", () => {
+	test("workflow with a request runs the task with that installed workflow, and every later step follows it", () => {
 		const { root, home } = demoProject();
 		writeTree(home, {
 			"workflows/audit-by-someone/process.yaml":
@@ -157,12 +157,11 @@ describe("factory", () => {
 		});
 		const s = run(
 			[
-				"start",
+				"workflow",
+				"audit-by-someone",
 				"audit the API",
 				"--branch",
 				"audit/api",
-				"--workflow",
-				"audit-by-someone",
 			],
 			root,
 			home,
@@ -175,18 +174,18 @@ describe("factory", () => {
 		expect(st.out).toContain("| audit/api | audit-by-someone | report |");
 	});
 
-	test("start --workflow with an unknown name lists the installed workflows, exit code 1", () => {
+	test("workflow with an unknown name lists the installed workflows, exit code 1", () => {
 		const { root, home } = demoProject();
 		writeTree(home, { "workflows/team/process.yaml": "steps: []\n" });
 		const r = run(
-			["start", "request", "--branch", "feat/x", "--workflow", "audit"],
+			["workflow", "audit", "request", "--branch", "feat/x"],
 			root,
 			home,
 		);
 		expect(r.code).toBe(1);
-		expect(r.err).toContain(
-			`workflow not found: audit (looked in ${join(home, "workflows")}). Installed: team.`,
-		);
+		expect(r.err).toContain("workflow not found: audit ");
+		expect(r.err).toContain(join(home, "workflows"));
+		expect(r.err).toContain("Installed: team.");
 	});
 
 	test("start keeps the --title", () => {
@@ -255,28 +254,28 @@ describe("factory", () => {
 	});
 });
 
-describe("factory add-workflow", () => {
+describe("factory workflow", () => {
 	test("adds a local workflow from the terminal", () => {
 		const { root, home } = demoProject({
 			"p/agents/builder.md": "---\nname: builder\nrole: Builds\n---\nx\n",
 		});
-		const r = run(["add-workflow", "p"], root, home);
+		const r = run(["workflow", "./p"], root, home);
 		expect(r.err).toBe("");
-		expect(r.out).toContain("# Workflow p added");
+		expect(r.out).toContain("# Workflow p ready");
 	});
 
-	test("add-workflow --default makes it the project's workflow", () => {
+	test("--default makes it the project's workflow", () => {
 		const { root, home } = demoProject({
 			"p/agents/builder.md": "---\nname: builder\nrole: Builds\n---\nx\n",
 		});
-		const r = run(["add-workflow", "p", "--default"], root, home);
+		const r = run(["workflow", "./p", "--default"], root, home);
 		expect(r.err).toBe("");
 		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
 			"workflow: ./p\n",
 		);
 	});
 
-	test("add-preset, the old name of add-workflow, is unknown", () => {
+	test("an unknown command gives the usage", () => {
 		const { root, home } = demoProject();
 		const r = run(["add-preset", "p"], root, home);
 		expect(r.code).toBe(2);
@@ -285,9 +284,46 @@ describe("factory add-workflow", () => {
 
 	test("without a folder, gives the usage", () => {
 		const { root, home } = demoProject();
-		const r = run(["add-workflow"], root, home);
+		const r = run(["workflow"], root, home);
 		expect(r.code).toBe(1);
-		expect(r.err).toContain("factory add-workflow <folder or git URL>");
+		expect(r.err).toContain("factory workflow <name, folder or git URL>");
+	});
+
+	test("with a request, starts a task with that workflow", () => {
+		const { root, home } = demoProject({
+			"workflows/web/process.yaml": "steps:\n  - id: draw\n    agent: spec\n",
+		});
+		const r = run(
+			["workflow", "web", "a page", "--branch", "feat/x", "--title", "Page"],
+			root,
+			home,
+		);
+		expect(r.err).toBe("");
+		expect(r.out).toContain("step: draw\n");
+		expect(readTask(home, "demo", "feat/x")).toMatchObject({
+			request: "a page",
+			title: "Page",
+			workflow_ref: "./workflows/web",
+		});
+	});
+
+	test("--default does not go with a request", () => {
+		const { root, home } = demoProject();
+		const r = run(["workflow", "web", "a page", "--default"], root, home);
+		expect(r.code).toBe(1);
+		expect(r.err).toContain("--default");
+	});
+
+	test("the old ways point to factory workflow", () => {
+		const { root, home } = demoProject();
+		for (const old of [
+			["add-workflow", "./p"],
+			["start", "x", "--branch", "feat/x", "--workflow", "web"],
+		]) {
+			const r = run(old, root, home);
+			expect(r.code).toBe(1);
+			expect(r.err).toContain("factory workflow <name, folder or git URL>");
+		}
 	});
 });
 
@@ -344,10 +380,10 @@ describe("factory --init", () => {
 		);
 	});
 
-	test("add-workflow without a config starts the init too", () => {
+	test("workflow without a config starts the init too", () => {
 		const root = join(tmp(), "neuf");
 		require("./helpers").initRepo(root);
-		const r = run(["add-workflow", "p"], root, tmp(), { CLAUDECODE: "1" });
+		const r = run(["workflow", "./p"], root, tmp(), { CLAUDECODE: "1" });
 		expect(r.out).toContain("reason: no factory config found\n");
 	});
 

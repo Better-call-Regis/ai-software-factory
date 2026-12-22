@@ -6,6 +6,20 @@ export function tmp(prefix = "factory-test-"): string {
 	return mkdtempSync(join(tmpdir(), prefix));
 }
 
+/** The marketplace's answer as a local file: no test calls GitHub. Repos are owner/name → clone URL. */
+export function marketplace(repos: Record<string, string>): string {
+	const file = join(tmp("factory-market-"), "search.json");
+	const items = Object.entries(repos).map(([full_name, clone_url]) => ({
+		full_name,
+		name: full_name.split("/")[1],
+		clone_url,
+		archived: false,
+	}));
+	writeFileSync(file, JSON.stringify({ items }));
+	return `file://${file}`;
+}
+process.env.FACTORY_MARKETPLACE_URL ??= marketplace({});
+
 /** Writes a file tree: { "a/b.txt": "content" }. */
 export function writeTree(root: string, files: Record<string, string>): void {
 	for (const [rel, content] of Object.entries(files)) {

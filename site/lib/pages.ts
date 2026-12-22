@@ -258,7 +258,7 @@ ${arrow("how", "how it works")}
 		text: "The workflow is the list of steps the factory follows, and where it stops for you.",
 		list: [
 			"A default workflow comes built in: spec, plan, tests, build, checks, reviews, your test, PR.",
-			'Install one from the <a href="marketplace/">workflow marketplace</a>, in one command.',
+			'Or name one from the <a href="marketplace/">workflow marketplace</a>: the factory downloads it and starts.',
 			'Or create your own with <span class="m sm">/factory-process</span>: Claude asks you questions and draws the workflow as you go.',
 		],
 		stage: term(
@@ -266,9 +266,9 @@ ${arrow("how", "how it works")}
 			tl('<span class="bang">!</span> factory --init') +
 				tl("  ⎿ the default workflow, ready", "dim") +
 				tl(
-					'<span class="bang">!</span> factory add-workflow https://github.com/acme/workflow.git',
+					'<span class="bang">&gt;</span> /factory workflow web "add a pricing page"',
 				) +
-				tl("  ⎿ a workflow from the marketplace, installed", "dim"),
+				tl("  ⎿ downloaded from the marketplace, task started", "dim"),
 			"/factory-process",
 		),
 	});
@@ -314,7 +314,7 @@ function utc(date: Date): string {
 export function marketplacePage(entries: WorkflowEntry[], now: Date): string {
 	const hero = `<section class="hero wrap market-hero">
 <div class="hero-text"><h1 class="m">Workflow marketplace</h1>
-<p class="lead">Workflows shared on GitHub by teams who use factory. Pick one, add it to your project in one command, or start from it to write yours.</p></div>
+<p class="lead">Workflows shared on GitHub by teams who use factory. Pick one and run it by its name, there is nothing to install, or start from it to write yours.</p></div>
 <div class="facts"><span><b class="m count">${entries.length}</b> workflows</span>
 <span>Found on GitHub by the topic <span class="m accent">software-factory-workflow</span></span>
 <span>Refreshed twice a day · last refresh ${utc(now)}</span></div>
@@ -392,8 +392,7 @@ ${cards}
 
 	return layout({
 		title: "Workflow marketplace · factory",
-		description:
-			"Workflows for factory shared on GitHub: add one to your project in one command.",
+		description: "Workflows for factory shared on GitHub: run one by its name.",
 		root: "../",
 		current: "marketplace",
 		hero,

@@ -1,10 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { processGraph } from "../../src/graph";
+import { TOPIC, workflowTitle } from "../../src/marketplace";
 import { type Process, parseProcess } from "../../src/process";
-
-/** The GitHub topic that lists a repo on the marketplace. */
-export const TOPIC = "software-factory-workflow";
 
 /** One workflow of the marketplace. Every text comes from its repo: escape it. */
 export interface WorkflowEntry {
@@ -22,7 +20,7 @@ export interface WorkflowEntry {
 	types: Process["steps"][number]["type"][];
 	files: string[];
 	readme: string;
-	/** The command that adds it; null for the default workflow, built in. */
+	/** The command that gets it; null for the default workflow, built in. */
 	command: string | null;
 }
 
@@ -30,12 +28,6 @@ export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 const API = "https://api.github.com";
 const FILES = ["process.yaml", "reviews.yaml", "agents"];
-
-/** The repo name without the factory prefixes: factory-workflow-x and factory-x give x. */
-export function workflowTitle(name: string): string {
-	if (name === "factory-workflow") return name;
-	return name.replace(/^factory-(workflow-)?(?=.)/, "");
-}
 
 /** The first paragraph of a README, as plain text, at most 300 characters. */
 export function readmeExcerpt(markdown: string): string {
@@ -156,6 +148,14 @@ export async function findWorkflows(
 		if (found.length < 100) break;
 	}
 
+	const titles = items
+		.filter((i) => !i.archived)
+		.map((i) => workflowTitle(i.name).toLowerCase());
+	// The name is enough unless another repo, or the built-in workflow, has it too.
+	const unique = (item: SearchItem) => {
+		const title = workflowTitle(item.name).toLowerCase();
+		return title !== "default" && titles.filter((t) => t === title).length < 2;
+	};
 	const entries: WorkflowEntry[] = [];
 	const skipped: { repo: string; reason: string }[] = [];
 	for (const item of items) {
@@ -198,7 +198,7 @@ export async function findWorkflows(
 				updated: item.pushed_at,
 				files,
 				readme: excerpt || item.description || "",
-				command: `factory add-workflow ${item.clone_url}`,
+				command: `factory workflow ${unique(item) ? workflowTitle(item.name) : item.clone_url}`,
 			}),
 		);
 	}

@@ -47,7 +47,7 @@ describe("resolveWorkflow", () => {
 		expect(workflow.process).toBe(join(DEFAULT_WORKFLOW_DIR, "process.yaml"));
 	});
 
-	test("a plain name means a workflow added with add-workflow", () => {
+	test("a plain name means an installed workflow", () => {
 		writeTree(home, { "workflows/team/process.yaml": "steps: []\n" });
 		const workflow = resolveWorkflow("team", "/project", home);
 		expect(workflow.process).toBe(join(home, "workflows/team/process.yaml"));
@@ -75,7 +75,7 @@ describe("resolveWorkflow", () => {
 
 	test("a missing name with nothing installed says so", () => {
 		expect(() => resolveWorkflow("absent", "/project", tmp())).toThrow(
-			/Installed: none\. Add one with factory add-workflow/,
+			/Installed: none\. Run factory workflow absent/,
 		);
 	});
 

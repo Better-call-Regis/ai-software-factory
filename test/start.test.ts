@@ -136,7 +136,7 @@ describe("factory start", () => {
 			expect(() =>
 				start({ cwd: root, home }, "request", "feat/a", undefined, "nope"),
 			).toThrow(
-				`workflow not found: nope (looked in ${join(home, "workflows")}). Installed: audit-by-someone, team.`,
+				/workflow not found: nope [\s\S]*Installed: audit-by-someone, team\./,
 			);
 			expect(readTask(home, "demo", "feat/a")).toBeNull();
 			expect(git(root, "branch", "--list", "feat/a")).toBe("");

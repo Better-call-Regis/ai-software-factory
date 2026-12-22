@@ -26,7 +26,7 @@ const entry = (over: Partial<WorkflowEntry> = {}): WorkflowEntry => ({
 	files: ["process.yaml"],
 	readme: "Two more reviews.",
 	command:
-		"factory add-workflow https://github.com/team-a/factory-workflow-strict-review.git",
+		"factory workflow https://github.com/team-a/factory-workflow-strict-review.git",
 	...over,
 });
 
@@ -303,7 +303,7 @@ describe("marketplacePage", () => {
 		expect(html).toContain('<b class="m count">2</b> workflows');
 		expect(html).toContain("18 Dec 2026, 06:00 UTC");
 		expect(html.match(/<article class="card"/g)).toHaveLength(2);
-		expect(html).toContain("factory add-workflow https://github.com/team-a/");
+		expect(html).toContain("factory workflow https://github.com/team-a/");
 		expect(html).toContain("2 steps");
 		expect(html).toContain(
 			"/factory-process publish my workflow to the marketplace",

@@ -2,10 +2,9 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import pkg from "../package.json";
-import { addWorkflow } from "./commands/add-workflow";
 import { answer } from "./commands/answer";
 import { approve } from "./commands/approve";
-import { ask } from "./commands/ask";
+import { ask as askDeveloper } from "./commands/ask";
 import { done } from "./commands/done";
 import { feedback } from "./commands/feedback";
 import { graph } from "./commands/graph";
@@ -18,8 +17,10 @@ import { status } from "./commands/status";
 import { step } from "./commands/step";
 import { realUpdateDeps, update } from "./commands/update";
 import { wait } from "./commands/wait";
+import { workflow } from "./commands/workflow";
 import { loadConfig } from "./config";
 import { installedApp } from "./desktop-app";
+import type { Ask } from "./find-workflow";
 import { render } from "./output";
 import { claudeDir } from "./skill";
 import { factoryHome, listTasks } from "./state";
@@ -34,10 +35,12 @@ import {
 
 const USAGE = `Usage:
   factory --init [--project]                     sets up the project (runs by itself when no config is found)
-  factory add-workflow <folder|git URL> [--default]
-                                                 adds a workflow for factory start --workflow (--default: also the project's workflow)
-  factory start "<request>" --branch <name> --title "<title>" [--workflow <name>]
-                                                 creates a task and its worktrees (--workflow: an installed workflow instead of the project's)
+  factory start "<request>" --branch <name> --title "<title>"
+                                                 creates a task and its worktrees
+  factory workflow <name|folder|git URL> "<request>" --branch <name> --title "<title>"
+                                                 the same with another workflow, downloaded from the marketplace when it is not on this machine
+  factory workflow <name|folder|git URL> [--default]
+                                                 finds and checks a workflow without starting a task (--default: makes it the project's workflow)
   factory step [--branch <name>]                 returns the step to do now
   factory done [--branch <name>] [--pr <url>…]   closes the step, runs scripts and reviews
   factory wait [--branch <name>]                 waits for the developer's answer (in factory ui), then returns the next step
@@ -67,7 +70,7 @@ const NEED_CONFIG = [
 	"answer",
 	"run",
 	"log",
-	"add-workflow",
+	"workflow",
 ];
 
 function args(argv: string[]) {
@@ -124,6 +127,14 @@ function runInit(ctx: Ctx, project: boolean, reason?: string): number {
 		);
 	}
 }
+
+const WORKFLOW_USAGE = "factory workflow <name, folder or git URL>";
+
+/** In a terminal, asks the developer; Claude asks them itself. */
+const ask: Ask | undefined =
+	process.stdin.isTTY && process.stdout.isTTY && process.env.CLAUDECODE !== "1"
+		? (question) => prompt(question)
+		: undefined;
 
 /** Commands that print no update notice. */
 const NO_NOTICE = ["--version", "-v", "update", "ui", "signal", "ask"];
@@ -210,15 +221,32 @@ export function main(argv: string[]): number | null {
 			case undefined:
 				console.log(USAGE);
 				return 0;
-			case "add-workflow": {
+			case "add-workflow":
+				throw new Error(`add-workflow is now ${WORKFLOW_USAGE}`);
+			case "workflow": {
 				const { values, positionals } = args(rest);
-				const [source] = positionals;
-				if (!source)
+				const [value, ...request] = positionals;
+				if (!value) throw new Error(`give the workflow: ${WORKFLOW_USAGE}`);
+				if (request.length === 0 && !values.branch && !values.title)
+					return print(
+						workflow(ctx, value, {
+							makeDefault: values.default ?? false,
+							ask,
+						}),
+					);
+				if (values.default)
 					throw new Error(
-						"give the workflow: factory add-workflow <folder or git URL>",
+						`--default does not go with a request: run ${WORKFLOW_USAGE} --default first`,
 					);
 				return print(
-					addWorkflow(ctx, source, { makeDefault: values.default ?? false }),
+					start(
+						ctx,
+						request.join(" "),
+						values.branch,
+						values.title,
+						value,
+						ask,
+					),
 				);
 			}
 			case "update":
@@ -261,13 +289,18 @@ export function main(argv: string[]): number | null {
 			}
 			case "start": {
 				const { values, positionals } = args(rest);
+				if (values.workflow !== undefined)
+					throw new Error(
+						`start --workflow is now ${WORKFLOW_USAGE} "<request>" --branch <name> --title "<title>"`,
+					);
 				return print(
 					start(
 						ctx,
 						positionals.join(" "),
 						values.branch,
 						values.title,
-						values.workflow,
+						undefined,
+						ask,
 					),
 				);
 			}
@@ -296,7 +329,7 @@ export function main(argv: string[]): number | null {
 			}
 			case "ask": {
 				const { values, positionals } = args(rest);
-				return print(ask(ctx, positionals.join(" "), values.branch));
+				return print(askDeveloper(ctx, positionals.join(" "), values.branch));
 			}
 			case "answer": {
 				const { values, positionals } = args(rest);
