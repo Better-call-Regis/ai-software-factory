@@ -418,7 +418,7 @@ function runPanel(d) {
 	const r = d.agent_run;
 	if (!r || r.step !== d.step) return "";
 	const model = r.model ? ` · ${esc(r.model)}` : "";
-	const state = r.running ? '<span class="badge b-work"><span class="dot cur" style="background:var(--accent)"></span>running</span>' : r.exit_code === 0 ? '<span class="badge b-pass">✓ finished</span>' : r.exit_code === undefined ? '<span class="badge b-neutral">stopped</span>' : `<span class="badge b-fail">✗ exit ${r.exit_code}</span>`;
+	const state = r.running ? '<span class="badge b-work"><span class="dot cur" style="background:var(--accent)"></span>running</span>' : r.failure ? '<span class="badge b-fail">✗ background work cut</span>' : r.exit_code === 0 ? '<span class="badge b-pass">✓ finished</span>' : r.exit_code === undefined ? '<span class="badge b-neutral">stopped</span>' : `<span class="badge b-fail">✗ exit ${r.exit_code}</span>`;
 	return `<section class="card" style="padding:24px;display:flex;flex-direction:column;gap:12px" aria-labelledby="sub-log">
 <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center"><h2 id="sub-log" class="h" style="font-size:18px">Subagent ${esc(r.agent)} <span class="muted" style="font-weight:400;font-size:14px">${esc(r.coding_agent)}${model}</span></h2>${state}</div>
 <pre class="mono" style="margin:0;max-height:360px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:13px;background:var(--sunken);border-radius:12px;padding:12px 16px">${r.lines.length ? esc(r.lines.join("\n")) : "Nothing logged yet."}</pre>

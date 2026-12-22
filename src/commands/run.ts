@@ -3,6 +3,7 @@ import {
 	mkdirSync,
 	readdirSync,
 	readFileSync,
+	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { basename, join } from "node:path";
@@ -202,6 +203,7 @@ function headless(self: string, pr: boolean, checked: boolean): string {
 - Work in the task's worktrees, listed under "Context", never in the original repos.
 ${closing}
 - If you need the developer, for a choice the request, the spec and the code do not settle, run \`${self} ask "<question>"\` in the shell. It waits for their answer and prints it; if it prints \`outcome: timeout\`, run it again. Ask only what you cannot decide yourself.${blocked}
+- Wait for every agent and command you start, and read its result, before you end your turn: ending your turn ends the step, and what still runs is stopped. Before that, also stop the servers you started. Never end your turn on a scheduled wakeup or a promise to come back later: nobody restarts you.
 - End with a short summary of what you did.`;
 }
 
@@ -254,7 +256,16 @@ Run \`${reviewCommand(review, round)}\` in the main worktree. Then write its rep
 - Request: ${task.request}
 ${worktrees}
 ${skills ? `\n${skills}\n` : ""}`;
-		const failed = spawn(loaded, step.id, review.id, agent, model, prompt, env);
+		const failed = spawn(
+			loaded,
+			step.id,
+			review.id,
+			agent,
+			model,
+			prompt,
+			env,
+			report,
+		);
 		if (failed) return failed;
 		if (!reportExists(report))
 			return failure(
@@ -267,7 +278,16 @@ ${skills ? `\n${skills}\n` : ""}`;
 	return null;
 }
 
-/** Runs one subagent, its output streamed to a log file; returns the failure document, or null. */
+/**
+ * Runs one subagent, its output streamed to a log file; returns the failure document, or null.
+ *
+ * A run whose background work the coding agent stopped fails whatever its exit
+ * code, even if the subagent went on afterwards: nothing says the work that was cut
+ * got done, and running a finished step again costs less than closing one that is
+ * not. Its `report`, if it wrote one, goes with it, or the retry would trust it.
+ * Only a step the subagent closed itself (the pr step), which `factory done`
+ * checked, stays closed.
+ */
 function spawn(
 	loaded: Loaded,
 	stepId: string,
@@ -276,6 +296,7 @@ function spawn(
 	model: string | null,
 	prompt: string,
 	env: Env,
+	report?: string,
 ): string | null {
 	const { home, task, config, workflow } = loaded;
 	const dir = runsDir(home, task);
@@ -337,12 +358,27 @@ function spawn(
 	}
 	const raw = readFileSync(log, "utf8");
 	const { cost } = runResult(agent, raw);
-	const ended = { ended_at: new Date().toISOString(), exit_code: code, cost };
+	const now = readTask(home, task.project, task.branch);
+	const closed = now !== null && moves(now) !== moves(task);
+	const cut = closed
+		? null
+		: agent.cut?.(readFileSync(`${log}.stderr`, "utf8"));
+	const reason = cut
+		? `The subagent's background work was cut before it finished, so the step may be incomplete: ${agent.id} said "${cut}"`
+		: null;
+	if (cut && report) rmSync(report, { force: true });
+	const failed = code !== 0 || reason !== null;
+	const ended = {
+		ended_at: new Date().toISOString(),
+		exit_code: code,
+		cost,
+		...(reason ? { failure: reason } : {}),
+	};
 	const saved = updateTask(home, task.project, task.branch, (t) => ({
 		agent_runs: (t.agent_runs ?? []).map((r) =>
 			r.log === log ? { ...r, ...ended } : r,
 		),
-		...(code === 0
+		...(!failed
 			? {}
 			: {
 					history: [
@@ -356,8 +392,8 @@ function spawn(
 					],
 				}),
 	}));
-	if (code === 0) return null;
-	return failure(saved, stepId, { ...entry, ...ended }, null);
+	if (!failed) return null;
+	return failure(saved, stepId, { ...entry, ...ended }, reason);
 }
 
 function failure(

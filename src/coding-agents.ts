@@ -30,6 +30,24 @@ const FORCE_PUSH = [
 ];
 
 /**
+ * How long `claude -p` waits for background work after the last turn, then stops
+ * it: 10 minutes by default, too short for an agent at work on a large change.
+ * Not 0 (no limit): a forgotten server would hang the step forever.
+ */
+const BACKGROUND_WAIT = "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS";
+const BACKGROUND_WAIT_MS = 60 * 60 * 1000;
+
+/** What `claude -p` prints on stderr when it stops that background work; a command it names may span lines. */
+const BACKGROUND_CUT =
+	/^Background tasks still running [\s\S]*?stopping them\b.*$/m;
+
+/**
+ * A wakeup the subagent plans for itself keeps the headless process alive and
+ * idle until it fires: background work already reports by itself when it ends.
+ */
+const WAKEUPS = ["ScheduleWakeup", "CronCreate"];
+
+/**
  * What factory needs from a coding agent to run a step headless: the command
  * line, and how to read its JSON events (one per line) into a readable log,
  * a final message and a cost.
@@ -45,6 +63,8 @@ export interface CodingAgent {
 	ownSandbox?: boolean;
 	/** Variables to add to its environment. */
 	env?(env: Env): Record<string, string>;
+	/** The message on its stderr that says it stopped work still running, or null. */
+	cut?(stderr: string): string | null;
 	/** Command line that runs `prompt` headless in the current folder. */
 	command(
 		prompt: string,
@@ -88,6 +108,10 @@ const CLAUDE: CodingAgent = {
 	binVar: "FACTORY_CLAUDE_BIN",
 	bin: (env) => env.FACTORY_CLAUDE_BIN || "claude",
 	update: ["update"],
+	env: (env) => ({
+		[BACKGROUND_WAIT]: env[BACKGROUND_WAIT] || String(BACKGROUND_WAIT_MS),
+	}),
+	cut: (stderr) => stderr.match(BACKGROUND_CUT)?.[0] ?? null,
 	command: (prompt, model, env, access) => [
 		CLAUDE.bin(env),
 		"-p",
@@ -100,6 +124,7 @@ const CLAUDE: CodingAgent = {
 			: []),
 		"--disallowedTools",
 		...FORCE_PUSH.map((c) => `Bash(${c})`),
+		...WAKEUPS,
 		"--permission-mode",
 		access?.permissions === "bypass" ? "bypassPermissions" : "auto",
 		...(model ? ["--model", model] : []),

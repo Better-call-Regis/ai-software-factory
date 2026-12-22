@@ -4,6 +4,7 @@ import {
 	existsSync,
 	readFileSync,
 	realpathSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -14,8 +15,8 @@ import { tmp } from "./helpers";
 
 /**
  * Fake coding agent: saves its arguments, cwd and environment, prints Claude
- * Code's stream-json events, creates `ok` (the fixture's tests need it) and
- * writes FAKE_REPORT when given.
+ * Code's stream-json events, creates `ok` (the fixture's tests need it), writes
+ * FAKE_REPORT when given, runs FAKE_RUN and prints FAKE_STDERR on stderr.
  */
 function fakeAgent(exit = 0) {
 	const dir = tmp("factory-fake-");
@@ -29,8 +30,11 @@ mkdir -p "$out"
 for a in "$@"; do printf '%s\\n----\\n' "$a"; done > "$out/args"
 pwd > "$out/cwd"
 echo "$FACTORY_HEADLESS" > "$out/headless"
+echo "$CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS" > "$out/ceiling"
 touch ok
 if [ -n "$FAKE_REPORT" ]; then printf -- '---\\nverdict: pass\\n---\\nNothing to fix.\\n' > "$FAKE_REPORT"; fi
+if [ -n "$FAKE_RUN" ]; then eval "$FAKE_RUN" > "$out/run" 2>&1; fi
+if [ -n "$FAKE_STDERR" ]; then echo "$FAKE_STDERR" >&2; fi
 echo '{"type":"assistant","message":{"content":[{"type":"text","text":"Working on it."},{"type":"tool_use","name":"Bash","input":{"command":"bun test"}}]}}'
 echo '{"type":"result","result":"Step done.","total_cost_usd":0.5}'
 exit ${exit}
@@ -41,6 +45,7 @@ exit ${exit}
 		args: readFileSync(join(dir, `call-${n}/args`), "utf8").split("\n----\n"),
 		cwd: readFileSync(join(dir, `call-${n}/cwd`), "utf8").trim(),
 		headless: readFileSync(join(dir, `call-${n}/headless`), "utf8").trim(),
+		ceiling: readFileSync(join(dir, `call-${n}/ceiling`), "utf8").trim(),
 	});
 	const calls = () =>
 		[0, 1, 2, 3, 4, 5].filter((n) => existsSync(join(dir, `call-${n}`))).length;
@@ -53,6 +58,10 @@ const env = (bin: string, extra: Record<string, string> = {}) => ({
 	FACTORY_CODEX_BIN: bin,
 	...extra,
 });
+
+/** What `claude -p` prints when it stops the background work it waited for. */
+const CUT =
+	'Background tasks still running 10m after the last turn (subagent "Adapt the tests"); stopping them. Set CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 to wait indefinitely.';
 
 describe("factory run", () => {
 	test("runs the agent step with the agent's coding agent and model, then closes it", () => {
@@ -173,6 +182,114 @@ describe("factory run", () => {
 		expect(task().history.at(-1)?.outcome).toBe("run-failed");
 	});
 
+	test("gives Claude an hour for its background work, or what the developer set", () => {
+		const { ctx } = j3();
+		const fake = fakeAgent();
+		run(ctx, undefined, { env: env(fake.bin), once: true });
+		expect(fake.call(0).ceiling).toBe("3600000");
+
+		const other = j3();
+		run(other.ctx, undefined, {
+			env: env(fake.bin, { CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: "5000" }),
+			once: true,
+		});
+		expect(fake.call(1).ceiling).toBe("5000");
+	});
+
+	test("tells the subagent to wait for its background work", () => {
+		const { ctx } = j3();
+		const fake = fakeAgent();
+		run(ctx, undefined, { env: env(fake.bin), once: true });
+		const prompt = fake.call(0).args.at(-2) ?? "";
+		expect(prompt).toContain("Wait for every agent and command you start");
+		expect(prompt).toContain("stop the servers you started");
+		expect(prompt).toContain("Never end your turn on a scheduled wakeup");
+	});
+
+	describe("when Claude stopped background work", () => {
+		test("the step stays open even with exit code 0, and says why", () => {
+			const { ctx, task } = j3();
+			const fake = fakeAgent();
+			const out = run(ctx, undefined, {
+				env: env(fake.bin, { FAKE_STDERR: CUT }),
+			});
+			expect(fake.calls()).toBe(1);
+			expect(out).toContain("outcome: failed\n");
+			expect(out).toContain("exit_code: 0\n");
+			expect(out).toContain("background work was cut");
+			expect(out).toContain("Adapt the tests");
+			expect(out).toContain("`factory run` again to retry");
+			expect(task().progress.step).toBe("spec");
+			expect(task().history.at(-1)?.outcome).toBe("run-failed");
+			expect(task().agent_runs?.[0]?.failure).toContain("cut");
+
+			// The retry works.
+			const retry = run(ctx, undefined, { env: env(fake.bin) });
+			expect(retry).toContain("step: spec-validation\n");
+			expect(task().agent_runs?.[1]?.failure).toBeUndefined();
+		});
+
+		test("an agent review fails too, and its report is not kept for the retry", () => {
+			const { ctx, moveTo, reports, task } = j3();
+			moveTo("reviews");
+			const fake = fakeAgent();
+			const report = join(reports, "review-code-review.md");
+			const out = run(ctx, undefined, {
+				env: env(fake.bin, { FAKE_REPORT: report, FAKE_STDERR: CUT }),
+			});
+			expect(out).toContain("outcome: failed\n");
+			expect(task().progress.step).toBe("reviews");
+			expect(task().history.at(-1)?.outcome).toBe("run-failed");
+			expect(existsSync(report)).toBe(false);
+
+			run(ctx, undefined, { env: env(fake.bin, { FAKE_REPORT: report }) });
+			expect(fake.calls()).toBe(2);
+			expect(task().progress.step).toBe("human-test");
+		});
+
+		test("a crashed review whose work was cut over several lines loses its report too", () => {
+			const { ctx, moveTo, reports } = j3();
+			moveTo("reviews");
+			const report = join(reports, "review-code-review.md");
+			const out = run(ctx, undefined, {
+				env: env(fakeAgent(1).bin, {
+					FAKE_REPORT: report,
+					FAKE_STDERR: CUT.replace("Adapt the tests", "bun dev\nwait"),
+				}),
+			});
+			expect(out).toContain("exit_code: 1\n");
+			expect(out).toContain("background work was cut");
+			expect(existsSync(report)).toBe(false);
+		});
+
+		test("a step the subagent closed itself stays closed", () => {
+			const { ctx, moveTo, home, task } = j3();
+			moveTo("pr");
+			const fake = fakeAgent();
+			const cli = join(import.meta.dir, "../src/cli.ts");
+			run(ctx, undefined, {
+				env: env(fake.bin, {
+					FAKE_RUN: `rm -f ok; "${process.execPath}" "${cli}" done`,
+					FAKE_STDERR: CUT,
+					FACTORY_HOME: home,
+					FACTORY_CLAUDE_DIR: join(home, "claude"),
+					FACTORY_LATEST_VERSION: "0.0.0",
+				}),
+			});
+			expect(task().progress.status).toBe("done");
+			expect(task().history.map((h) => h.outcome)).not.toContain("run-failed");
+		});
+
+		test("other lines on stderr do not fail the run", () => {
+			const { ctx } = j3();
+			const fake = fakeAgent();
+			const out = run(ctx, undefined, {
+				env: env(fake.bin, { FAKE_STDERR: "Warning: no stdin data received" }),
+			});
+			expect(out).toContain("step: spec-validation\n");
+		});
+	});
+
 	test("the project's run section picks another coding agent and model", () => {
 		const { ctx, task } = j3({
 			config:
@@ -254,6 +371,30 @@ describe("factory run", () => {
 		expect(out).toContain("running: false\n");
 		expect(out).toContain("Working on it.");
 		expect(out).toContain("→ Bash: bun test");
+	});
+
+	test("factory log says how long a running subagent has been silent", () => {
+		const { ctx, task, moveTo, home } = j3();
+		const file = join(home, "run.jsonl");
+		writeFileSync(file, "");
+		const ago = (Date.now() - 32 * 60_000) / 1000;
+		utimesSync(file, ago, ago);
+		const entry = {
+			step: "spec",
+			agent: "spec",
+			coding_agent: "claude-code",
+			model: null,
+			log: file,
+			pid: process.pid,
+			started_at: new Date().toISOString(),
+		};
+		moveTo("spec", { agent_runs: [entry] });
+		expect(log(ctx)).toContain("silent_for: 32 min\n");
+		moveTo("spec", {
+			agent_runs: [{ ...entry, ended_at: new Date().toISOString() }],
+		});
+		expect(task().agent_runs?.length).toBe(1);
+		expect(log(ctx)).not.toContain("silent_for");
 	});
 
 	test("factory log says when no subagent ran yet", () => {

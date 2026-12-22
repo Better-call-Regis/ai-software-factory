@@ -109,6 +109,26 @@ describe("coding agents", () => {
 		]);
 	});
 
+	test("claude-code cannot schedule a wakeup: headless, it would only stall the step", () => {
+		const cmd = codingAgent("claude-code").command("x", null, {});
+		const denied = cmd.slice(
+			cmd.indexOf("--disallowedTools") + 1,
+			cmd.indexOf("--permission-mode"),
+		);
+		expect(denied).toContain("ScheduleWakeup");
+		expect(denied).toContain("CronCreate");
+	});
+
+	test("claude-code: how long background work may last, 0 included, stays the developer's choice", () => {
+		const ceiling = (value?: string) =>
+			codingAgent("claude-code").env?.({
+				CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: value,
+			}).CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS;
+		expect(ceiling()).toBe("3600000");
+		expect(ceiling("")).toBe("3600000");
+		expect(ceiling("0")).toBe("0");
+	});
+
 	test("no coding agent may force-push", () => {
 		const claude = codingAgent("claude-code").command("x", null, {});
 		const denied = claude.slice(

@@ -40,6 +40,8 @@ export interface Question {
 	asked_at: string;
 	answer?: string;
 	answered_at?: string;
+	/** When `factory ask` handed the answer to the subagent; absent on older tasks. */
+	delivered_at?: string;
 }
 
 /** A subagent run by `factory run`: one per agent step or agent review. */
@@ -56,6 +58,8 @@ export interface AgentRun {
 	started_at: string;
 	ended_at?: string;
 	exit_code?: number;
+	/** Why the run counts as failed whatever its exit code: its background work was cut. */
+	failure?: string;
 	/** API cost the coding agent reported, when it reports one. */
 	cost?: number | null;
 }

@@ -17,7 +17,9 @@ export interface AskOptions {
 /**
  * A subagent asks the developer a question: the question goes into the task's
  * state, and the command waits until `factory answer` (or factory ui) records the
- * answer, then prints it. Asking the same pending question again reuses it.
+ * answer, then prints it. Asking the same question again reuses it while it is
+ * pending, or while its answer has not reached the subagent: the developer may
+ * answer between two calls. Once delivered, the same text is a new question.
  */
 export function ask(
 	ctx: Ctx,
@@ -37,7 +39,14 @@ export function ask(
 	const { task, home } = resolveTask(ctx, branch);
 	let id = 0;
 	updateTask(home, task.project, task.branch, (t) => {
-		const same = pendingQuestions(t).find((q) => q.text === question);
+		const same =
+			pendingQuestions(t).find((q) => q.text === question) ??
+			t.questions?.findLast(
+				(q) =>
+					q.text === question &&
+					q.step === t.progress.step &&
+					q.delivered_at === undefined,
+			);
 		if (same) {
 			id = same.id;
 			return {};
@@ -58,6 +67,12 @@ export function ask(
 		const current = readTask(home, task.project, task.branch);
 		const found = current?.questions?.find((q) => q.id === id);
 		if (found?.answer !== undefined) {
+			const at = new Date().toISOString();
+			updateTask(home, task.project, task.branch, (t) => ({
+				questions: t.questions?.map((q) =>
+					q.id === id ? { ...q, delivered_at: at } : q,
+				),
+			}));
 			return render(
 				{
 					type: "answer",
@@ -73,6 +88,6 @@ export function ask(
 	}
 	return render(
 		{ type: "answer", task: task.branch, question: id, outcome: "timeout" },
-		`# No answer yet\n\nThe developer has not answered yet. Run the same \`factory ask\` command again right away: the question stays pending, and asking again does not ask it twice.`,
+		`# No answer yet\n\nThe developer has not answered yet. Run the same \`factory ask\` command again right away: the question stays pending, asking again does not ask it twice, and an answer given in the meantime is handed to you then.`,
 	);
 }
