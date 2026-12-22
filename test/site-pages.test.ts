@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildSite } from "../site/build";
-import { blogPost, parsePost, readmeDocs } from "../site/lib/content";
+import { blogPost, parsePost, readmeDocs, siteDocs } from "../site/lib/content";
 import type { WorkflowEntry } from "../site/lib/marketplace";
 import {
 	blogPostPage,
@@ -329,6 +329,44 @@ describe("readmeDocs", () => {
 			'href="https://github.com/Better-call-Regis/ai-software-factory/tree/main/workflows/default/"',
 		);
 		expect(docs.html).toContain('href="#use"');
+	});
+});
+
+describe("siteDocs", () => {
+	test("puts the reference before Contributing and links the two files within the page", () => {
+		const docs = siteDocs(
+			"# factory\n\n## Install\n\nSee [by hand](docs/reference.md#by-hand) and [all](docs/reference.md).\n\n## Contributing\n\nHi.\n",
+			"# Reference\n\nRead the [README](../README.md).\n\n## By hand\n\nBack to [Install](../README.md#install), [default](../workflows/default/).\n",
+		);
+		expect(docs.toc.map((t) => t.id)).toEqual([
+			"install",
+			"by-hand",
+			"contributing",
+		]);
+		expect(docs.html).toContain('<a href="#by-hand">by hand</a>');
+		expect(docs.html).toContain('<a href="#by-hand">all</a>');
+		expect(docs.html).toContain('<a href="#install">Install</a>');
+		expect(docs.html).toContain(
+			'href="https://github.com/Better-call-Regis/ai-software-factory/tree/main/workflows/default/"',
+		);
+	});
+
+	test("the README and the reference link only to sections and files that exist", () => {
+		const root = join(import.meta.dir, "..");
+		const read = (f: string) => readFileSync(join(root, f), "utf8");
+		const { html } = siteDocs(read("README.md"), read("docs/reference.md"));
+		const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+		expect(new Set(ids).size).toBe(ids.length);
+		for (const [, id] of html.matchAll(/href="#([^"]+)"/g))
+			expect(ids).toContain(id);
+		for (const [, path] of html.matchAll(
+			/ai-software-factory\/(?:blob|tree)\/main\/([^"#]+)/g,
+		))
+			expect(existsSync(join(root, path ?? ""))).toBe(true);
+		for (const [, path] of read("README.md").matchAll(
+			/!\[[^\]]*\]\(([^)]+)\)/g,
+		))
+			expect(existsSync(join(root, path ?? ""))).toBe(true);
 	});
 });
 

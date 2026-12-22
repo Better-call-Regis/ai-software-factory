@@ -8,6 +8,7 @@ on:
     paths:
       - "site/**"
       - "README.md"
+      - "docs/reference.md"
       - "workflows/default/**"
       - "src/graph.ts"
       - "src/process.ts"

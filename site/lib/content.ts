@@ -42,6 +42,27 @@ export function readmeDocs(readme: string): {
 	return { toc, html };
 }
 
+/**
+ * The docs page: the README's sections, with those of docs/reference.md before
+ * "Contributing". Links between the two files stay on the page.
+ */
+export function siteDocs(
+	readme: string,
+	reference: string,
+): ReturnType<typeof readmeDocs> {
+	const start = reference.search(/^## /m);
+	const sections = start < 0 ? "" : reference.slice(start);
+	const first = readmeDocs(sections).toc[0]?.id ?? "";
+	const end = readme.search(/^## Contributing$/m);
+	const cut = end < 0 ? readme.length : end;
+	const merged = `${readme.slice(0, cut)}\n${sections}\n${readme.slice(cut)}`
+		.replaceAll("](docs/reference.md#", "](#")
+		.replaceAll("](docs/reference.md)", `](#${first})`)
+		.replaceAll("](../README.md#", "](#")
+		.replaceAll("](../", "](");
+	return readmeDocs(merged);
+}
+
 /** A blog post: a Markdown file with title, date and summary in its front matter. */
 export function parsePost(file: string, text: string): Post {
 	const m = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
