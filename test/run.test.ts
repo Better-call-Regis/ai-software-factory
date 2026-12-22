@@ -84,6 +84,46 @@ describe("factory run", () => {
 		expect(readFileSync(r?.log ?? "", "utf8")).toContain('"Step done."');
 	});
 
+	test("Claude runs in auto mode, with access to the task's worktrees", () => {
+		const { ctx, worktree } = j3();
+		const fake = fakeAgent();
+		run(ctx, undefined, { env: env(fake.bin), once: true });
+		const args = fake.call(0).args;
+		expect(args[args.indexOf("--permission-mode") + 1]).toBe("auto");
+		expect(args[args.indexOf("--add-dir") + 1]).toBe(worktree);
+		// --add-dir takes every value up to the next flag: the prompt must not follow it.
+		expect(args.indexOf("--permission-mode")).toBeGreaterThan(
+			args.indexOf("--add-dir"),
+		);
+		expect(args.at(-2)).toContain("If a permission check blocks an action");
+	});
+
+	test("a review subagent can also write in the reports folder", () => {
+		const { ctx, moveTo, reports } = j3();
+		moveTo("reviews");
+		const fake = fakeAgent();
+		run(ctx, undefined, {
+			env: env(fake.bin, {
+				FAKE_REPORT: join(reports, "review-code-review.md"),
+			}),
+			once: true,
+		});
+		expect(fake.call(0).args).toContain(reports);
+	});
+
+	test("run.permissions: bypass skips the permission checks", () => {
+		const { ctx } = j3({
+			config: "workflow: ./p\nrun:\n  permissions: bypass\n",
+		});
+		const fake = fakeAgent();
+		run(ctx, undefined, { env: env(fake.bin), once: true });
+		const args = fake.call(0).args;
+		expect(args[args.indexOf("--permission-mode") + 1]).toBe(
+			"bypassPermissions",
+		);
+		expect(args.at(-2)).not.toContain("If a permission check blocks an action");
+	});
+
 	test("chains agent steps, the reviews' subagents and the scripts until a human step", () => {
 		const { ctx, moveTo, reports } = j3();
 		moveTo("build");

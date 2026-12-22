@@ -69,6 +69,8 @@ describe("coding agents", () => {
 		expect(cmd.slice(0, 2)).toEqual(["/oc", "run"]);
 		expect(cmd).toContain("json");
 		expect(cmd).toContain("--auto");
+		// Otherwise a server started earlier, outside the sandbox, does the work.
+		expect(cmd).toContain("--standalone");
 		expect(cmd.slice(cmd.indexOf("-m"), cmd.indexOf("-m") + 2)).toEqual([
 			"-m",
 			"opencode/free",
@@ -105,5 +107,44 @@ describe("coding agents", () => {
 		expect(readableLog(claude, "Error: not logged in\n")).toEqual([
 			"Error: not logged in",
 		]);
+	});
+
+	test("no coding agent may force-push", () => {
+		const claude = codingAgent("claude-code").command("x", null, {});
+		const denied = claude.slice(
+			claude.indexOf("--disallowedTools") + 1,
+			claude.indexOf("--permission-mode"),
+		);
+		expect(denied).toContain("Bash(*git* push *--force*)");
+		expect(denied).toContain("Bash(*git* push * -f*)");
+
+		const env = codingAgent("opencode").env?.({
+			OPENCODE_CONFIG_CONTENT:
+				'{"model":"a/b","permissions":[{"action":"shell","resource":"*","effect":"allow"}]}',
+		});
+		const config = JSON.parse(env?.OPENCODE_CONFIG_CONTENT ?? "{}");
+		expect(config.model).toBe("a/b");
+		expect(config.permissions[0].effect).toBe("allow");
+		expect(config.permissions).toContainEqual({
+			action: "shell",
+			resource: "*git* push *--force*",
+			effect: "deny",
+		});
+	});
+
+	test("codex writes in the task's folders only, with its own sandbox", () => {
+		const cmd = codingAgent("codex").command(
+			"x",
+			null,
+			{},
+			{
+				permissions: "auto",
+				dirs: ["/w/demo", "/w/api"],
+			},
+		);
+		expect(cmd.join(" ")).toContain(
+			"--sandbox workspace-write --add-dir /w/demo --add-dir /w/api",
+		);
+		expect(cmd).not.toContain("--full-auto");
 	});
 });
