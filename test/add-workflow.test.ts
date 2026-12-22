@@ -130,6 +130,17 @@ describe("factory add-workflow", () => {
 			{ "p/reviews.yaml": "reviews:\n  - id: a\n" },
 			/review a: script or command is required/,
 		],
+		[
+			{
+				"p/process.yaml": "steps:\n  - id: a\n    reviews: ux.yaml\n",
+				"p/ux.yaml": "reviews:\n  - id: r\n",
+			},
+			/p\/ux.yaml: review r: script or command is required/,
+		],
+		[
+			{ "p/process.yaml": "steps:\n  - id: a\n    reviews: absent.yaml\n" },
+			/step a: reviews file not found: absent.yaml/,
+		],
 		[{ "p/agents/x.md": "no header" }, /x.md: missing YAML header/],
 	])(
 		"refuses an invalid workflow without touching the config (%#)",

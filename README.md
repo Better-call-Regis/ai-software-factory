@@ -208,7 +208,7 @@ Once the first spec is written, later tasks follow it like any project format.
 
 ## Workflows
 
-A workflow changes the process, the reviews or the agent prompts. It is a folder with any of `process.yaml`, `reviews.yaml` and `agents/<name>.md`; every missing file falls back to the default workflow.
+A workflow changes the process, the reviews or the agent prompts. It is a folder with any of `process.yaml`, `reviews.yaml` and `agents/<name>.md`; every missing file falls back to the default workflow. It can also bring the skills it needs (see [Skills a workflow needs](#skills-a-workflow-needs)).
 
 ```bash
 factory add-workflow ./workflows/house                       # a folder in your repo
@@ -256,6 +256,18 @@ An agent review can lower its level round after round. In `reviews.yaml`, `{leve
 To keep one level, write it in the command and leave out `levels` (`command: /code-review high`); to change the steps, give your own list (`levels: [xhigh, high, medium]`).
 
 A workflow meant to run with any coding agent leaves out `coding_agent` and `model` in its agents' headers, and `agent:` in its agent reviews, with a command written as plain instructions rather than a Claude Code command: each developer's `run` section then picks the coding agent, `claude-code` without one.
+
+### Skills a workflow needs
+
+A workflow lists the skills its agents and reviews use in `skills-lock.json`, the lock file of [`npx skills`](https://github.com/vercel-labs/skills), which pins each skill to a commit. To add one, in the workflow's folder:
+
+```bash
+npx skills add coreyhaines31/marketingskills --skill seo-audit --agent codex -y
+```
+
+Commit `skills-lock.json` and add `.agents/` to the folder's `.gitignore`. `factory add-workflow` installs the skills in the workflow's own folder (`.agents/skills/`), never in `~/.claude`, and lists what the workflow needs: its skills, and whether its coding agents are installed. `factory start` and `factory run` install what is missing or changed since. Each agent and review step gives the subagent the path of the skills, so they work with Claude Code, Codex and OpenCode.
+
+This needs Node.js (`npx`; `FACTORY_NPX_BIN` points to another one) and access to the skills' repos. factory refuses a skill whose content does not match the lock file. A skill's instructions run with the subagents' permissions: read the skills of a workflow before you add it.
 
 ## Where files live
 

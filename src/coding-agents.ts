@@ -13,6 +13,8 @@ export interface Access {
 	dirs: string[];
 	/** Folders its commands write in without working there: git folders, factory's state. */
 	internal?: string[];
+	/** Folders it only reads: the workflow's skills. */
+	read?: string[];
 }
 
 /**
@@ -93,7 +95,9 @@ const CLAUDE: CodingAgent = {
 		"stream-json",
 		"--verbose",
 		// Each takes every value up to the next flag: keep a flag after it.
-		...(access?.dirs.length ? ["--add-dir", ...access.dirs] : []),
+		...(access?.dirs.length
+			? ["--add-dir", ...access.dirs, ...(access.read ?? [])]
+			: []),
 		"--disallowedTools",
 		...FORCE_PUSH.map((c) => `Bash(${c})`),
 		"--permission-mode",

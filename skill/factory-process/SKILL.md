@@ -5,7 +5,7 @@ description: Builds or changes a factory process with the developer, one step at
 
 # Build a factory process
 
-You build a workflow with the developer: a folder holding `process.yaml`, and when needed `reviews.yaml` and `agents/<name>.md`. At the end, `factory add-workflow` checks it, and with `--default` selects it for the project.
+You build a workflow with the developer: a folder holding `process.yaml`, and when needed `reviews.yaml`, `agents/<name>.md` and `skills-lock.json`. At the end, `factory add-workflow` checks it, and with `--default` selects it for the project.
 
 ## Rules
 
@@ -106,6 +106,16 @@ An agent review without `agent:` runs with the developer's coding agent (the pro
 
 A workflow without `reviews.yaml` uses the default workflow's.
 
+### Skills
+
+When an agent or a review needs a public skill, the workflow carries it, so nobody installs it by hand. Ask the developer before adding a skill, giving its source: its instructions run with the subagents' permissions. Then, in the workflow's folder:
+
+```bash
+npx -y skills add <owner>/<repo> --skill <name> --agent codex -y
+```
+
+It writes `skills-lock.json`, which pins the skill to a commit, and puts the skill in `.agents/skills/` (`--agent codex` picks that folder; every coding agent can use it). Commit `skills-lock.json` and add `.agents/` to the folder's `.gitignore`: `factory add-workflow`, `factory start` and `factory run` install the skills in the workflow's folder, and each step gives the subagent their path. In the agent or the review, name the skill: "Use the <name> skill to…".
+
 ## 3. Finish
 
 1. Ask the developer whether this workflow becomes the project's workflow, used by every task, or stays one they pick per task with `/factory workflow <name> "<request>"`.
@@ -119,9 +129,9 @@ A workflow without `reviews.yaml` uses the default workflow's.
 When the developer asks to publish or share their workflow (for example `/factory-process publish my workflow to the marketplace`), go straight to this part. The marketplace on the factory website lists every public GitHub repo that has the topic `software-factory-workflow` and a `process.yaml` that factory can read at its root. It refreshes twice a day.
 
 1. **Which workflow.** Run `factory graph` with no argument: its header gives the project's `workflow` and `process` file. Ask whether to publish that one or another folder. The default workflow is already listed: there is nothing to publish if the project uses it.
-2. **Check it.** Run `factory graph <folder>/process.yaml` and show the drawing. Read every file of the workflow (`process.yaml`, `reviews.yaml`, `agents/*.md`) and list for the developer anything that should not be public: names of customers, people or internal systems, hostnames, paths of their machine, secrets. Fix them only with the developer's agreement.
+2. **Check it.** Run `factory graph <folder>/process.yaml` and show the drawing. Read every file of the workflow (`process.yaml`, `reviews.yaml`, `agents/*.md`, `skills-lock.json`) and list for the developer anything that should not be public: names of customers, people or internal systems, hostnames, paths of their machine, secrets. Fix them only with the developer's agreement.
 3. **Where.** Run `gh auth status`; if the GitHub CLI is missing or not signed in, tell the developer to install it or run `gh auth login`, and stop. Ask for the owner (their account or an organization) and the repo name; propose `factory-workflow-<name>`. If the workflow already lives in a git repo of its own, publish that repo instead of creating one.
-4. **Prepare the repo.** In a new folder outside the project, put the workflow's files at the root, as they are. Add:
+4. **Prepare the repo.** In a new folder outside the project, put the workflow's files at the root, as they are, without `.agents/`. Add:
    - `README.md`: what the workflow does and for whom, in two or three sentences; the drawing of `factory graph process.yaml` in a code block; how to add it: `factory add-workflow https://github.com/<owner>/<name>.git`.
    - `LICENSE`: ask which licence; propose Apache-2.0.
    Show the developer the list of files and the README.

@@ -7,16 +7,19 @@ import {
 } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import { readAgent } from "../agent";
-import { setWorkflowInConfig } from "../config";
+import { type Config, setWorkflowInConfig } from "../config";
 import { render } from "../output";
 import { parseProcess } from "../process";
-import { parseReviews } from "../reviews";
-import { type Ctx, requireConfig } from "../task";
+import { loadReviews, parseReviews } from "../reviews";
+import { type Ctx, loadProcess, requireConfig } from "../task";
 import {
 	DEFAULT_WORKFLOW_DIR,
 	resolveWorkflow,
 	WorkflowError,
+	workflowFile,
 } from "../workflow";
+import { installSkills, type WorkflowSkill } from "../workflow-skills";
+import { agentsUsed } from "./run";
 
 const MARKERS = ["process.yaml", "reviews.yaml", "agents"];
 
@@ -42,6 +45,7 @@ export function addWorkflow(
 	const config = requireConfig(ctx.cwd);
 	let dir: string;
 	let value: string;
+	let skills: WorkflowSkill[];
 	let action = "added";
 
 	if (isGitUrl(source)) {
@@ -56,6 +60,7 @@ export function addWorkflow(
 		}
 		try {
 			validateWorkflow(dir, config.root, ctx.home);
+			skills = installSkills(dir);
 		} catch (e) {
 			if (action === "added") rmSync(dir, { recursive: true, force: true });
 			throw e;
@@ -70,6 +75,7 @@ export function addWorkflow(
 		const rel = relative(config.root, dir);
 		value = rel.startsWith("..") ? rel : `./${rel}`;
 		validateWorkflow(dir, config.root, ctx.home);
+		skills = installSkills(dir);
 	}
 
 	const configRel = relative(config.root, config.file);
@@ -94,9 +100,30 @@ export function addWorkflow(
 			`Run a task with it: \`/factory workflow ${value} "<request>"\` in Claude Code (\`factory start … --workflow ${value}\`).`,
 			selection,
 			`## Workflow files\n\n${files.join("\n")}`,
+			`## Requirements\n\n${requirements(dir, config, ctx.home, skills).join("\n")}`,
 			"Everything else comes from the default workflow.",
 		].join("\n\n"),
 	);
+}
+
+/** What the workflow needs to run: its skills, now installed, and coding agents. */
+function requirements(
+	dir: string,
+	config: Config,
+	home: string,
+	skills: WorkflowSkill[],
+): string[] {
+	const workflow = resolveWorkflow(dir, config.root, home);
+	const process = loadProcess(workflow);
+	const agents = agentsUsed({ workflow, config, process }).map((agent) =>
+		Bun.which(agent.bin(globalThis.process.env))
+			? `- coding agent ${agent.id}: found`
+			: `- coding agent ${agent.id}: not found. Install it, or choose another one in the run section of ${relative(config.root, config.file)}`,
+	);
+	return [
+		...skills.map((s) => `- skill ${s.name}, from ${s.source}: installed`),
+		...agents,
+	];
 }
 
 /** Checks a workflow's structure and each of its files. */
@@ -133,13 +160,20 @@ export function validateWorkflow(
 					`${processFile}: step ${step.id}: unknown agent: ${step.target}`,
 				);
 			}
+			if (step.type !== "reviews") continue;
+			if (!existsSync(workflowFile(workflow, step.target))) {
+				throw new WorkflowError(
+					`${processFile}: step ${step.id}: reviews file not found: ${step.target}`,
+				);
+			}
+			loadReviews(workflow, step);
 		}
 	}
 }
 
 function listFiles(dir: string, prefix = ""): string[] {
 	return readdirSync(join(dir, prefix))
-		.filter((name) => name !== ".git")
+		.filter((name) => name !== ".git" && name !== ".agents")
 		.sort()
 		.flatMap((name) => {
 			const rel = prefix ? `${prefix}/${name}` : name;
