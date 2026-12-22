@@ -4,6 +4,7 @@ import { type BootstrapResult, bootstrap } from "../bootstrap";
 import { repoBaseBranch } from "../config";
 import { describeStep } from "../describe";
 import { taskEnv } from "../env";
+import { type Ask, findWorkflow } from "../find-workflow";
 import {
 	addWorktree,
 	assertValidBranch,
@@ -17,7 +18,6 @@ import { createTask, deleteTask, type Task, type Worktree } from "../state";
 import { type Ctx, load, loadProcess, requireConfig, TaskError } from "../task";
 import { checkTitle } from "../title";
 import { resolveWorkflow } from "../workflow";
-import { installSkills } from "../workflow-skills";
 
 interface StackRepo {
 	repo: string;
@@ -33,6 +33,7 @@ export function start(
 	branch: string | undefined,
 	title?: string,
 	workflowName?: string,
+	ask?: Ask,
 ): string {
 	if (request.trim() === "") throw new TaskError("the request is empty");
 	if (!branch)
@@ -71,14 +72,12 @@ export function start(
 			throw new TaskError(`branch ${branch} already exists in ${r.name}`);
 	}
 	if (workflowName !== undefined && workflowName.trim() === "")
-		throw new TaskError("the workflow name is empty: --workflow <name>");
-	const workflow = resolveWorkflow(
-		workflowName ?? config.workflow,
-		config.root,
-		ctx.home,
-	);
+		throw new TaskError("the workflow name is empty");
+	const wanted = workflowName ?? config.workflow;
+	const found =
+		wanted === null ? null : findWorkflow(ctx, config.root, wanted, ask);
+	const workflow = resolveWorkflow(found?.ref ?? null, config.root, ctx.home);
 	const process = loadProcess(workflow);
-	installSkills(workflow.dir);
 
 	const taskDir = join(
 		ctx.home,
@@ -97,7 +96,7 @@ export function start(
 		request: request.trim(),
 		...(checked ? { title: checked } : {}),
 		workflow: workflow.name,
-		...(workflowName ? { workflow_ref: workflowName } : {}),
+		...(workflowName ? { workflow_ref: found?.ref } : {}),
 		progress: firstStep(process),
 		task_dir: taskDir,
 		worktrees,
@@ -122,7 +121,13 @@ export function start(
 		if (existsSync(taskDir)) rmSync(taskDir, { recursive: true, force: true });
 		throw e;
 	}
-	const extra = [bootstrapSection(repos, copies), setup].filter(Boolean);
+	const origin =
+		found && found.origin !== "local"
+			? `## Workflow\n\n${found.origin === "downloaded" ? "Downloaded" : "Updated"} ${found.ref} from ${found.source}. Tell the developer.`
+			: undefined;
+	const extra = [origin, bootstrapSection(repos, copies), setup].filter(
+		Boolean,
+	);
 	return describeStep(
 		load(task, ctx.home),
 		{},

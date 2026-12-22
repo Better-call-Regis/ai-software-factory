@@ -4,8 +4,8 @@ import {
 	defaultEntry,
 	findWorkflows,
 	readmeExcerpt,
-	workflowTitle,
 } from "../site/lib/marketplace";
+import { workflowTitle } from "../src/marketplace";
 
 const PROCESS = `steps:
   - id: build
@@ -144,14 +144,24 @@ describe("findWorkflows", () => {
 		expect(e?.graph).toContain("on fail → build");
 		expect(e?.files).toEqual(["process.yaml", "reviews.yaml", "agents/"]);
 		expect(e?.readme).toBe("Two more reviews.");
-		expect(e?.command).toBe(
-			"factory add-workflow https://github.com/team-a/factory-workflow-strict-review.git",
-		);
+		expect(e?.command).toBe("factory workflow strict-review");
 		const search = new URL(gh.calls[0]?.url ?? "");
 		expect(search.searchParams.get("q")).toBe(
 			"topic:software-factory-workflow",
 		);
 		expect(gh.calls.every((c) => c.auth === "Bearer tok")).toBe(true);
+	});
+
+	test("gives the git URL when two repos share a name", async () => {
+		const gh = fakeGitHub([
+			{ full_name: "a/factory-workflow-web", process: PROCESS },
+			{ full_name: "b/factory-workflow-web", process: PROCESS },
+		]);
+		const { entries } = await findWorkflows(gh.fetcher);
+		expect(entries.map((e) => e.command)).toEqual([
+			"factory workflow https://github.com/a/factory-workflow-web.git",
+			"factory workflow https://github.com/b/factory-workflow-web.git",
+		]);
 	});
 
 	test("skips archived repos, and repos without a readable process.yaml", async () => {

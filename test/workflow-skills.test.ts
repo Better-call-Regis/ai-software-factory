@@ -7,10 +7,11 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { addWorkflow } from "../src/commands/add-workflow";
+
 import { run } from "../src/commands/run";
 import { start } from "../src/commands/start";
 import { step } from "../src/commands/step";
+import { workflow } from "../src/commands/workflow";
 import { installSkills, workflowSkills } from "../src/workflow-skills";
 import { demoProject, git, initRepo, tmp, writeTree } from "./helpers";
 
@@ -179,11 +180,11 @@ describe("the skills a workflow needs", () => {
 });
 
 describe("a workflow's skills in the commands", () => {
-	test("add-workflow installs them and lists what the workflow needs", () => {
+	test("factory workflow installs them and lists what the workflow needs", () => {
 		const { root, home } = project();
 		const npx = fakeNpx();
 		useNpx(npx.bin);
-		const out = addWorkflow({ cwd: root, home }, "w");
+		const out = workflow({ cwd: root, home }, "./w");
 		expect(out).toContain("## Requirements\n\n");
 		expect(out).toContain("- skill seo-audit, from acme/skills: installed");
 		expect(out).toMatch(/- coding agent claude-code: (found|not found)/);
@@ -198,7 +199,7 @@ describe("a workflow's skills in the commands", () => {
 			"skills-lock.json": LOCK,
 		});
 		useNpx(fakeNpx("exit 1").bin);
-		expect(() => addWorkflow({ cwd: root, home }, `file://${source}`)).toThrow(
+		expect(() => workflow({ cwd: root, home }, `file://${source}`)).toThrow(
 			/skills-lock.json/,
 		);
 		expect(existsSync(join(home, "workflows/team"))).toBe(false);

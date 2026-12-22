@@ -19,7 +19,15 @@ Run `factory --init` (or `factory --init --project` if the developer wants the c
 
 ## Start a task with another workflow: `/factory workflow <name> "<request>"`
 
-Same as above, with `--workflow <name>` added: `factory start "<request>" --branch <name> --title "<title>" --workflow <workflow name>`. The task runs that installed workflow (for example an audit workflow from the marketplace) instead of the project's, to the end; the following steps need nothing more. If the CLI answers `workflow not found`, show the developer the installed workflows it lists and ask which one they meant, or whether to add it with `factory add-workflow <git URL>`.
+Same as above, with `factory workflow` in place of `factory start`: `factory workflow <workflow name> "<request>" --branch <name> --title "<title>"`. The developer can also give a folder or a git URL in place of the name. The task runs that workflow instead of the project's, to the end; the following steps need nothing more.
+
+The CLI looks for the workflow on this machine, then on the marketplace, and downloads it: there is nothing to install first.
+
+- If its output has a "Workflow" section, tell the developer in one line which repo the workflow was downloaded from.
+- If it answers `workflow not found`, ask the developer for the workflow's git URL, showing the installed workflows it lists in case they meant one of them, then run the same command with the URL in place of the name.
+- If it lists several workflows of the same name, ask the developer which one, then run the same command with its URL. Never pick one yourself, and never look for a URL elsewhere.
+
+`/factory workflow <name>` without a request: run `factory workflow <name>`. It finds and checks the workflow without starting a task; show the developer what it needs. Add `--default` only when they want it for the whole project.
 
 ## The loop
 

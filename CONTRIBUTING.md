@@ -31,7 +31,7 @@ The default workflow and the skill are embedded in the binary (`src/embedded.ts`
 
 ## Update check
 
-Every command but `--version` and `update` prints a notice on its first line when a newer release is out (asked with `gh api` at most once a day, cached in `~/.factory/update-check.json`) or when the installed skills differ from the CLI's. Tests set `FACTORY_LATEST_VERSION` so they never call GitHub; `FACTORY_UPDATE_CHECK=off` turns the check off.
+Every command but `--version` and `update` prints a notice on its first line when a newer release is out (asked with `gh api` at most once a day, cached in `~/.factory/update-check.json`) or when the installed skills differ from the CLI's. Tests set `FACTORY_LATEST_VERSION` so they never call GitHub; `FACTORY_UPDATE_CHECK=off` turns the check off. In the same way, `test/helpers.ts` sets `FACTORY_MARKETPLACE_URL` to a local file, so no test searches the marketplace on GitHub.
 
 ## Release
 
@@ -52,6 +52,7 @@ The desktop app needs [Rust](https://rustup.rs) 1.92 or later. It does not bundl
 | `src/process.ts`         | Reads `process.yaml`; the engine: next step, `on_fail`, `goto`, review counter                           |
 | `src/state.ts`           | One JSON file per task in `~/.factory/tasks/`                                                            |
 | `src/describe.ts`        | Renders the current step for the agent                                                                   |
+| `src/find-workflow.ts`   | Finds a workflow: on this machine, on the marketplace (`src/marketplace.ts`), or by its git URL          |
 | `src/workflow-skills.ts` | Installs the skills of a workflow's `skills-lock.json`                                                   |
 | `src/init.ts`            | Project detections and the init prompt                                                                   |
 | `src/output.ts`          | Markdown output with a YAML header                                                                       |

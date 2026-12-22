@@ -129,24 +129,25 @@ bun run desktop:build   # builds desktop/src-tauri/target/release/bundle/macos/A
 
 You rarely type these yourself: Claude does, through the skill. They are useful to check on a task.
 
-| Command                                                                           | What it does                                                                                                                                     |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `factory --init [--project]`                                                      | Sets up the project. Runs by itself when no config is found.                                                                                     |
-| `factory start "<request>" --branch <name> --title "<title>" [--workflow <name>]` | Creates a task and its worktrees; the agent picks the branch and a short title. `--workflow` runs an installed workflow instead of the project's |
-| `factory step [--branch <name>]`                                                  | Shows the step to do now, without changing anything                                                                                              |
-| `factory done [--branch <name>] [--pr <url>…]`                                    | Closes the step, runs scripts and reviews                                                                                                        |
-| `factory run [--branch <name>] [--once]`                                          | Runs the steps headless, each in a subagent, until you are needed                                                                                |
-| `factory log [--branch <name>] [--lines <n>]`                                     | Shows the end of the latest subagent's log                                                                                                       |
-| `factory ask "<question>"`                                                        | A subagent asks you something; waits for the answer and prints it                                                                                |
-| `factory answer "<answer>" [--id <n>]`                                            | Answers a subagent's pending question                                                                                                            |
-| `factory wait [--branch <name>]`                                                  | Waits for your answer in `factory ui` or a subagent's question, then returns the next step                                                       |
-| `factory approve [--branch <name>]`                                               | Approves a human step, or continues a blocked task                                                                                               |
-| `factory feedback "<text>" [--goto <step>]`                                       | Passes on your feedback                                                                                                                          |
-| `factory status`                                                                  | Lists open tasks and their workflow, for this project or for all projects                                                                        |
-| `factory add-workflow <folder or git URL> [--default]`                            | Adds a workflow, for a task to run with `--workflow`; `--default` also makes it the project's workflow                                           |
-| `factory graph [process.yaml] [--default]`                                        | Draws a process: the file, the default workflow's or the project's                                                                               |
-| `factory ui [--port <n>] [--no-open]`                                             | Opens the local dashboard in the browser                                                                                                         |
-| `factory update`                                                                  | Updates the CLI and the skills to the latest release                                                                                             |
+| Command                                                                 | What it does                                                                                     |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `factory --init [--project]`                                            | Sets up the project. Runs by itself when no config is found.                                     |
+| `factory start "<request>" --branch <name> --title "<title>"`           | Creates a task and its worktrees; the agent picks the branch and a short title                   |
+| `factory workflow <name> "<request>" --branch <name> --title "<title>"` | The same with another workflow, downloaded from the marketplace when it is not on this machine   |
+| `factory step [--branch <name>]`                                        | Shows the step to do now, without changing anything                                              |
+| `factory done [--branch <name>] [--pr <url>…]`                          | Closes the step, runs scripts and reviews                                                        |
+| `factory run [--branch <name>] [--once]`                                | Runs the steps headless, each in a subagent, until you are needed                                |
+| `factory log [--branch <name>] [--lines <n>]`                           | Shows the end of the latest subagent's log                                                       |
+| `factory ask "<question>"`                                              | A subagent asks you something; waits for the answer and prints it                                |
+| `factory answer "<answer>" [--id <n>]`                                  | Answers a subagent's pending question                                                            |
+| `factory wait [--branch <name>]`                                        | Waits for your answer in `factory ui` or a subagent's question, then returns the next step       |
+| `factory approve [--branch <name>]`                                     | Approves a human step, or continues a blocked task                                               |
+| `factory feedback "<text>" [--goto <step>]`                             | Passes on your feedback                                                                          |
+| `factory status`                                                        | Lists open tasks and their workflow, for this project or for all projects                        |
+| `factory workflow <name, folder or git URL> [--default]`                | Finds and checks a workflow without starting a task; `--default` makes it the project's workflow |
+| `factory graph [process.yaml] [--default]`                              | Draws a process: the file, the default workflow's or the project's                               |
+| `factory ui [--port <n>] [--no-open]`                                   | Opens the local dashboard in the browser                                                         |
+| `factory update`                                                        | Updates the CLI and the skills to the latest release                                             |
 
 Every command prints Markdown with a YAML header, readable by you and by Claude.
 
@@ -210,25 +211,34 @@ Once the first spec is written, later tasks follow it like any project format.
 
 A workflow changes the process, the reviews or the agent prompts. It is a folder with any of `process.yaml`, `reviews.yaml` and `agents/<name>.md`; every missing file falls back to the default workflow. It can also bring the skills it needs (see [Skills a workflow needs](#skills-a-workflow-needs)).
 
+There is nothing to install beforehand. To run a task with a workflow, type its name in Claude Code:
+
+```
+/factory workflow web "Add a pricing page"
+```
+
+factory looks for `web`:
+
+1. on your machine: the project's `workflows/web/` folder, then the workflows already downloaded in `~/.factory/workflows/`;
+2. on the [marketplace](https://augmented-software-factory.com/marketplace/): the public GitHub repo named `factory-workflow-web` (or `factory-web`, or `web`) with the topic `software-factory-workflow`. It is downloaded, checked and used right away, and factory says which repo it comes from. When several repos have that name, factory lists them and downloads none;
+3. otherwise, it asks you for the workflow's git URL.
+
+The task keeps that workflow to the end, whatever the project's workflow is; `factory status` and the dashboard show each task's workflow. In place of a name, you can give a folder or a git URL, and `default` is the default workflow.
+
+A workflow holds instructions and scripts that run on your machine, and anyone can publish one on the marketplace: check the repo factory names before you use a workflow you do not know.
+
+Without a request, the same command finds and checks a workflow, and says what it needs, without starting a task:
+
 ```bash
-factory add-workflow ./workflows/house                       # a folder in your repo
-factory add-workflow git@github.com:my-team/factory-workflow.git   # a shared git repo
-factory add-workflow ./workflows/house --default             # and make it the project's workflow
+factory workflow web                                                 # by its name
+factory workflow ./workflows/house                                   # a folder in your repo
+factory workflow git@github.com:my-team/factory-workflow-house.git   # a git repo, public or private
+factory workflow web --default                                       # and make it the project's workflow
 ```
 
-`factory add-workflow` checks the workflow and leaves the project's workflow as it is: a task runs it with `/factory workflow <name> "<request>"` (see below). With `--default`, it also becomes the project's workflow. A git workflow is cloned into `~/.factory/workflows/<name>`; adding it again pulls the latest version. The default workflow is in [`workflows/default/`](workflows/default/): start from a copy.
+A downloaded workflow stays as it is until you give its git URL again, which pulls the latest version. The default workflow is in [`workflows/default/`](workflows/default/): start from a copy.
 
-The project's workflow is the `workflow:` line of `.factory/config.yaml`, which `factory add-workflow --default` writes; without it, the project uses the default workflow. `factory status` and `factory graph` give the workflow in use in their header. Commit `.factory/config.yaml` so the team uses the same workflow; with a git workflow, each developer runs `factory add-workflow <git URL>` once to clone it, without `--default` since the config already names it. Open tasks follow the project's workflow at their next command.
-
-### Run one task with another workflow
-
-To run a single task with another installed workflow, for example an audit workflow from the marketplace, type in Claude Code:
-
-```
-/factory workflow audit-by-someone "Audit the billing module"
-```
-
-Claude runs `factory start "<request>" … --workflow audit-by-someone`. The name is a folder of `~/.factory/workflows/` (a git workflow also answers to its name without the `factory-` or `factory-workflow-` prefix), `default` for the default workflow, or a path. The task keeps that workflow to the end, whatever the project's `workflow:` line says; `factory status` and the dashboard show each task's workflow. When the name is not installed, the error lists the installed workflows.
+The project's workflow is the `workflow:` line of `.factory/config.yaml`, which `--default` writes; without it, the project uses the default workflow. `factory status` and `factory graph` give the workflow in use in their header. Commit `.factory/config.yaml` so the team uses the same workflow: a developer who does not have it gets it from the marketplace at their first task. If it is not on the marketplace, each developer runs `factory workflow <git URL>` once. Open tasks follow the project's workflow at their next command.
 
 To build a process with Claude, type `/factory-process` in Claude Code. Claude asks you what each step does, where it goes back to on failure, and which agent or review it runs; after each step it shows the whole process, drawn by `factory graph`:
 
@@ -265,7 +275,7 @@ A workflow lists the skills its agents and reviews use in `skills-lock.json`, th
 npx skills add coreyhaines31/marketingskills --skill seo-audit --agent codex -y
 ```
 
-Commit `skills-lock.json` and add `.agents/` to the folder's `.gitignore`. `factory add-workflow` installs the skills in the workflow's own folder (`.agents/skills/`), never in `~/.claude`, and lists what the workflow needs: its skills, and whether its coding agents are installed. `factory start` and `factory run` install what is missing or changed since. Each agent and review step gives the subagent the path of the skills, so they work with Claude Code, Codex and OpenCode.
+Commit `skills-lock.json` and add `.agents/` to the folder's `.gitignore`. factory installs the skills in the workflow's own folder (`.agents/skills/`), never in `~/.claude`, when it finds the workflow, and again at `factory run` when one is missing or changed since. `factory workflow <name>` lists what the workflow needs: its skills, and whether its coding agents are installed. Each agent and review step gives the subagent the path of the skills, so they work with Claude Code, Codex and OpenCode.
 
 This needs Node.js (`npx`; `FACTORY_NPX_BIN` points to another one) and access to the skills' repos. factory refuses a skill whose content does not match the lock file. A skill's instructions run with the subagents' permissions: read the skills of a workflow before you add it.
 
