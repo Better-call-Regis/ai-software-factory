@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { Config } from "./config";
-import { gitCommonDir } from "./git";
+import { gitDirs } from "./git";
 import type { Task } from "./state";
 
 const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
@@ -83,9 +83,12 @@ export function taskLimits(home: string, config: Config, task: Task): Limits {
 	};
 }
 
-/** Git folders of the task's repos, in the original repos. */
+/**
+ * Git folders of the task's repos, in the original repos. A worktree's own one is
+ * inside the shared one, but Codex keeps it read-only unless it is named.
+ */
 export function taskGitDirs(task: Task): string[] {
-	return task.worktrees.flatMap((w) => gitCommonDir(w.path) ?? []);
+	return task.worktrees.flatMap((w) => gitDirs(w.path));
 }
 
 /**

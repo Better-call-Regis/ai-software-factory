@@ -44,6 +44,14 @@ describe("outdatedSkills", () => {
 		rmSync(join(claude, "skills/factory-spec-format"), { recursive: true });
 		expect(outdatedSkills(claude)).toEqual(["factory", "factory-spec-format"]);
 	});
+
+	test("names a skill once, and sees the ones Codex misses", () => {
+		const claude = tmp();
+		installSkill(claude);
+		writeFileSync(join(claude, "skills/factory/SKILL.md"), "old");
+		rmSync(join(claude, ".agents/skills/factory"), { recursive: true });
+		expect(outdatedSkills(claude)).toEqual(["factory"]);
+	});
 });
 
 describe("latestVersion", () => {

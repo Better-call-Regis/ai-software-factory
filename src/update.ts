@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { EMBEDDED_SKILLS } from "./embedded";
 import { hooksInstalled } from "./hooks";
+import { skillFolders } from "./skill";
 
 export const REPO = "Better-call-Regis/ai-software-factory";
 const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
@@ -25,17 +26,24 @@ export function compareVersions(a: string, b: string): number {
 
 /** Names of installed skills that differ from the CLI's; empty when the skills were never installed. */
 export function outdatedSkills(claude: string): string[] {
-	const skills = Object.entries(EMBEDDED_SKILLS).map(([rel, content]) => ({
-		name: dirname(rel),
-		file: join(claude, "skills", rel),
-		content,
-	}));
+	const skills = skillFolders(claude).flatMap((folder) =>
+		Object.entries(EMBEDDED_SKILLS).map(([rel, content]) => ({
+			name: dirname(rel),
+			file: join(folder, rel),
+			content,
+		})),
+	);
 	if (!skills.some((s) => existsSync(s.file))) return [];
-	const outdated = skills
-		.filter(
-			(s) => !existsSync(s.file) || readFileSync(s.file, "utf8") !== s.content,
-		)
-		.map((s) => s.name);
+	const outdated = [
+		...new Set(
+			skills
+				.filter(
+					(s) =>
+						!existsSync(s.file) || readFileSync(s.file, "utf8") !== s.content,
+				)
+				.map((s) => s.name),
+		),
+	];
 	return hooksInstalled(claude) ? outdated : [...outdated, "hooks"];
 }
 

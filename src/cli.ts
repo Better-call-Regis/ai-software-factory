@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import pkg from "../package.json";
+import { inCodexSandbox, insideAgent, openingCommand } from "./agent-session";
 import { answer } from "./commands/answer";
 import { approve } from "./commands/approve";
 import { ask as askDeveloper } from "./commands/ask";
@@ -102,39 +103,53 @@ function needsInit(ctx: Ctx): boolean {
 	return !listTasks(ctx.home).some((t) => isInside(ctx.cwd, t.task_dir));
 }
 
-/** Runs the init: prompt returned to the agent inside Claude Code, otherwise a new Claude Code session. */
+/** Runs the init: prompt returned to the coding agent that runs the command, otherwise a new session of the first one installed. */
 function runInit(ctx: Ctx, project: boolean, reason?: string): number {
 	const result = init(ctx, {
 		project,
 		claudeDir: claudeDir(),
-		insideClaude: process.env.CLAUDECODE === "1",
+		insideAgent: insideAgent(),
 		reason,
 	});
 	if (result.mode === "print") {
 		process.stdout.write(result.output);
 		return 0;
 	}
-	const bin = process.env.FACTORY_CLAUDE_BIN || "claude";
+	const { command, binVar } = openingCommand(result.output);
 	try {
-		const proc = Bun.spawnSync([bin, result.output], {
+		const proc = Bun.spawnSync(command, {
 			cwd: ctx.cwd,
 			stdio: ["inherit", "inherit", "inherit"],
 		});
 		return proc.exitCode ?? 1;
 	} catch (e) {
 		throw new Error(
-			`cannot start Claude Code (${bin}): ${(e as Error).message}`,
+			`cannot start the coding agent ${command[0]} (${binVar} names another one): ${(e as Error).message}`,
 		);
 	}
 }
 
 const WORKFLOW_USAGE = "factory workflow <name, folder or git URL>";
 
-/** In a terminal, asks the developer; Claude asks them itself. */
+/** In a terminal, asks the developer; a coding agent asks them itself. */
 const ask: Ask | undefined =
-	process.stdin.isTTY && process.stdout.isTTY && process.env.CLAUDECODE !== "1"
+	process.stdin.isTTY && process.stdout.isTTY && !insideAgent()
 		? (question) => prompt(question)
 		: undefined;
+
+/** Commands that write factory's state, use the network or start other agents. */
+const NEED_ACCESS = [
+	"--init",
+	"start",
+	"workflow",
+	"done",
+	"run",
+	"approve",
+	"feedback",
+	"answer",
+	"update",
+	"ui",
+];
 
 /** Commands that print no update notice. */
 const NO_NOTICE = ["--version", "-v", "update", "ui", "signal", "ask"];
@@ -212,6 +227,14 @@ export function main(argv: string[]): number | null {
 			console.log(USAGE);
 			return 0;
 		}
+		if (NEED_ACCESS.includes(command ?? "") && inCodexSandbox())
+			throw new Error(
+				`factory ${command} cannot work in Codex's sandbox: it writes in ${ctx.home} and may start other coding agents. Run the same command again outside the sandbox, with the developer's approval.`,
+			);
+		if (command === "ask" && insideAgent() && !process.env.FACTORY_HEADLESS)
+			throw new Error(
+				"factory ask is for the subagents of `factory run`: start `factory run`, and its subagent asks the question itself. To ask the developer something of your own, ask them here.",
+			);
 		if (command === "--init")
 			return runInit(ctx, args(rest).values.project ?? false);
 		if (NEED_CONFIG.includes(command) && needsInit(ctx)) {

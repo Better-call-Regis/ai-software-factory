@@ -9,7 +9,7 @@ import {
 	recordApp,
 } from "../desktop-app";
 import { render } from "../output";
-import { installSkill, type SkillStatus } from "../skill";
+import { installSkill, type SkillStatus, skillFolders } from "../skill";
 import { assetUrl, compareVersions, REPO } from "../update";
 
 export type UpdateDeps = {
@@ -98,10 +98,10 @@ export function update(
 			: "# factory is up to date",
 		"",
 		cliLine,
-		`- Skills: ${skills}, in ${join(deps.claudeDir, "skills")}`,
+		`- Skills: ${skills}, in ${skillFolders(deps.claudeDir).join(" and ")}`,
 		...(app.line ? [app.line] : []),
 		"",
-		"Claude Code loads updated skills in its next session. Carry on with the current task: run `factory step`.",
+		"Your coding agent loads updated skills in its next session. Carry on with the current task: run `factory step`.",
 	].join("\n");
 	return render(
 		{ type: "update", cli, version: latest, skills, app: app.status },

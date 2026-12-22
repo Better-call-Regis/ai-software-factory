@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { advance, parseProcess, returnTo } from "../src/process";
 import {
-	DEFAULT_WORKFLOW_DIR,
+	defaultDir,
 	installedWorkflows,
 	resolveWorkflow,
 	WorkflowError,
@@ -15,8 +15,8 @@ describe("resolveWorkflow", () => {
 	test("without a workflow, everything comes from the default workflow", () => {
 		const workflow = resolveWorkflow(null, "/project", home);
 		expect(workflow.name).toBe("default");
-		expect(workflow.process).toBe(join(DEFAULT_WORKFLOW_DIR, "process.yaml"));
-		expect(workflow.reviews).toBe(join(DEFAULT_WORKFLOW_DIR, "reviews.yaml"));
+		expect(workflow.process).toBe(join(defaultDir(), "process.yaml"));
+		expect(workflow.reviews).toBe(join(defaultDir(), "reviews.yaml"));
 		expect(Object.keys(workflow.agents).sort()).toEqual([
 			"builder",
 			"planner",
@@ -41,10 +41,8 @@ describe("resolveWorkflow", () => {
 		expect(workflow.agents.security).toBe(
 			join(root, "workflows/house/agents/security.md"),
 		);
-		expect(workflow.agents.spec).toBe(
-			join(DEFAULT_WORKFLOW_DIR, "agents/spec.md"),
-		);
-		expect(workflow.process).toBe(join(DEFAULT_WORKFLOW_DIR, "process.yaml"));
+		expect(workflow.agents.spec).toBe(join(defaultDir(), "agents/spec.md"));
+		expect(workflow.process).toBe(join(defaultDir(), "process.yaml"));
 	});
 
 	test("a plain name means an installed workflow", () => {
@@ -82,7 +80,7 @@ describe("resolveWorkflow", () => {
 	test("default names the default workflow", () => {
 		const workflow = resolveWorkflow("default", "/project", tmp());
 		expect(workflow.name).toBe("default");
-		expect(workflow.dir).toBe(DEFAULT_WORKFLOW_DIR);
+		expect(workflow.dir).toBe(defaultDir());
 	});
 
 	test("a name also matches a git workflow by its marketplace name, without the factory prefix", () => {

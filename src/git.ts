@@ -66,13 +66,14 @@ export function commitsAhead(worktree: string, base: string): number {
 	return Number(r.out);
 }
 
-/** Git folder shared by all the worktrees of this one's repo; null outside a repo. */
-export function gitCommonDir(worktree: string): string | null {
-	if (!isRepo(worktree)) return null;
+/** Git folders a commit in this worktree writes in: the one all the repo's worktrees share, and its own; none outside a repo. */
+export function gitDirs(worktree: string): string[] {
+	if (!isRepo(worktree)) return [];
 	const r = git(worktree, [
 		"rev-parse",
 		"--path-format=absolute",
 		"--git-common-dir",
+		"--git-dir",
 	]);
-	return r.ok ? r.out : null;
+	return r.ok ? [...new Set(r.out.split("\n"))] : [];
 }

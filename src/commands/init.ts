@@ -16,8 +16,8 @@ export interface InitOptions {
 	/** --project: config in `factory.yaml` at the root instead of `.factory/config.yaml`. */
 	project: boolean;
 	claudeDir: string;
-	/** Run from Claude Code: return the prompt instead of opening a session. */
-	insideClaude: boolean;
+	/** Run by a coding agent: return the prompt instead of opening a session. */
+	insideAgent: boolean;
 	reason?: string;
 }
 
@@ -48,7 +48,7 @@ export function init(ctx: Ctx, options: InitOptions): InitResult {
 		siblings: detectSiblingRepos(root),
 		skill,
 	});
-	if (!options.insideClaude) return { mode: "spawn", output: prompt };
+	if (!options.insideAgent) return { mode: "spawn", output: prompt };
 	return {
 		mode: "print",
 		output: render(

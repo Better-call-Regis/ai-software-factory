@@ -1,11 +1,13 @@
 ---
 name: factory
-description: Takes a feature request through the factory process, from spec to PR, by following the `factory` CLI. Use when the developer types /factory followed by a request in quotes, /factory workflow followed by a workflow name and a request, or /factory init, asks to set up a project for factory, or to resume a factory task.
+description: Takes a feature request through the factory process, from spec to PR, by following the `factory` CLI. Use when the developer types /factory (or $factory in Codex) followed by a request in quotes, /factory workflow followed by a workflow name and a request, or /factory init, asks to set up a project for factory, or to resume a factory task.
 ---
 
 # factory
 
 The `factory` CLI holds the process, the state and the gates; you carry out the steps. What comes next always comes from `factory step` or `factory done`: never skip a step and never guess the next one.
+
+The developer may type `$factory` in place of `/factory`: in Codex, that is how a skill is called. Both mean the same.
 
 ## Set up a project: `/factory init`
 
@@ -40,6 +42,8 @@ Every `factory` output is a Markdown document with a YAML header. Read the heade
 | `agent`, `reviews`, `script` | Start `factory run` in the background (for example with the Bash tool's background mode), then `factory wait` in the background too. `factory run` runs this step and the ones after it until the developer is needed, and its output is the step to do next. While it works, `factory log` shows where the subagent stands: tell the developer in a line when they ask, or now and then on a long step. Its `silent_for` says how long the subagent has written nothing: when it is long and the log's last line is not a long command, tell the developer the subagent may be stuck, and let them decide. |
 | `human`   | Show the developer the deliverable the step names, or the previous step's (spec, plan, mockup or test plan) and ask for their answer. Before ending your turn, start `factory wait` in the background: the developer may answer in factory ui instead of here. They approve here: `factory approve`. They give feedback here: `factory feedback "<text>"`. At the human test, first start the task's local stack as the step's "Local stack" section says, and stop it once the developer has answered. Then pick the destination among those the step lists, for example `--goto build` for a bug or `--goto spec` for a change to the spec. Feedback given in factory ui comes without a destination: the step then shows a "Destination to choose" section, and you pick it the same way. |
 
+An `agent` step also shows the subagent's instructions. They are not for you: do not follow them, and do not ask the developer what they say to ask. The subagent does it, and its question reaches you through `factory wait`.
+
 Start again with the next output until `status: done`.
 
 - When a background `factory wait` ends with `question: pending` in its header, a subagent asks the developer something with `factory ask`: put the question to them as it is, then pass on their answer with `factory answer "<answer>"` (add `--id <n>` when several are pending). The subagent resumes by itself. Then start `factory wait` again while `factory run` goes on. Any other `factory wait` output that arrives while `factory run` works can be ignored: the run's own output says what comes next.
@@ -50,6 +54,12 @@ Start again with the next output until `status: done`.
 - When a background `factory wait` ends at a human step, its output is the step to do now: the developer answered in factory ui (`last_outcome` says how). Tell them in one line what they decided there, then carry on with that step. If you already moved on because they answered here, ignore it. If it says `outcome: timeout`, ask the developer again.
 - The `pr` step runs in a subagent like the others: it opens one PR per changed repo and closes the step. When the task is done, give the developer the PR links.
 - If `factory run` cannot start the coding agent (not installed, not signed in), carry out the step yourself: follow its role and prompt in the worktree given under "Context", then run `factory done`. For a `reviews` step, run each agent review listed, write its report where the step says with a YAML header `verdict: pass` or `verdict: fail`, then run `factory done`. At the `pr` step, open one PR per repo listed under "Changed repos" with your own tools (for example `gh pr create`), each linking to the others, then run `factory done --pr <url> --pr <url>`, in the order of the list.
+
+### In Codex
+
+- factory writes in `~/.factory` and starts other coding agents, which Codex's sandbox blocks. Run every `factory` command outside the sandbox: ask for that approval with the command, and offer the developer to remember it for commands that start with `factory`.
+- Nothing wakes you up when a background command ends: stay in your turn and wait. Start `factory run`, then `factory wait`, each as a command that keeps running, and check on both until one ends. Never start a second `factory run` while the first one works. If `factory wait` ends with `question: pending`, ask the developer and end your turn; when they reply, pass on the answer, start `factory wait` again and go on waiting for the same `factory run`.
+- At a human step, ask the developer and end your turn. Do not start `factory wait`: if they answered in factory ui instead, `factory step` gives the next step when they come back to you.
 
 ## Updates
 

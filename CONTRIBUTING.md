@@ -57,6 +57,6 @@ The desktop app needs [Rust](https://rustup.rs) 1.92 or later. It does not bundl
 | `src/init.ts`            | Project detections and the init prompt                                                                   |
 | `src/output.ts`          | Markdown output with a YAML header                                                                       |
 | `workflows/default/`     | The default process, reviews and agents                                                                  |
-| `skill/factory/`         | The Claude Code skill                                                                                    |
+| `skill/factory/`         | The skill of the loop                                                                                    |
 | `scripts/build.ts`       | Compiles the binaries                                                                                    |
 | `site/`                  | The website: `bun site/build.ts` writes it to `dist/site/` (`--fetch` lists the marketplace from GitHub) |

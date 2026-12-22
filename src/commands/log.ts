@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { codingAgent, readableLog } from "../coding-agents";
 import { render } from "../output";
+import { questionSection } from "../questions";
 import type { AgentRun, Task } from "../state";
 import { type Ctx, resolveTask } from "../task";
 
@@ -43,11 +44,16 @@ function silentFor(r: AgentRun): string {
 /** `factory log`: where the subagent stands, for the orchestrator to tell the developer. */
 export function log(ctx: Ctx, branch?: string, lines = 40): string {
 	const { task } = resolveTask(ctx, branch);
+	const question = questionSection(task);
+	const pending: Record<string, string> = question
+		? { question: "pending" }
+		: {};
+	const intro = question ? `${question}\n\n` : "";
 	const latest = latestRun(task, lines);
 	if (!latest) {
 		return render(
-			{ type: "log", task: task.branch },
-			"# No subagent ran yet\n\nStart one with `factory run`.",
+			{ type: "log", task: task.branch, ...pending },
+			`${intro}# No subagent ran yet\n\nStart one with \`factory run\`.`,
 		);
 	}
 	const { run: r, running } = latest;
@@ -61,8 +67,9 @@ export function log(ctx: Ctx, branch?: string, lines = 40): string {
 			model: r.model,
 			running,
 			...(running ? { silent_for: silentFor(r) } : {}),
+			...pending,
 			log: r.log,
 		},
-		`# Subagent ${r.agent} (${r.coding_agent}) ${running ? "at work" : "finished"}\n\nLast ${latest.lines.length} lines of its log:\n\n\`\`\`\n${latest.lines.join("\n")}\n\`\`\``,
+		`${intro}# Subagent ${r.agent} (${r.coding_agent}) ${running ? "at work" : "finished"}\n\nLast ${latest.lines.length} lines of its log:\n\n\`\`\`\n${latest.lines.join("\n")}\n\`\`\``,
 	);
 }

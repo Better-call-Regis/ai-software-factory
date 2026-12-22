@@ -24,7 +24,7 @@ xattr -d com.apple.quarantine ~/.local/bin/factory
 
 ## Commands
 
-You rarely type these yourself: Claude does, through the skill. They are useful to check on a task.
+You rarely type these yourself: your coding agent does, through the skill. They are useful to check on a task.
 
 | Command                                                                 | What it does                                                                                     |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -46,7 +46,7 @@ You rarely type these yourself: Claude does, through the skill. They are useful 
 | `factory ui [--port <n>] [--no-open]`                                   | Opens the local dashboard in the browser                                                         |
 | `factory update`                                                        | Updates the CLI and the skills to the latest release                                             |
 
-Every command prints Markdown with a YAML header, readable by you and by Claude.
+Every command prints Markdown with a YAML header, readable by you and by your coding agent.
 
 ## Configuration
 
@@ -99,7 +99,7 @@ factory does not remove worktrees, so it does not drop the database either: `dro
 
 A workflow changes the process, the reviews or the agent prompts. It is a folder with any of `process.yaml`, `reviews.yaml` and `agents/<name>.md`; every missing file falls back to the default workflow. It can also bring the skills it needs (see [Skills a workflow needs](#skills-a-workflow-needs)).
 
-There is nothing to install beforehand. To run a task with a workflow, type its name in Claude Code:
+There is nothing to install beforehand. To run a task with a workflow, type its name in your coding agent (`$factory` in place of `/factory` in Codex):
 
 ```
 /factory workflow web "Add a pricing page"
@@ -128,7 +128,7 @@ A downloaded workflow stays as it is until you give its git URL again, which pul
 
 The project's workflow is the `workflow:` line of `.factory/config.yaml`, which `--default` writes; without it, the project uses the default workflow. `factory status` and `factory graph` give the workflow in use in their header. Commit `.factory/config.yaml` so the team uses the same workflow: a developer who does not have it gets it from the marketplace at their first task. If it is not on the marketplace, each developer runs `factory workflow <git URL>` once. Open tasks follow the project's workflow at their next command.
 
-To build a process with Claude, type `/factory-process` in Claude Code. Claude asks you what each step does, where it goes back to on failure, and which agent or review it runs; after each step it shows the whole process, drawn by `factory graph`:
+To build a process, type `/factory-process` in your coding agent (`$factory-process` in Codex). It asks you what each step does, where it goes back to on failure, and which agent or review it runs; after each step it shows the whole process, drawn by `factory graph`:
 
 ```
 ┌─────────────────────────────────────┐◄──┐
@@ -203,6 +203,8 @@ Each workflow agent names its coding agent and model in its header (`coding_agen
 - **Questions.** When a subagent needs you, it runs `factory ask "<question>"`, which waits for your answer. Claude sees the question (`factory wait` wakes up) and asks you; it passes your answer on with `factory answer "<answer>"`. You can also answer in the dashboard. `factory ask` hands back every 90 seconds without an answer, under the 2 minutes coding agents give a shell command: the subagent then runs it again, and the question stays pending until you answer. If you answer between two calls, the next one hands the answer over.
 - **Failure.** When a subagent fails, or its background work was cut, `factory run` stops with the end of its log; the step stays open. Claude tells you, then runs it again or carries out the step itself.
 
+In Codex, `factory` commands must run outside its sandbox: factory writes in `~/.factory` and starts other coding agents. Codex asks you to approve them.
+
 Without `factory run`, the loop still works as before: Claude carries out each step itself and runs `factory done`.
 
 ## Local dashboard
@@ -242,18 +244,19 @@ Once the first spec is written, later tasks follow it like any project format.
 
 ## Where files live
 
-| Path                                       | Content                                |
-| ------------------------------------------ | -------------------------------------- |
-| `~/.factory/tasks/`                        | One JSON file per task                 |
-| `~/.factory/worktrees/<project>/<branch>/` | The task's worktrees, one per repo     |
-| `~/.factory/reports/`                      | Step reports: control output, reviews  |
-| `~/.factory/runs/`                         | Logs of the subagents of `factory run` |
-| `~/.factory/workflows/`                    | Workflows added from git               |
-| `~/.claude/skills/factory/`                | The Claude Code skill                  |
-| `~/.claude/skills/factory-spec-format/`    | The default spec format                |
-| `~/.claude/skills/factory-process/`        | The process builder                    |
-| `~/.claude/settings.json`                  | Hooks that run `factory signal`        |
-| `~/.factory/signals/`                      | What Claude waits for, per task        |
+| Path                                       | Content                                 |
+| ------------------------------------------ | --------------------------------------- |
+| `~/.factory/tasks/`                        | One JSON file per task                  |
+| `~/.factory/worktrees/<project>/<branch>/` | The task's worktrees, one per repo      |
+| `~/.factory/reports/`                      | Step reports: control output, reviews   |
+| `~/.factory/runs/`                         | Logs of the subagents of `factory run`  |
+| `~/.factory/workflows/`                    | Workflows added from git                |
+| `~/.claude/skills/factory/`                | The skill, for Claude Code and OpenCode |
+| `~/.claude/skills/factory-spec-format/`    | The default spec format                 |
+| `~/.claude/skills/factory-process/`        | The process builder                     |
+| `~/.agents/skills/`                        | The same three skills, for Codex        |
+| `~/.claude/settings.json`                  | Hooks that run `factory signal`         |
+| `~/.factory/signals/`                      | What Claude waits for, per task         |
 
 Set `FACTORY_HOME` to move `~/.factory`.
 
@@ -279,7 +282,7 @@ rm -rf ~/.local/share/ai-factory ~/.local/share/applications/ai-factory.desktop 
 ```
 
 ```bash
-rm -rf ~/.claude/skills/factory ~/.claude/skills/factory-spec-format ~/.claude/skills/factory-process ~/.factory
+rm -rf ~/.claude/skills/factory ~/.claude/skills/factory-spec-format ~/.claude/skills/factory-process ~/.agents/skills/factory ~/.agents/skills/factory-spec-format ~/.agents/skills/factory-process ~/.factory
 ```
 
 Then remove the hooks whose command starts with `factory signal` from `~/.claude/settings.json`.

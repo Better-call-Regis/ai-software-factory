@@ -17,10 +17,16 @@ export function defaultWorkflowDir(source: string, cache: string): string {
 		: materializeWorkflow(cache);
 }
 
-export const DEFAULT_WORKFLOW_DIR = defaultWorkflowDir(
-	SOURCE_WORKFLOW_DIR,
-	join(factoryHome(), "cache", `default-workflow-${pkg.version}`),
-);
+let found: string | null = null;
+
+/** The default workflow's folder, looked up at its first use: a command that does not need it writes nothing. */
+export function defaultDir(): string {
+	found ??= defaultWorkflowDir(
+		SOURCE_WORKFLOW_DIR,
+		join(factoryHome(), "cache", `default-workflow-${pkg.version}`),
+	);
+	return found;
+}
 
 export interface Workflow {
 	name: string;
@@ -46,7 +52,7 @@ export function resolveWorkflow(
 	projectRoot: string,
 	home: string,
 ): Workflow {
-	if (value === null) return load("default", DEFAULT_WORKFLOW_DIR);
+	if (value === null) return load("default", defaultDir());
 
 	if (isWorkflowPath(value)) {
 		const dir = resolve(projectRoot, value);
@@ -58,7 +64,7 @@ export function resolveWorkflow(
 	}
 
 	const dir = localWorkflow(value, projectRoot, home);
-	if (dir === DEFAULT_WORKFLOW_DIR) return load("default", dir);
+	if (dir === defaultDir()) return load("default", dir);
 	if (dir) return load(basename(dir), dir);
 	const root = join(home, "workflows");
 	const installed = installedWorkflows(home);
@@ -91,7 +97,7 @@ export function localWorkflow(
 		? name
 		: installed.find((n) => workflowTitle(n) === name);
 	if (found) return join(home, "workflows", found);
-	return name === "default" ? DEFAULT_WORKFLOW_DIR : null;
+	return name === "default" ? defaultDir() : null;
 }
 
 /** Installed workflows: the folders of `<home>/workflows`, sorted. */
@@ -110,10 +116,10 @@ function isDir(path: string): boolean {
 function load(name: string, dir: string): Workflow {
 	const pick = (rel: string): string => {
 		const own = join(dir, rel);
-		return existsSync(own) ? own : join(DEFAULT_WORKFLOW_DIR, rel);
+		return existsSync(own) ? own : join(defaultDir(), rel);
 	};
 	const agents: Record<string, string> = {};
-	for (const base of new Set([DEFAULT_WORKFLOW_DIR, dir])) {
+	for (const base of new Set([defaultDir(), dir])) {
 		const agentsDir = join(base, "agents");
 		if (!existsSync(agentsDir)) continue;
 		for (const file of readdirSync(agentsDir)) {
@@ -133,5 +139,5 @@ function load(name: string, dir: string): Workflow {
 /** File `rel` of the workflow, or of the default workflow when the workflow lacks it. */
 export function workflowFile(workflow: Workflow, rel: string): string {
 	const own = join(workflow.dir, rel);
-	return existsSync(own) ? own : join(DEFAULT_WORKFLOW_DIR, rel);
+	return existsSync(own) ? own : join(defaultDir(), rel);
 }
