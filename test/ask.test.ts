@@ -86,6 +86,24 @@ describe("factory ask", () => {
 		expect(task().questions?.length).toBe(2);
 	});
 
+	test("two reviewers asking the same thing each get their own answer", () => {
+		const { ctx, task, moveTo } = j3();
+		moveTo("reviews");
+		ask(ctx, "Is this public?", undefined, { ...quick, agent: "security" });
+		ask(ctx, "Is this public?", undefined, { ...quick, agent: "seo" });
+		ask(ctx, "Is this public?", undefined, { ...quick, agent: "seo" });
+		expect(task().questions?.map((q) => q.agent)).toEqual(["security", "seo"]);
+		const out = step(ctx);
+		expect(out).toContain("- Question 1 (step reviews, security): Is this");
+		expect(out).toContain("- Question 2 (step reviews, seo): Is this");
+		expect(out).toContain("--id <n>");
+		answer(ctx, "no", 2);
+		const seo = { ...quick, agent: "seo" };
+		expect(ask(ctx, "Is this public?", undefined, seo)).toContain(
+			"question: 2\n",
+		);
+	});
+
 	test("refuses an empty question", () => {
 		const { ctx } = j3();
 		expect(() => ask(ctx, "  ")).toThrow("give the question");

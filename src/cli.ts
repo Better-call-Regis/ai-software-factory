@@ -216,7 +216,7 @@ function runUi(home: string, rest: string[]): null {
 }
 
 /** Exit code, or null when the command keeps running (factory ui). */
-export function main(argv: string[]): number | null {
+export async function main(argv: string[]): Promise<number | null> {
 	const [command, ...rest] = argv;
 	const ctx: Ctx = { cwd: process.cwd(), home: factoryHome() };
 	if (!NO_NOTICE.includes(command ?? "")) printUpdateNotice(ctx.home);
@@ -345,7 +345,9 @@ export function main(argv: string[]): number | null {
 				return print(approve(ctx, args(rest).values.branch));
 			case "run": {
 				const { values } = args(rest);
-				return print(run(ctx, values.branch, { once: values.once ?? false }));
+				return print(
+					await run(ctx, values.branch, { once: values.once ?? false }),
+				);
 			}
 			case "log": {
 				const { values } = args(rest);
@@ -383,6 +385,6 @@ export function main(argv: string[]): number | null {
 }
 
 if (import.meta.main) {
-	const code = main(Bun.argv.slice(2));
+	const code = await main(Bun.argv.slice(2));
 	if (code !== null) process.exit(code);
 }

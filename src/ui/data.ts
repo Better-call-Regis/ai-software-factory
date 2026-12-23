@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { readAgent } from "../agent";
 import { chooseAgent } from "../coding-agents";
-import { latestRun, runAlive, silentMinutes } from "../commands/log";
+import { currentRuns, runAlive, silentMinutes } from "../commands/log";
 import { reviewAgent } from "../commands/run";
 import { readSignal, type Signal } from "../commands/signal";
 import { repoBaseBranch } from "../config";
@@ -151,15 +151,15 @@ export interface TaskDetail extends TaskSummary {
 	history: HistoryEntry[];
 	/** How many times each step ran, and how many of those runs failed (review rounds). */
 	runs: Record<string, { count: number; failed: number }>;
-	/** Latest subagent started by `factory run`, with the end of its log; null when none ran. */
-	agent_run:
-		| (AgentRun & {
-				running: boolean;
-				/** Minutes since it last wrote to its log. */
-				silent: number;
-				lines: string[];
-		  })
-		| null;
+	/** Subagents of `factory run` at work, or the latest one, with the end of their logs; empty when none ran. */
+	agent_runs: (AgentRun & {
+		running: boolean;
+		/** Minutes since it last wrote to its log. */
+		silent: number;
+		/** The coding agent's name. */
+		who: string;
+		lines: string[];
+	})[];
 	/** API cost from the Claude Code transcripts; null without a Claude folder. */
 	cost: TaskCost | null;
 	prs: string[];
@@ -682,17 +682,13 @@ export function taskDetail(
 		reports,
 		history: task.history,
 		runs: runs(task),
-		agent_run: (() => {
-			const latest = latestRun(task, 60);
-			return latest
-				? {
-						...latest.run,
-						running: latest.running,
-						silent: silentMinutes(latest.run),
-						lines: latest.lines,
-					}
-				: null;
-		})(),
+		agent_runs: currentRuns(task, 60).map(({ run, running, lines }) => ({
+			...run,
+			running,
+			silent: silentMinutes(run),
+			who: agentName(run.coding_agent),
+			lines,
+		})),
 		cost: claudeDir ? taskCost(claudeDir, task) : null,
 		prs: task.prs ?? [],
 	};

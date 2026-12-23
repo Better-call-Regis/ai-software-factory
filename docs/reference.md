@@ -73,6 +73,7 @@ run: # optional: the coding agent and model of factory run's subagents
   permissions: auto # Claude Code subagents: auto (default) or bypass (no permission check)
   sandbox: true # macOS: subagents write only in the task's worktrees (default)
   writable: [] # more folders they may write in, e.g. [~/.wdm]
+  max_parallel_agents: 4 # agent reviews of one step that run at the same time (default)
   agents: # per workflow agent or review id: wins over the rest
     spec: { coding_agent: claude-code, model: sonnet }
 ```
@@ -165,6 +166,8 @@ reviewed:
 
 A pass that leaves a changed file out is refused: `factory run` asks the reviewer once more, then stops and names the files. The list is what the reviewer declares: it catches a forgotten repo or file, not a careless reading. Without `repos`, an agent review runs once, in the main worktree, whatever the task changed elsewhere: keep that for a review that does not read the changes.
 
+The agent reviews of one `reviews` step run side by side, 4 at most per task: set `run.max_parallel_agents` in the config to change it, `1` to run them one after the other. With `repos: changed`, each repo counts as one. The script reviews run after them, one at a time. The step waits for every verdict, then writes one report. The reviewers share the task's worktrees: if yours change files or start a server on a fixed port, use `1`. Two `reviews` steps in `process.yaml` still follow each other; to run their reviews together, put them in one `reviews.yaml`.
+
 A workflow meant to run with any coding agent leaves out `coding_agent` and `model` in its agents' headers, and `agent:` in its agent reviews, with a command written as plain instructions rather than a Claude Code command: each developer's `run` section then picks the coding agent, `claude-code` without one.
 
 ### Skills a workflow needs
@@ -211,9 +214,9 @@ Each workflow agent names its coding agent and model in its header (`coding_agen
 - **Force push.** Claude Code and opencode refuse `git push --force` and its usual variants. The rule reads the command's text, so protect your shared branches on the git host too.
 - **Background work.** A Claude Code subagent may start agents and commands in the background. When it ends its turn, `claude -p` waits for them one hour (10 minutes without factory), then stops them: set `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` to change it (`0` waits forever). When it stopped some, the run counts as failed even if the subagent went on afterwards, since the work that was cut may be missing; a review's report from that run is dropped. Only a `pr` step the subagent already closed stays closed. Subagents cannot schedule a wakeup for themselves (`ScheduleWakeup`, `CronCreate`): the step would sit idle until then.
 - **Updates.** The first `factory run` of a task updates the coding agents its workflow uses (`claude update`, `opencode upgrade`, `codex update`), so that a model alias such as `opus` means the latest model. The update stays on the release channel you installed: Homebrew's `claude-code` follows the stable channel, days behind `claude-code@latest`. A failed update is reported and the task goes on; nothing is updated while a subagent of another task runs, nor when a `FACTORY_*_BIN` variable names the binary. Set `FACTORY_AGENT_UPDATE=off` to turn it off.
-- **Progress.** The subagent's output goes to a log, in `~/.factory/runs/<project>/<branch>/`. `factory log` shows its last lines as readable text and, in `silent_for`, how long the subagent has written nothing: a long command, or a stall. factory never stops a silent subagent by itself. The dashboard shows the log live.
+- **Progress.** The subagent's output goes to a log, in `~/.factory/runs/<project>/<branch>/`. `factory log` shows its last lines as readable text and, in `silent_for`, how long the subagent has written nothing: a long command, or a stall. When several reviewers work, it shows each of them, and `silent_for` is the longest silence. factory never stops a silent subagent by itself. The dashboard shows the log live.
 - **Questions.** When a subagent needs you, it runs `factory ask "<question>"`, which waits for your answer. Claude sees the question (`factory wait` wakes up) and asks you; it passes your answer on with `factory answer "<answer>"`. You can also answer in the dashboard. `factory ask` hands back every 90 seconds without an answer, under the 2 minutes coding agents give a shell command: the subagent then runs it again, and the question stays pending until you answer. If you answer between two calls, the next one hands the answer over.
-- **Failure.** When a subagent fails, or its background work was cut, `factory run` stops with the end of its log; the step stays open. Claude tells you, then runs it again or carries out the step itself.
+- **Failure.** When a subagent fails, or its background work was cut, `factory run` stops with the end of its log; the step stays open. When one of several reviewers fails, those at work finish first, no other starts, and the retry runs only the reviews that have no report. Claude tells you, then runs it again or carries out the step itself.
 
 In Codex, `factory` commands must run outside its sandbox: factory writes in `~/.factory` and starts other coding agents. Codex asks you to approve them.
 

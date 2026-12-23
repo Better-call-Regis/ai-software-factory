@@ -38,49 +38,49 @@ esac
 }
 
 describe("coding agent update", () => {
-	test("the task's first run updates the coding agent before the subagent, and says so", () => {
+	test("the task's first run updates the coding agent before the subagent, and says so", async () => {
 		const { ctx } = j3();
 		const claude = fakeClaude();
-		const out = run(ctx, undefined, { env: claude.env, once: true });
+		const out = await run(ctx, undefined, { env: claude.env, once: true });
 		expect(claude.calls()).toEqual(["--version", "update", "--version", "-p"]);
 		expect(out).toContain("- claude-code: 1.0.0 → 1.1.0");
 	});
 
-	test("the next runs of the task do not update again", () => {
+	test("the next runs of the task do not update again", async () => {
 		const { ctx, moveTo } = j3();
 		const claude = fakeClaude();
-		run(ctx, undefined, { env: claude.env, once: true });
+		await run(ctx, undefined, { env: claude.env, once: true });
 		moveTo("spec");
-		run(ctx, undefined, { env: claude.env, once: true });
+		await run(ctx, undefined, { env: claude.env, once: true });
 		expect(claude.calls().filter((c) => c === "update")).toHaveLength(1);
 	});
 
-	test("a failed update is reported with its log and does not stop the task", () => {
+	test("a failed update is reported with its log and does not stop the task", async () => {
 		const { ctx } = j3();
 		const claude = fakeClaude(1);
-		const out = run(ctx, undefined, { env: claude.env, once: true });
+		const out = await run(ctx, undefined, { env: claude.env, once: true });
 		expect(claude.calls()).toContain("-p");
 		expect(out).toContain("- claude-code: update failed (exit 1), still 1.0.0");
 		const log = out.match(/Log: (\S+)/)?.[1] ?? "";
 		expect(readFileSync(log, "utf8")).toContain("updating");
 	});
 
-	test("FACTORY_AGENT_UPDATE=off and FACTORY_CLAUDE_BIN leave the coding agent alone", () => {
+	test("FACTORY_AGENT_UPDATE=off and FACTORY_CLAUDE_BIN leave the coding agent alone", async () => {
 		const off = fakeClaude();
-		run(j3().ctx, undefined, {
+		await run(j3().ctx, undefined, {
 			env: { ...off.env, FACTORY_AGENT_UPDATE: "off" },
 			once: true,
 		});
 		expect(off.calls()).toEqual(["-p"]);
 		const pinned = fakeClaude();
-		run(j3().ctx, undefined, {
+		await run(j3().ctx, undefined, {
 			env: { ...pinned.env, FACTORY_CLAUDE_BIN: pinned.bin },
 			once: true,
 		});
 		expect(pinned.calls()).toEqual(["-p"]);
 	});
 
-	test("does not update while a subagent of another task runs", () => {
+	test("does not update while a subagent of another task runs", async () => {
 		const { ctx, task } = j3();
 		const other = createTask(ctx.home, { ...task(), branch: "feat/other" });
 		updateTask(ctx.home, other.project, other.branch, () => ({
@@ -97,7 +97,7 @@ describe("coding agent update", () => {
 			],
 		}));
 		const claude = fakeClaude();
-		const out = run(ctx, "feat/x", { env: claude.env, once: true });
+		const out = await run(ctx, "feat/x", { env: claude.env, once: true });
 		expect(claude.calls()).toEqual(["-p"]);
 		expect(out).toContain("not updated: a subagent of another task is running");
 	});

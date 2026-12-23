@@ -30,6 +30,7 @@ describe("loadConfig", () => {
 				permissions: "auto",
 				sandbox: true,
 				writable: [],
+				max_parallel_agents: 4,
 				agents: {},
 			},
 		});
@@ -51,7 +52,7 @@ describe("loadConfig", () => {
 		const root = tmp();
 		writeTree(root, {
 			"factory.yaml":
-				"run:\n  coding_agent: opencode\n  model: opencode/free\n  permissions: bypass\n  sandbox: false\n  writable: [~/.wdm]\n  agents:\n    builder:\n      coding_agent: claude-code\n      model: opus\n",
+				"run:\n  coding_agent: opencode\n  model: opencode/free\n  permissions: bypass\n  sandbox: false\n  writable: [~/.wdm]\n  max_parallel_agents: 2\n  agents:\n    builder:\n      coding_agent: claude-code\n      model: opus\n",
 		});
 		expect(loadConfig(root)?.run).toEqual({
 			coding_agent: "opencode",
@@ -59,6 +60,7 @@ describe("loadConfig", () => {
 			permissions: "bypass",
 			sandbox: false,
 			writable: ["~/.wdm"],
+			max_parallel_agents: 2,
 			agents: { builder: { coding_agent: "claude-code", model: "opus" } },
 		});
 	});
@@ -68,6 +70,10 @@ describe("loadConfig", () => {
 		["run:\n  agent: x\n", /factory\.yaml: run: unknown key: agent/],
 		["run:\n  model: 3\n", /factory\.yaml: run\.model must be a string/],
 		["run:\n  sandbox: 1\n", /run\.sandbox must be true or false/],
+		...["0", "1.5", "many"].map((v): [string, RegExp] => [
+			`run:\n  max_parallel_agents: ${v}\n`,
+			/factory\.yaml: run\.max_parallel_agents must be a positive integer/,
+		]),
 		["run:\n  writable: x\n", /run\.writable must be a list of paths/],
 		[
 			"run:\n  permissions: all\n",

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
@@ -10,6 +10,7 @@ import {
 	StateError,
 	saveTask,
 	taskFile,
+	updateTask,
 } from "../src/state";
 import { tmp } from "./helpers";
 
@@ -104,5 +105,38 @@ describe("task state", () => {
 		writeFileSync(file, "{not json");
 		expect(() => readTask(home, "demo", "feat/export-pdf")).toThrow(StateError);
 		expect(() => listTasks(home)).toThrow(file);
+	});
+
+	test("processes that update a task at the same time lose nothing", async () => {
+		const home = tmp();
+		createTask(home, input());
+		const script = join(home, "writer.ts");
+		writeFileSync(
+			script,
+			`import { updateTask } from ${JSON.stringify(join(import.meta.dir, "../src/state.ts"))};
+for (let i = 0; i < 25; i++)
+	updateTask(${JSON.stringify(home)}, "demo", "feat/export-pdf", (t) => ({
+		history: [...t.history, { at: "", step: process.argv[2] ?? "", outcome: String(i) }],
+	}));
+`,
+		);
+		const writers = ["a", "b", "c", "d"].map((name) =>
+			Bun.spawn([process.execPath, script, name]),
+		);
+		expect(await Promise.all(writers.map((w) => w.exited))).toEqual([
+			0, 0, 0, 0,
+		]);
+		expect(readTask(home, "demo", "feat/export-pdf")?.history.length).toBe(100);
+	});
+
+	test("a lock left by a crashed process does not block the task", () => {
+		const home = tmp();
+		createTask(home, input());
+		const lock = `${taskFile(home, "demo", "feat/export-pdf")}.lock`;
+		writeFileSync(lock, "");
+		utimesSync(lock, 1, 1);
+		updateTask(home, "demo", "feat/export-pdf", () => ({ title: "Export" }));
+		expect(readTask(home, "demo", "feat/export-pdf")?.title).toBe("Export");
+		expect(existsSync(lock)).toBe(false);
 	});
 });

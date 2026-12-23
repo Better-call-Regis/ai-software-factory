@@ -1,10 +1,13 @@
 import {
+	closeSync,
 	existsSync,
 	mkdirSync,
+	openSync,
 	readdirSync,
 	readFileSync,
 	renameSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
@@ -36,6 +39,8 @@ export interface Question {
 	id: number;
 	/** Step the task was at when the subagent asked. */
 	step: string;
+	/** Workflow agent or review that asked; absent on older tasks. */
+	agent?: string;
 	text: string;
 	asked_at: string;
 	answer?: string;
@@ -171,17 +176,50 @@ export function saveTask(home: string, task: Task, now = new Date()): Task {
 	return saved;
 }
 
-/** Re-reads the task and saves it with `patch` applied: for writers that run alongside others. */
+/** An update takes milliseconds: a lock this old was left by a process that crashed. */
+const STALE_LOCK_MS = 5_000;
+
+/** Runs `write` while no other process updates the same state file. */
+function locked<T>(file: string, write: () => T): T {
+	const lock = `${file}.lock`;
+	for (;;) {
+		try {
+			closeSync(openSync(lock, "wx"));
+			break;
+		} catch (e) {
+			if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+		}
+		const since = statSync(lock, { throwIfNoEntry: false })?.mtimeMs;
+		if (since !== undefined && Date.now() - since > STALE_LOCK_MS)
+			rmSync(lock, { force: true });
+		else Bun.sleepSync(5);
+	}
+	try {
+		return write();
+	} finally {
+		rmSync(lock, { force: true });
+	}
+}
+
+/**
+ * Re-reads the task and saves it with `patch` applied, one process at a time: for
+ * writers that run alongside others, like subagents that ask questions together.
+ */
 export function updateTask(
 	home: string,
 	project: string,
 	branch: string,
 	patch: (task: Task) => Partial<Task>,
 ): Task {
-	const task = readTask(home, project, branch);
-	if (!task)
-		throw new StateError(`no task on branch ${branch} of project ${project}`);
-	return saveTask(home, { ...task, ...patch(task) });
+	const missing = () =>
+		new StateError(`no task on branch ${branch} of project ${project}`);
+	const file = taskFile(home, project, branch);
+	if (!existsSync(file)) throw missing();
+	return locked(file, () => {
+		const task = readTask(home, project, branch);
+		if (!task) throw missing();
+		return saveTask(home, { ...task, ...patch(task) });
+	});
 }
 
 export function readTask(

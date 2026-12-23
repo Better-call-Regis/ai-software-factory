@@ -404,6 +404,33 @@ describe("session view", () => {
 		expect(show(11, 999999)).not.toMatch(/>(live|blocked)</);
 	});
 
+	test("reviewers at work side by side each show their log", () => {
+		const { home, moveTo } = j3();
+		const entry = (agent: string, ended = false) => {
+			writeTree(home, {
+				[`${agent}.jsonl`]: `{"type":"assistant","message":{"content":[{"type":"text","text":"Reading for ${agent}."}]}}\n`,
+			});
+			return {
+				step: "reviews",
+				agent,
+				coding_agent: "claude-code",
+				model: null,
+				log: join(home, `${agent}.jsonl`),
+				pid: process.pid,
+				started_at: "2026-01-01T10:00:00.000Z",
+				...(ended ? { ended_at: "2026-01-01T10:01:00.000Z" } : {}),
+			};
+		};
+		moveTo("reviews", {
+			agent_runs: [entry("security"), entry("seo"), entry("docs", true)],
+		});
+		const html = sessionView(detailOf(home), NONE, []);
+		expect(html).toContain("Reading for security.");
+		expect(html).toContain("Reading for seo.");
+		expect(html).not.toContain("Reading for docs.");
+		expect(html.match(/>live</g)?.length).toBe(2);
+	});
+
 	test("the log ends with its last line: the file's path comes before it", () => {
 		const { home, task } = j3();
 		const log = join(home, "run.jsonl");

@@ -12,6 +12,8 @@ export interface AskOptions {
 	 * asks again, and the question stays pending.
 	 */
 	maxMs?: number;
+	/** Who asks: the workflow agent or review (FACTORY_AGENT, set by `factory run`). */
+	agent?: string;
 }
 
 /**
@@ -19,7 +21,8 @@ export interface AskOptions {
  * state, and the command waits until `factory answer` (or factory ui) records the
  * answer, then prints it. Asking the same question again reuses it while it is
  * pending, or while its answer has not reached the subagent: the developer may
- * answer between two calls. Once delivered, the same text is a new question.
+ * answer between two calls. Two subagents that ask the same thing each get their
+ * own question. Once delivered, the same text is a new question.
  */
 export function ask(
 	ctx: Ctx,
@@ -36,14 +39,19 @@ export function ask(
 	const maxMs =
 		options.maxMs ?? (Number(process.env.FACTORY_ASK_TIMEOUT_MS) || 90 * 1000);
 
+	const agent = options.agent ?? process.env.FACTORY_AGENT;
+
 	const { task, home } = resolveTask(ctx, branch);
 	let id = 0;
 	updateTask(home, task.project, task.branch, (t) => {
 		const same =
-			pendingQuestions(t).find((q) => q.text === question) ??
+			pendingQuestions(t).find(
+				(q) => q.text === question && q.agent === agent,
+			) ??
 			t.questions?.findLast(
 				(q) =>
 					q.text === question &&
+					q.agent === agent &&
 					q.step === t.progress.step &&
 					q.delivered_at === undefined,
 			);
@@ -56,6 +64,7 @@ export function ask(
 		const added: Question = {
 			id,
 			step: t.progress.step,
+			...(agent ? { agent } : {}),
 			text: question,
 			asked_at: new Date().toISOString(),
 		};

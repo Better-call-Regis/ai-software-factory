@@ -228,7 +228,7 @@ function youCard(d: TaskDetail): string {
 			: say("All steps are done. No pull request recorded.");
 	} else if (d.waiting === "question" && d.question) {
 		pill = "your turn: answer a question";
-		body = `${say(`${esc(d.question.step)} asks: ${esc(d.question.text)}`)}
+		body = `${say(`${esc(d.question.agent ?? d.question.step)} asks: ${esc(d.question.text)}`)}
 <div class="act"><textarea data-draft id="ans" rows="1" aria-label="Your answer" placeholder="Your answer"></textarea>
 <button type="button" class="btn primary" data-act="answer">Send the answer</button></div>
 ${note(`Asked ${ago(d.question.asked_at)}. The subagent resumes by itself.`)}`;
@@ -339,7 +339,15 @@ function reviewRows(d: TaskDetail): string {
 /** Minutes without news after which a subagent at work is shown as blocked. */
 const BLOCKED_AFTER = 10;
 
-function pulse(run: NonNullable<TaskDetail["agent_run"]>): string {
+type AgentRunView = TaskDetail["agent_runs"][number];
+
+function runState(run: AgentRunView): string {
+	if (run.running) return "running";
+	if (run.exit_code === 0) return "✓ finished";
+	return run.exit_code === undefined ? "stopped" : `✗ exit ${run.exit_code}`;
+}
+
+function pulse(run: AgentRunView): string {
 	if (!run.running) return "";
 	return run.silent > BLOCKED_AFTER
 		? ` <span class="pulse blocked" title="no news for ${run.silent} min">blocked</span>`
@@ -355,31 +363,30 @@ function stepPanel(d: TaskDetail, id: string): string {
 			past ||
 			`<div class="soft">${esc(id)} ${index > at ? "has not started yet" : "left no history"}</div>`
 		);
-	const run = d.agent_run?.step === id ? d.agent_run : null;
-	const state = !run
-		? ""
-		: run.running
-			? "running"
-			: run.exit_code === 0
-				? "✓ finished"
-				: run.exit_code === undefined
-					? "stopped"
-					: `✗ exit ${run.exit_code}`;
-	const who = [
-		d.steps[index]?.who ?? "",
-		run?.model ?? "",
-		run && run.agent !== id ? run.agent : "",
-		state,
-	].filter(Boolean);
-	const head = row(
-		esc(who.join(" · ")),
-		`${duration(d.step_since)} on this step${run ? pulse(run) : ""}`,
-		"soft",
-	);
-	const log = run
-		? `<div class="path">${esc(run.log)}</div><pre>${run.lines.length ? esc(run.lines.join("\n")) : "Nothing logged yet."}</pre>`
-		: "";
-	return head + (d.current.type === "reviews" ? reviewRows(d) : "") + log;
+	const since = `${duration(d.step_since)} on this step`;
+	const head = (run: AgentRunView | null) =>
+		row(
+			esc(
+				[
+					run?.who ?? d.steps[index]?.who ?? "",
+					run?.model ?? "",
+					run && run.agent !== id ? run.agent : "",
+					run ? runState(run) : "",
+				]
+					.filter(Boolean)
+					.join(" · "),
+			),
+			`${since}${run ? pulse(run) : ""}`,
+			"soft",
+		);
+	const log = (run: AgentRunView) =>
+		`<div class="path">${esc(run.log)}</div><pre>${run.lines.length ? esc(run.lines.join("\n")) : "Nothing logged yet."}</pre>`;
+	const reviews = d.current.type === "reviews" ? reviewRows(d) : "";
+	const runs = d.agent_runs.filter((r) => r.step === id);
+	const [only] = runs;
+	if (runs.length > 1)
+		return reviews + runs.map((r) => head(r) + log(r)).join("");
+	return head(only ?? null) + reviews + (only ? log(only) : "");
 }
 
 function documentRows(d: TaskDetail): string {

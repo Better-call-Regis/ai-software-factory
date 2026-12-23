@@ -20,7 +20,7 @@ import { commitIn, stack } from "./fixture-stack";
 import { git, tmp, writeTree } from "./helpers";
 
 const CONFIG =
-	"workflow: ./p\nbase_branch: main\nrepos:\n  - path: .\n  - path: ../api\n  - path: ../infra\n";
+	"workflow: ./p\nbase_branch: main\nrepos:\n  - path: .\n  - path: ../api\n  - path: ../infra\nrun:\n  max_parallel_agents: 1\n";
 const PROCESS =
 	"steps:\n  - id: build\n    agent: builder\n  - id: reviews\n    reviews: reviews.yaml\n    on_fail: build\n  - id: human-test\n    human: feedback\n    goto: [build]\n";
 const REVIEWS =
@@ -198,10 +198,10 @@ describe("repos: changed", () => {
 		expect(out).toContain("| code-review@api | fail |");
 	});
 
-	test("factory run reviews each repo from its own folder, with its files", () => {
+	test("factory run reviews each repo from its own folder, with its files", async () => {
 		const { ctx, api, demo } = atReviews();
 		const fake = reviewer(PASS_ALL);
-		const out = run(ctx, undefined, { env: fake.env });
+		const out = await run(ctx, undefined, { env: fake.env });
 		expect(out).toContain("step: human-test\n");
 		expect(fake.calls()).toBe(2);
 		expect(fake.cwd(0)).toBe(realpathSync(demo));
@@ -212,21 +212,21 @@ describe("repos: changed", () => {
 		expect(fake.prompt(1)).toContain(`Worktree demo: ${demo}`);
 	});
 
-	test("factory run asks once more for an incomplete pass, naming what is left", () => {
+	test("factory run asks once more for an incomplete pass, naming what is left", async () => {
 		const { ctx } = atReviews();
 		const fake = reviewer(
 			`if [ "$N" = 0 ]; then ${PASS_NONE}; else ${PASS_ALL}; fi`,
 		);
-		const out = run(ctx, undefined, { env: fake.env });
+		const out = await run(ctx, undefined, { env: fake.env });
 		expect(out).toContain("step: human-test\n");
 		expect(fake.calls()).toBe(3);
 		expect(fake.prompt(1)).toContain("left out 1 changed file: docs/spec.md");
 	});
 
-	test("factory run stops when the pass is still incomplete, and drops the report", () => {
+	test("factory run stops when the pass is still incomplete, and drops the report", async () => {
 		const { ctx, report, task } = atReviews();
 		const fake = reviewer(PASS_NONE);
-		const out = run(ctx, undefined, { env: fake.env });
+		const out = await run(ctx, undefined, { env: fake.env });
 		expect(fake.calls()).toBe(2);
 		expect(out).toContain("outcome: failed\n");
 		expect(out).toContain("leaves out 1 changed file: docs/spec.md");
@@ -234,13 +234,13 @@ describe("repos: changed", () => {
 		expect(task().progress.step).toBe("reviews");
 	});
 
-	test("factory run reviews again a repo that changed after its report", () => {
+	test("factory run reviews again a repo that changed after its report", async () => {
 		const { ctx, write, api } = atReviews();
 		write("demo", "pass", ["docs/spec.md"]);
 		write("api", "pass", ["export.ts", "new dir/é.ts"]);
 		writeTree(api, { "late.ts": "x\n" });
 		const fake = reviewer(PASS_ALL);
-		run(ctx, undefined, { env: fake.env });
+		await run(ctx, undefined, { env: fake.env });
 		expect(fake.calls()).toBe(1);
 		expect(fake.prompt(0)).toContain("- late.ts\n");
 	});
@@ -255,11 +255,11 @@ describe("repos: changed", () => {
 		expect(task().progress.step).toBe("reviews");
 	});
 
-	test("factory run writes again a report whose header cannot be read", () => {
+	test("factory run writes again a report whose header cannot be read", async () => {
 		const { ctx, write } = atReviews();
 		write("demo", "maybe");
 		const fake = reviewer(PASS_ALL);
-		expect(run(ctx, undefined, { env: fake.env })).toContain(
+		expect(await run(ctx, undefined, { env: fake.env })).toContain(
 			"step: human-test\n",
 		);
 		expect(fake.calls()).toBe(2);
