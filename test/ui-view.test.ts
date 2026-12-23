@@ -218,6 +218,55 @@ describe("session view", () => {
 		expect(documentView(d, "nope.md")).toBe("");
 	});
 
+	test("a long feedback is cut on the card and in the history, and opens in full", () => {
+		const { home, moveTo } = j3();
+		const text = `Fix every point below.\n\n## Serious\n\n${"- one more <b>point</b> to fix\n".repeat(20)}- the last point`;
+		moveTo("build", {
+			feedback: { at: h("", "").at, step: "human-test", text },
+			history: [{ ...h("human-test", "feedback"), detail: text }],
+		});
+		const d = detailOf(home);
+		const card = sessionView(d, NONE, []);
+		expect(card).toContain(
+			"Your feedback at human-test, passed on to this step: Fix every point below.",
+		);
+		expect(card).toContain("…");
+		expect(card).not.toContain("the last point");
+		expect(card).toContain('data-doc="feedback"');
+		const history = sessionView(d, { tab: "History", step: null }, []);
+		expect(history).not.toContain("the last point");
+		expect(history).toContain('data-doc="feedback:0"');
+		for (const name of ["feedback", "feedback:0"]) {
+			const popup = documentView(d, name);
+			expect(popup).toContain("Your feedback at human-test");
+			expect(popup).toContain("<h2>Serious</h2>");
+			expect(popup).toContain("the last point");
+			expect(popup).not.toContain("<b>point");
+		}
+		expect(documentView(d, "feedback:7")).toBe("");
+	});
+
+	test("a short feedback shows whole, with nothing to open", () => {
+		const { home, moveTo } = j3();
+		moveTo("build", {
+			feedback: {
+				at: h("", "").at,
+				step: "human-test",
+				text: "The export button is missing.",
+			},
+			history: [
+				{
+					...h("human-test", "feedback"),
+					detail: "The export button is missing.",
+				},
+			],
+		});
+		const d = detailOf(home);
+		const html = sessionView(d, { tab: "History", step: null }, []);
+		expect(html.match(/The export button is missing\./g)?.length).toBe(2);
+		expect(html).not.toContain('data-doc="feedback');
+	});
+
 	test("a human step opens the document of the agent step before it", () => {
 		const { home, worktree, moveTo } = j3();
 		writeTree(worktree, { "specs/feat-x/spec.md": "# Export\n" });

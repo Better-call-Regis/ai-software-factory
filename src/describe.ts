@@ -9,7 +9,8 @@ import { isPrStep, modifiedRepos } from "./pr";
 import { findStep, type Process, type Step } from "./process";
 import { pendingQuestions, questionSection } from "./questions";
 import { pendingReviewFile } from "./reports";
-import { loadReviews, reviewCommand, reviewRound } from "./reviews";
+import { reviewRuns } from "./review-runs";
+import { reviewRound } from "./reviews";
 import type { Task } from "./state";
 import type { Loaded } from "./task";
 import { skillsSection } from "./workflow-skills";
@@ -93,10 +94,8 @@ export function describeStep(
 	return render(header, parts.join("\n\n"));
 }
 
-function instructions(
-	{ home, task, config, workflow, process }: Loaded,
-	step: Step,
-): string[] {
+function instructions(loaded: Loaded, step: Step): string[] {
+	const { home, task, config, workflow, process } = loaded;
 	switch (step.type) {
 		case "agent": {
 			const file = workflow.agents[step.target];
@@ -126,12 +125,14 @@ function instructions(
 			mkdirSync(dirname(pendingReviewFile(home, config, task, "x")), {
 				recursive: true,
 			});
-			const round = reviewRound(task.history, step.id);
-			const lines = loadReviews(workflow, step).map((r) =>
-				r.kind === "script"
-					? `- ${r.id}: \`${r.run}\`, run by the CLI.`
-					: `- ${r.id}: run \`${reviewCommand(r, round)}\` in the worktree, then write its report to ${pendingReviewFile(home, config, task, r.id)}, with a YAML header \`verdict: pass\` (nothing to fix) or \`verdict: fail\`.`,
-			);
+			const lines = reviewRuns(loaded, step).map((r) => {
+				if (r.kind === "script")
+					return `- ${r.id}: \`${r.run}\`, run by the CLI.`;
+				const cover = r.files
+					? ` Review every file changed since ${r.base} (${r.files.length}), new files included, which \`git diff\` does not show, and list them in the header under \`reviewed:\`: factory refuses a pass that leaves one out.`
+					: "";
+				return `- ${r.id}: run \`${r.command}\` in ${r.cwd}, then write its report to ${r.report}, with a YAML header \`verdict: pass\` (nothing to fix) or \`verdict: fail\`.${cover}`;
+			});
 			return [`## Reviews\n\n${lines.join("\n")}`];
 		}
 	}

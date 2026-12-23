@@ -13,6 +13,8 @@ export type Review =
 			run: string;
 			/** Values of `{level}` in the command, one per round; the last one stays. */
 			levels?: string[];
+			/** "changed": runs once in each repo the task changed, and a pass must list every changed file. */
+			repos?: "changed";
 	  };
 
 const LEVEL = "{level}";
@@ -21,7 +23,7 @@ export class ReviewsError extends Error {
 	override name = "ReviewsError";
 }
 
-const KEYS = ["id", "script", "agent", "command", "levels"];
+const KEYS = ["id", "script", "agent", "command", "levels", "repos"];
 
 export function parseReviews(text: string, file: string): Review[] {
 	const fail = (message: string): never => {
@@ -47,7 +49,7 @@ export function parseReviews(text: string, file: string): Review[] {
 		for (const key of Object.keys(data)) {
 			if (!KEYS.includes(key)) fail(`review ${id}: unknown key: ${key}`);
 		}
-		const { script, agent, command, levels } = data;
+		const { script, agent, command, levels, repos } = data;
 		if (script === undefined && command === undefined)
 			fail(
 				agent === undefined
@@ -61,18 +63,23 @@ export function parseReviews(text: string, file: string): Review[] {
 				fail(`review ${id}: script must be a string`);
 			if (levels !== undefined)
 				fail(`review ${id}: levels is only for an agent review`);
+			if (repos !== undefined)
+				fail(`review ${id}: repos is only for an agent review`);
 			return { id, kind: "script", run: script as string };
 		}
 		if (agent !== undefined && typeof agent !== "string")
 			return fail(`review ${id}: agent must be a string`);
 		if (typeof command !== "string")
 			return fail(`review ${id}: command is required for an agent review`);
+		if (repos !== undefined && repos !== "changed")
+			fail(`review ${id}: repos must be changed`);
+		const perRepo = repos === "changed" ? { repos: "changed" as const } : {};
 		const agentId = (agent as string | undefined) ?? null;
 		const usesLevel = command.includes(LEVEL);
 		if (levels === undefined) {
 			if (usesLevel)
 				fail(`review ${id}: the command uses ${LEVEL}, so levels is required`);
-			return { id, kind: "agent", agent: agentId, run: command };
+			return { id, kind: "agent", agent: agentId, run: command, ...perRepo };
 		}
 		if (
 			!Array.isArray(levels) ||
@@ -88,6 +95,7 @@ export function parseReviews(text: string, file: string): Review[] {
 			agent: agentId,
 			run: command,
 			levels: levels as string[],
+			...perRepo,
 		};
 	});
 }
@@ -117,22 +125,33 @@ export function reviewRound(history: HistoryEntry[], stepId: string): number {
 
 /** Verdict of a review report written by the agent: YAML header `verdict: pass|fail`. */
 export function readVerdict(file: string): "pass" | "fail" {
+	return reviewedFiles(file).verdict;
+}
+
+/** Verdict of a review report, and the files its header says were reviewed (`reviewed:`). */
+export function reviewedFiles(file: string): {
+	verdict: "pass" | "fail";
+	reviewed: string[];
+} {
 	const text = readFileSync(file, "utf8");
 	const header = text.match(/^---\n([\s\S]*?)\n---/)?.[1];
-	let verdict: unknown;
+	let data: { verdict?: unknown; reviewed?: unknown } = {};
 	try {
-		verdict = header
-			? (Bun.YAML.parse(header) as { verdict?: unknown })?.verdict
-			: undefined;
+		data = (header && (Bun.YAML.parse(header) as typeof data | null)) || {};
 	} catch {
-		verdict = undefined;
+		// Without a readable header, there is no verdict.
 	}
+	const verdict = data.verdict;
 	if (verdict !== "pass" && verdict !== "fail") {
 		throw new ReviewsError(
 			`${file}: the report header must give a verdict, and verdict must be pass or fail`,
 		);
 	}
-	return verdict;
+	const reviewed = Array.isArray(data.reviewed) ? data.reviewed : [];
+	return {
+		verdict,
+		reviewed: reviewed.map((f) => String(f).replace(/^\.\//, "")),
+	};
 }
 
 /** Reviews of a reviews step, read from the workflow's file (or the default workflow's). */

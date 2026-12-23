@@ -1,17 +1,24 @@
-import { readFileSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { describeStep } from "../describe";
 import { taskEnv } from "../env";
 import type { HeaderValue } from "../output";
 import { assertPrUrl, isPrStep, modifiedRepos } from "../pr";
 import { advance, findStep, type Progress, type Step } from "../process";
 import {
-	pendingReviewFile,
 	reportExists,
 	reportsDir,
 	scriptSection,
 	writeReport,
 } from "../reports";
-import { loadReviews, type Review, readVerdict } from "../reviews";
+import {
+	incompletePass,
+	isComplete,
+	type ReviewRun,
+	reportBody,
+	reviewRuns,
+	unreviewed,
+} from "../review-runs";
+import { readVerdict } from "../reviews";
 import { runScript } from "../runner";
 import { type HistoryEntry, saveTask, type Task } from "../state";
 import { type Ctx, type Loaded, resolveTask, TaskError } from "../task";
@@ -84,19 +91,37 @@ export function done(ctx: Ctx, branch?: string, prs: string[] = []): string {
 		if (step.type === "script") {
 			result = runScriptStep(loaded, step);
 		} else if (step.type === "reviews") {
-			const reviews = loadReviews(loaded.workflow, step);
-			const missing = reviews.filter(
-				(r) =>
-					r.kind === "agent" &&
-					!reportExists(pendingReviewFile(ctx.home, config, task, r.id)),
+			// Read again at each pass: the history of this call sets the round.
+			const reviews = reviewRuns(
+				{
+					...loaded,
+					task: { ...task, history: [...task.history, ...history] },
+				},
+				step,
+			);
+			const missing = reviews.flatMap((r) =>
+				r.kind === "agent" && !reportExists(r.report) ? [r] : [],
 			);
 			// Reached from another step: hand back to the agent for its reviews.
-			if (missing.length > 0 && step.id !== current.id) break;
+			if (
+				step.id !== current.id &&
+				reviews.some(
+					(r) =>
+						r.kind === "agent" && !(reportExists(r.report) && isComplete(r)),
+				)
+			)
+				break;
 			const [first] = missing;
 			if (first) {
 				throw new TaskError(
-					`report of review ${first.id} is missing: ${pendingReviewFile(ctx.home, config, task, first.id)}`,
+					`report of review ${first.id} is missing: ${first.report}`,
 				);
+			}
+			// Before the scripts, which are slow and may write files.
+			for (const r of reviews) {
+				if (r.kind !== "agent") continue;
+				const left = unreviewed(r);
+				if (left.length > 0) throw new TaskError(incompletePass(r, left));
 			}
 			result = runReviews(loaded, reviews);
 		} else {
@@ -147,7 +172,7 @@ function runScriptStep({ home, config, task }: Loaded, step: Step): Outcome {
 /** Runs the script reviews, reads the agent reviews' verdicts, writes one combined report. */
 function runReviews(
 	{ home, config, task }: Loaded,
-	reviews: Review[],
+	reviews: ReviewRun[],
 ): Outcome {
 	const rows: string[] = [];
 	const sections: string[] = [];
@@ -165,15 +190,11 @@ function runReviews(
 				`## ${review.id}\n\n${scriptSection(review.run, r.code, r.output)}`,
 			);
 		} else {
-			const file = pendingReviewFile(home, config, task, review.id);
-			ok = readVerdict(file) === "pass";
-			const body = readFileSync(file, "utf8")
-				.replace(/^---\n[\s\S]*?\n---\n?/, "")
-				.trim();
+			ok = readVerdict(review.report) === "pass";
 			sections.push(
-				`## ${review.id}\n\nCommand: \`${review.run}\` (agent ${review.agent ?? "the project's"})\n\n${body}`,
+				`## ${review.id}\n\nCommand: \`${review.command}\` (agent ${review.review.agent ?? "the project's"})\n\n${reportBody(review.report)}`,
 			);
-			pending.push(file);
+			pending.push(review.report);
 		}
 		rows.push(`| ${review.id} | ${ok ? "pass" : "fail"} |`);
 	}

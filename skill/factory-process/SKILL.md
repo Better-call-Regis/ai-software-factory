@@ -90,7 +90,7 @@ model: opus # leave out coding_agent and model to use the developer's own
 
 ### Reviews
 
-For a `reviews` step, ask for each review whether it is a script or a review done by Claude, then write `reviews.yaml` next to `process.yaml`. An agent review can lower its level on each round: `{level}` in the command takes one value of `levels` per round, and the last one stays.
+For a `reviews` step, ask for each review whether it is a script or a review done by Claude, then write `reviews.yaml` next to `process.yaml`. An agent review can lower its level on each round: `{level}` in the command takes one value of `levels` per round, and the last one stays. With `repos: changed`, the review runs once in each repo the task changed, and factory refuses a pass whose report does not list every changed file: set it on a code review, not on a review that does not read the changes.
 
 ```yaml
 reviews:
@@ -99,7 +99,8 @@ reviews:
   - id: code-review
     agent: claude-code
     command: /code-review {level}
-    levels: [high, medium, low]
+    levels: [high, high, medium, medium, medium, low]
+    repos: changed
 ```
 
 An agent review without `agent:` runs with the developer's coding agent (the project's `run` section, else `claude-code`): write its command as plain instructions, since `/code-review` exists only in Claude Code.
