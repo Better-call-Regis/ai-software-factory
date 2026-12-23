@@ -1,0 +1,10 @@
+base_branch: main
+repos:
+  - path: .
+    copy: []
+specs_dir: .factory/specs/
+plans_dir: .factory/plans/
+reports_dir: null # reports stay local
+max_failed_reviews: 15
+setup: .factory/setup.sh
+stack: .factory/stack.sh
