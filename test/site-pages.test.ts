@@ -5,6 +5,7 @@ import { buildSite } from "../site/build";
 import { blogPost, parsePost, readmeDocs, siteDocs } from "../site/lib/content";
 import type { WorkflowEntry } from "../site/lib/marketplace";
 import {
+	ASKS,
 	blogPostPage,
 	coloredGraph,
 	escapeHtml,
@@ -132,14 +133,10 @@ describe("hero text and agent picker", () => {
 	};
 	test("says it simply: just ask, the factory builds it through a workflow that keeps the code clean", () => {
 		const h = hero();
-		expect(h).toContain("Just ask.");
+		expect(h).toContain('Just <span class="ask-from">ask</span>.');
 		expect(h).toContain("Model-agnostic");
-		expect(h).toContain("Workflow-agnostic");
 		expect(h).toContain("<b>Model-agnostic:</b><br>");
-		expect(h).toContain("<b>Workflow-agnostic:</b><br>");
-		// two paragraphs, with room between them
-		expect(h).toContain('<p class="sub"><b>Workflow-agnostic:</b>');
-		expect(h).toContain('<h1 class="m"><span class="first">Just ask.</span>');
+		expect(h).toContain('<h1 class="m"><span class="ask-row">');
 		expect(h).not.toContain("Read the docs");
 		expect(h).not.toContain('class="ctas"');
 		expect(h).not.toContain("One request in");
@@ -171,6 +168,248 @@ describe("hero text and agent picker", () => {
 		expect(
 			picks.filter((m) => m[0].includes("aria-current")).map((m) => m[2]),
 		).toEqual(["claude"]);
+	});
+});
+
+/** A CSS rule of the site's stylesheet, with the at-rules (`@media`, `@container`…) it sits in. */
+type CssRule = { selectors: string[]; body: string; at: string[] };
+
+/** Splits a stylesheet into its rules; enough for the site's own CSS (no nesting inside rules). */
+function cssRules(css: string): CssRule[] {
+	const src = css.replace(/\/\*[\s\S]*?\*\//g, "");
+	const rules: CssRule[] = [];
+	const stack: string[] = [];
+	let start = 0;
+	for (let i = 0; i < src.length; i++) {
+		const c = src[i];
+		if (c === "{") {
+			const prelude = src.slice(start, i).trim();
+			if (prelude.startsWith("@")) {
+				stack.push(prelude);
+				start = i + 1;
+			} else {
+				const end = src.indexOf("}", i);
+				rules.push({
+					selectors: prelude.split(",").map((s) => s.trim()),
+					body: src.slice(i + 1, end),
+					at: [...stack],
+				});
+				i = end;
+				start = end + 1;
+			}
+		} else if (c === "}") {
+			stack.pop();
+			start = i + 1;
+		} else if (c === ";") {
+			start = i + 1;
+		}
+	}
+	return rules;
+}
+
+/** The value of a declaration in a rule body, or undefined. */
+function prop(body: string, name: string): string | undefined {
+	return body
+		.match(new RegExp(`(?:^|[;\\s])${name}\\s*:\\s*([^;]+)`))?.[1]
+		?.trim();
+}
+
+/** WCAG contrast ratio between two `#rrggbb` colours. */
+function contrast(a: string, b: string): number {
+	const lum = (hex: string) => {
+		const [r, g, bl] = [1, 3, 5].map((i) => {
+			const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+			return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+		});
+		return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (bl ?? 0);
+	};
+	const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+	return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+}
+
+describe("floating words after Just ask.", () => {
+	const root = join(import.meta.dir, "..");
+	const css = () => readFileSync(join(root, "site/assets/site.css"), "utf8");
+	const js = () => readFileSync(join(root, "site/assets/site.js"), "utf8");
+	const rules = () => cssRules(css());
+	const hero = () => {
+		const html = homePage();
+		return html.slice(html.indexOf('class="hero '), html.indexOf("</section>"));
+	};
+	const h1 = () => {
+		const h = hero();
+		return h.slice(h.indexOf("<h1"), h.indexOf("</h1>") + 5);
+	};
+	const WORDS: [string, string][] = [
+		["feature", "a feature"],
+		["audit", "an audit"],
+		["fix", "a bug fix"],
+	];
+	const TOKENS = ["#44d895", "#8fb4ff", "#ff9a76", "#ff6032", "#f5d76e"];
+	const colourOf = (kind: string) =>
+		rules()
+			.filter((r) => r.at.length === 0 && r.selectors.includes(`.w-${kind}`))
+			.map((r) => prop(r.body, "color"))
+			.find(Boolean);
+
+	test("shows a feature, an audit and a bug fix right after Just ask., before the rest of the title", () => {
+		const title = h1();
+		expect(ASKS).toEqual(WORDS);
+		const kinds = [
+			...title.matchAll(/<span class="ask-kind w-([a-z]+)">([^<]+)<\/span>/g),
+		].map((m) => [m[1], m[2]]);
+		expect(kinds).toEqual(WORDS);
+		const ask = title.indexOf('Just <span class="ask-from">ask</span>.');
+		expect(ask).toBeGreaterThan(-1);
+		expect(title.indexOf("a feature")).toBeGreaterThan(ask);
+		expect(title.indexOf("The factory builds&nbsp;it.")).toBeGreaterThan(
+			title.indexOf("a bug fix"),
+		);
+	});
+
+	test("gives each word its own colour from the site's palette, never white", () => {
+		const colours = WORDS.map(([k]) => colourOf(k));
+		expect(new Set(colours).size).toBe(3);
+		for (const c of colours) {
+			expect(TOKENS).toContain(c ?? "");
+			expect(c ?? "").not.toMatch(/^#f{3}(f{3})?$/i);
+		}
+	});
+
+	test("keeps each word readable on the hero's lightest green (at least 4.5:1)", () => {
+		for (const [k] of WORDS) {
+			const c = colourOf(k) ?? "#000000";
+			expect(contrast(c, "#0e4a37")).toBeGreaterThanOrEqual(4.5);
+		}
+	});
+
+	test("reads the title as one plain sentence to a screen reader", () => {
+		const text = h1()
+			.replace(/<(\w+)[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/\1>/g, "")
+			.replace(/<[^>]+>/g, "")
+			.replace(/&nbsp;/g, " ")
+			.replace(/\s+/g, " ")
+			.trim();
+		expect(text).toBe(
+			"Just ask. a feature, an audit, a bug fix. The factory builds it.",
+		);
+	});
+
+	test("holds one empty, hidden SVG for the curves", () => {
+		const h = hero();
+		expect(h.match(/<svg class="ask-links"/g)?.length).toBe(1);
+		expect(h).toContain(
+			'<svg class="ask-links" aria-hidden="true" focusable="false"></svg>',
+		);
+	});
+
+	test("does not make the words links or buttons", () => {
+		const title = h1();
+		const asks = title.slice(
+			title.indexOf('class="asks"'),
+			title.indexOf('<svg class="ask-links"'),
+		);
+		expect(asks).toContain("a bug fix");
+		expect(asks).not.toContain("<a");
+		expect(asks).not.toContain("<button");
+		expect(asks).not.toContain("tabindex");
+	});
+
+	test("floats the words only without reduced motion, each on its own timing", () => {
+		const all = rules();
+		const anim = all.filter(
+			(r) =>
+				r.selectors.some((s) => s.includes(".ask-kind")) &&
+				/(^|[;\s])animation(-[a-z]+)?\s*:/.test(r.body),
+		);
+		expect(anim.length).toBeGreaterThan(0);
+		for (const r of anim) {
+			expect(
+				r.at.some((a) => a.includes("prefers-reduced-motion: no-preference")),
+			).toBe(true);
+		}
+		const seconds = (v?: string) => v?.match(/(\d+(?:\.\d+)?)s\b/)?.[1];
+		const base = seconds(
+			prop(
+				anim.find((r) => r.selectors.includes(".ask-kind"))?.body ?? "",
+				"animation",
+			),
+		);
+		const durations = WORDS.map(([k]) => {
+			const own = anim.find((r) => r.selectors.includes(`.ask-kind.w-${k}`));
+			return seconds(prop(own?.body ?? "", "animation-duration")) ?? base;
+		});
+		expect(base).toBeDefined();
+		expect(new Set(durations).size).toBe(3);
+	});
+
+	test("sets the word colours outside any media or container query, so they show without script", () => {
+		for (const [k] of WORDS) expect(colourOf(k)).toBeDefined();
+	});
+
+	test("puts the words on a wrapping row and hides the curves when the text column is narrow", () => {
+		const all = rules();
+		const narrow = all.filter((r) =>
+			r.at.some((a) => /^@container\s*\(max-width:\s*559px\)/.test(a)),
+		);
+		const links = narrow.find((r) => r.selectors.includes(".ask-links"));
+		expect(prop(links?.body ?? "", "display")).toBe("none");
+		const asks = narrow.find((r) => r.selectors.includes(".asks"));
+		expect(prop(asks?.body ?? "", "flex-direction")).toBe("row");
+		expect(prop(asks?.body ?? "", "flex-wrap")).toBe("wrap");
+		const column = all.find(
+			(r) => r.at.length === 0 && r.selectors.includes(".hero.home .hero-text"),
+		);
+		expect(prop(column?.body ?? "", "container-type")).toBe("inline-size");
+	});
+
+	test("shrinks the title on phones, never above 62px, and keeps builds it. together", () => {
+		const phone = rules().find(
+			(r) =>
+				r.at.some((a) => /^@media\s*\(max-width:\s*599px\)/.test(a)) &&
+				r.selectors.includes(".hero.home h1"),
+		);
+		const size = prop(phone?.body ?? "", "font-size") ?? "";
+		const clamp = size.match(/^clamp\(.*,\s*(\d+)px\)$/);
+		expect(clamp).not.toBeNull();
+		expect(Number(clamp?.[1])).toBeLessThanOrEqual(62);
+		expect(h1()).toContain("builds&nbsp;it.");
+	});
+
+	test("drops the captions above the scene", () => {
+		const h = hero();
+		expect(h).not.toContain("<figcaption");
+		expect(h).not.toContain("Start with one feature.");
+		expect(h).not.toContain("Then go fast");
+		expect(h).not.toContain("v-par");
+		expect(h).not.toContain("not-par");
+		const source = css();
+		expect(source).not.toMatch(/\.hero-3d\s+figcaption/);
+		expect(source).not.toContain(".v-par");
+		expect(source).not.toContain(".not-par");
+		expect(source).not.toContain("data-view");
+	});
+
+	test("says the marketplace in one sentence and keeps Model-agnostic", () => {
+		const h = hero();
+		expect(h).toContain(
+			'<p class="sub">The best product builders’ agents and workflows are on the <a href="marketplace/">community marketplace</a>.</p>',
+		);
+		expect(h).not.toContain("Workflow-agnostic");
+		expect(h).toContain('<p class="sub"><b>Model-agnostic:</b><br>');
+	});
+
+	test("draws the curves from site.js, only on the home row and with motion allowed", () => {
+		const source = js();
+		expect(() => new Function(source)).not.toThrow();
+		expect(source).toContain('querySelector(".ask-row")');
+		expect(source).toContain('".ask-links"');
+		expect(source).toMatch(/if \(!row\b[^)]*\) return;/);
+		expect(source).toContain("prefers-reduced-motion: reduce");
+		expect(source).not.toContain("html.still");
+		expect(source).not.toContain('classList.contains("still")');
+		expect(source).not.toMatch(/\bview\(/);
+		expect(source).not.toContain("dataset.view");
 	});
 });
 
@@ -457,6 +696,9 @@ describe("buildSite", () => {
 		const home = readFileSync(join(out, "index.html"), "utf8");
 		expect(home).toContain('href="site.css"');
 		expect(home).toContain('class="scene"');
+		expect(home).toContain('<span class="ask-row">');
+		expect(readFileSync(join(out, "site.js"), "utf8")).toContain(".ask-links");
+		expect(readFileSync(join(out, "site.css"), "utf8")).toContain(".ask-links");
 		expect(home).toContain(
 			"curl -fsSL https://github.com/Better-call-Regis/ai-software-factory/releases/latest/download/install.sh | sh",
 		);

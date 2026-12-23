@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · floating words, every state</title>
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<main class="doc">
+<p class="back"><a href="index.html">← Mockup index</a></p>
+<h1>Floating words: every state</h1>
+<p>Each frame is the real home page (<a href="home.html">home.html</a>) at a given width or in a given state, shrunk to fit. Open the link under a frame to see it full size. Press <kbd>Tab</kbd> to move between links.</p>
+
+<div class="frames">
+<figure class="frame" style="--w:1280;--h:820">
+<div class="viewport"><iframe tabindex="-1" src="home.html" title="Desktop, 1280 px, floating" loading="lazy"></iframe></div>
+<figcaption><b>Desktop, 1280 px: floating.</b> The three words beside “Just ask.”, fanned out, each on its own float timing. Each line has its own start on “ask” (top, right, foot): one light, even arc of about 40° for “a feature” and “a bug fix”, a straight line for “an audit”, all in a crisp stroke that follows the words. AC-1 to AC-7. <a href="home.html">Open</a></figcaption>
+</figure>
+
+<figure class="frame" style="--w:1280;--h:820">
+<div class="viewport"><iframe tabindex="-1" src="home.html?state=still" title="Desktop, reduced motion" loading="lazy"></iframe></div>
+<figcaption><b>Less motion asked.</b> Same layout, words and curves still at their resting place. AC-8. The mockup imitates the setting with <span class="m">?state=still</span>; the real page reads <span class="m">prefers-reduced-motion</span>. <a href="home.html?state=still">Open</a></figcaption>
+</figure>
+
+<figure class="frame" style="--w:1280;--h:820">
+<div class="viewport"><iframe tabindex="-1" src="home-nojs.html" title="Desktop, JavaScript off" loading="lazy"></iframe></div>
+<figcaption><b>JavaScript off.</b> The words show in their colours at their resting place; no curves, since they are drawn by script. Nothing else in the title moves. AC-11. <a href="home-nojs.html">Open</a></figcaption>
+</figure>
+
+<figure class="frame" style="--w:1280;--h:820">
+<div class="viewport"><iframe tabindex="-1" src="home.html?state=fontlate" title="Desktop, font loads late" loading="lazy" data-reload></iframe></div>
+<figcaption><b>Font loads late.</b> “Just ask.” starts smaller, then grows after 1.8 s: the curves are redrawn to stay on “ask.” and on each word. Edge case “font loads late”. <button type="button" class="replay">Replay</button> <a href="home.html?state=fontlate">Open</a></figcaption>
+</figure>
+
+<figure class="frame" style="--w:1100;--h:820">
+<div class="viewport"><iframe tabindex="-1" src="home.html" title="Between desktop and tablet, 1100 px" loading="lazy"></iframe></div>
+<figcaption><b>1100 px: the scene goes below.</b> The words stay in the text column, beside “Just ask.”, and never reach the scene. Edge case “between phone and desktop”. <a href="home.html">Open</a> and resize the window.</figcaption>
+</figure>
+
+<figure class="frame" style="--w:820;--h:900">
+<div class="viewport"><iframe tabindex="-1" src="home.html" title="Tablet, 820 px" loading="lazy"></iframe></div>
+<figcaption><b>Tablet, 820 px.</b> Still room beside “Just ask.”: same fan and curves. <a href="home.html">Open</a></figcaption>
+</figure>
+
+<figure class="frame phone" style="--w:430;--h:932">
+<div class="viewport"><iframe tabindex="-1" src="home.html" title="Large phone, 430 px" loading="lazy"></iframe></div>
+<figcaption><b>Large phone, 430 px.</b> The words on one line below “Just ask.”; the title is 56 px and breaks only between words. AC-10. <a href="home.html">Open</a></figcaption>
+</figure>
+
+<figure class="frame phone" style="--w:390;--h:844">
+<div class="viewport"><iframe tabindex="-1" src="home.html" title="Phone, 390 px" loading="lazy"></iframe></div>
+<figcaption><b>Phone, 390 px.</b> No room beside: the words go on a line below “Just ask.”, above “The factory builds it.”, still coloured and floating; no curves. AC-10. <a href="home.html">Open</a></figcaption>
+</figure>
+
+<figure class="frame phone" style="--w:375;--h:812">
+<div class="viewport"><iframe tabindex="-1" src="home.html" title="Phone, 375 px" loading="lazy"></iframe></div>
+<figcaption><b>Phone, 375 px.</b> The title shrinks to 48 px: “The factory / builds&nbsp;it.”, never broken inside a word, no sideways scroll. “a bug fix” goes to a second line. AC-10. <a href="home.html">Open</a></figcaption>
+</figure>
+
+<figure class="frame phone" style="--w:320;--h:700">
+<div class="viewport"><iframe tabindex="-1" src="home.html" title="Small phone, 320 px" loading="lazy"></iframe></div>
+<figcaption><b>Small phone, 320 px.</b> The words wrap on two lines; the title is 40 px, so “Just ask.” and “builds&nbsp;it.” each stay whole on their line, with no sideways scroll. <a href="home.html">Open</a></figcaption>
+</figure>
+
+<figure class="frame" id="zoom" style="--w:640;--h:900">
+<div class="viewport"><iframe tabindex="-1" src="home.html" title="Text at 200 percent on a 1280 px window: the page lays out at 640 px" loading="lazy"></iframe></div>
+<figcaption><b>Text at 200 % on a 1280 px window.</b> Zooming halves the room: the page lays out as at 640 px, then shows twice as big. The words still fit beside “Just ask.”, with their curves; the gap between them shrinks first. Edge cases “words stay inside the hero text column” and “text zoomed in”. <a href="home.html">Open</a> and zoom to 200 %.</figcaption>
+</figure>
+
+<figure class="frame" style="--w:600;--h:900">
+<div class="viewport"><iframe tabindex="-1" src="home.html" title="600 px, or a 1200 px window at 200 percent" loading="lazy"></iframe></div>
+<figcaption><b>600 px, or a 1200 px window at 200 %.</b> The tightest case side by side: the gap is down to about 48 px, and “an audit” still ends inside the text column, clear of the screen edge. Just below this, the words go on a line under “Just ask.”. <a href="home.html">Open</a></figcaption>
+</figure>
+
+<figure class="frame" style="--w:560;--h:900">
+<div class="viewport"><iframe tabindex="-1" src="home.html" title="560 px, or a 1120 px window at 200 percent" loading="lazy"></iframe></div>
+<figcaption><b>560 px, or a 1120 px window at 200 %.</b> No longer room beside: the phone layout, words on a line below “Just ask.”, no curves, nothing overlapping. <a href="home.html">Open</a></figcaption>
+</figure>
+</div>
+</main>
+<script>
+// Each iframe is the page at its real width, shrunk to the frame’s width
+const fit = () => {
+	for (const box of document.querySelectorAll(".viewport")) {
+		const w = Number(getComputedStyle(box).getPropertyValue("--w"));
+		box.firstElementChild.style.transform = `scale(${box.clientWidth / w})`;
+	}
+};
+addEventListener("resize", fit);
+fit();
+for (const button of document.querySelectorAll(".replay")) {
+	button.addEventListener("click", () => {
+		const frame = button.closest("figure").querySelector("iframe");
+		frame.src = frame.src;
+	});
+}
+</script>
+</body>
+</html>
