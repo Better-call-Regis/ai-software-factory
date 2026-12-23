@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { readAgent } from "../agent";
 import { chooseAgent } from "../coding-agents";
-import { latestRun, silentMinutes } from "../commands/log";
+import { latestRun, runAlive, silentMinutes } from "../commands/log";
 import { reviewAgent } from "../commands/run";
 import { readSignal, type Signal } from "../commands/signal";
 import { repoBaseBranch } from "../config";
@@ -198,7 +198,10 @@ function summary(loaded: Loaded, claudeDir?: string): TaskSummary {
 		raw.kind !== "question" &&
 		claudeDir !== undefined &&
 		lastActivity(claudeDir, task) > Date.parse(raw.at) + STALE_AFTER;
-	const claude = raw && raw.step === task.progress.step && !stale ? raw : null;
+	const current = raw && raw.step === task.progress.step && !stale ? raw : null;
+	// Claude ends its turn while factory run works in the background: nobody is waited for.
+	const claude =
+		current?.kind === "stop" && runAlive(task.run) ? null : current;
 	const question =
 		task.progress.status === "done"
 			? null

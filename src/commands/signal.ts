@@ -69,6 +69,10 @@ function text(kind: Signal["kind"], data: Record<string, unknown>): string {
 	return "Claude finished its turn and waits for your reply.";
 }
 
+/** Claude Code's reminder that nobody replied since its turn ended: a stop, not a new request. */
+const isIdleReminder = (kind: string, data: Record<string, unknown>) =>
+	kind === "notification" && data.notification_type === "idle_prompt";
+
 /**
  * Hook entry point: `factory signal question|notification|stop|clear`, with the
  * hook's JSON on stdin. Prints nothing and never throws: a hook must not get in
@@ -95,9 +99,12 @@ export function signal(
 		}
 		const task = tasks[0];
 		if (!task) return;
+		const known = (
+			isIdleReminder(kind, data) ? "stop" : kind
+		) as Signal["kind"];
 		const value: Signal = {
-			kind: kind as Signal["kind"],
-			text: text(kind as Signal["kind"], data),
+			kind: known,
+			text: text(known, data),
 			step: task.progress.step,
 			at: new Date().toISOString(),
 		};

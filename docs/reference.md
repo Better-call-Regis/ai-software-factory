@@ -229,7 +229,7 @@ Opens a dashboard in your browser, served on `127.0.0.1:4317` and nowhere else. 
 
 When a subagent started by `factory run` asks you something with `factory ask`, the YOU card shows its question, with a box to answer it there. While a subagent works, the log tab shows its coding agent, its model and the end of its log, newest line at the bottom. It says `live`, or `blocked` when the subagent has written nothing for more than 10 minutes: a stall, or a long command.
 
-Claude may also ask you something in Claude Code in the middle of a step, for example a question about the request while it writes the spec. factory adds hooks to your Claude Code settings (`~/.claude/settings.json`) that run `factory signal` when Claude asks a question, needs a permission or ends its turn, and again when you answer. The YOU card then shows Claude's question; answer it in Claude Code. The hooks do nothing outside a factory task.
+Claude may also ask you something in Claude Code in the middle of a step, for example a question about the request while it writes the spec. factory adds hooks to your Claude Code settings (`~/.claude/settings.json`) that run `factory signal` when Claude asks a question, needs a permission or ends its turn, and again when you answer. The YOU card then shows Claude's question; answer it in Claude Code. The end of Claude's turn does not count while `factory run` works on the task in the background: nobody waits for you then. The hooks do nothing outside a factory task.
 
 ## Desktop app
 
