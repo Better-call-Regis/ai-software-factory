@@ -66,6 +66,28 @@ export function commitsAhead(worktree: string, base: string): number {
 	return Number(r.out);
 }
 
+/**
+ * Files changed on the worktree since it left `base`: committed or not, deleted
+ * and new ones included (git-ignored ones left out), relative to the worktree.
+ */
+export function changedFiles(worktree: string, base: string): string[] {
+	const list = (args: string[]): string[] => {
+		const r = git(worktree, args);
+		if (!r.ok)
+			throw new GitError(
+				`cannot compare with ${base} in ${worktree}: ${r.err}`,
+			);
+		return r.out.split("\0").filter((f) => f !== "");
+	};
+	const [start = base] = list(["merge-base", base, "HEAD"]);
+	return [
+		...new Set([
+			...list(["diff", "--name-only", "--no-renames", "-z", start]),
+			...list(["ls-files", "--others", "--exclude-standard", "-z"]),
+		]),
+	].sort();
+}
+
 /** Git folders a commit in this worktree writes in: the one all the repo's worktrees share, and its own; none outside a repo. */
 export function gitDirs(worktree: string): string[] {
 	if (!isRepo(worktree)) return [];

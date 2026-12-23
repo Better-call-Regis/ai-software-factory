@@ -10,7 +10,8 @@ import { lastActivity, type TaskCost, taskCost } from "../cost";
 import { destinationPending } from "../describe";
 import type { Step } from "../process";
 import { pendingQuestions } from "../questions";
-import { pendingReviewFile, reportsDir } from "../reports";
+import { reportsDir } from "../reports";
+import { reviewRuns } from "../review-runs";
 import { loadReviews, readVerdict } from "../reviews";
 import {
 	type AgentRun,
@@ -468,15 +469,23 @@ function diffStat(path: string, base: string) {
 
 function reviews(loaded: Loaded, step: Step): ReviewInfo[] {
 	if (step.type !== "reviews") return [];
-	const { home, config, task, workflow } = loaded;
-	return loadReviews(workflow, step).map((r) => {
+	let runs: { id: string; kind: "script" | "agent"; report?: string }[];
+	try {
+		runs = reviewRuns(loaded, step);
+	} catch {
+		// A base branch renamed or deleted must not keep the task from opening.
+		runs = loadReviews(loaded.workflow, step).map(({ id, kind }) => ({
+			id,
+			kind,
+		}));
+	}
+	return runs.map((r) => {
 		if (r.kind === "script")
 			return { id: r.id, kind: "script", state: "at-done" };
-		const file = pendingReviewFile(home, config, task, r.id);
 		let state: ReviewInfo["state"] = "pending";
-		if (existsSync(file)) {
+		if (r.report && existsSync(r.report)) {
 			try {
-				state = readVerdict(file);
+				state = readVerdict(r.report);
 			} catch {
 				state = "pending";
 			}

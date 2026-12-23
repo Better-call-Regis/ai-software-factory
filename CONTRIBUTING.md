@@ -51,6 +51,7 @@ The desktop app needs [Rust](https://rustup.rs) 1.92 or later. It does not bundl
 | `src/config.ts`          | Reads and checks `.factory/config.yaml` or `factory.yaml`                                                |
 | `src/process.ts`         | Reads `process.yaml`; the engine: next step, `on_fail`, `goto`, review counter                           |
 | `src/state.ts`           | One JSON file per task in `~/.factory/tasks/`                                                            |
+| `src/review-runs.ts`     | What a reviews step runs: once, or once per changed repo; checks a pass covers every changed file        |
 | `src/describe.ts`        | Renders the current step for the agent                                                                   |
 | `src/find-workflow.ts`   | Finds a workflow: on this machine, on the marketplace (`src/marketplace.ts`), or by its git URL          |
 | `src/workflow-skills.ts` | Installs the skills of a workflow's `skills-lock.json`                                                   |

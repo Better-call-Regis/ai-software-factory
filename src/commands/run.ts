@@ -22,13 +22,16 @@ import { taskEnv } from "../env";
 import { render } from "../output";
 import { isPrStep } from "../pr";
 import { findStep, type Step } from "../process";
-import { pendingReviewFile, reportExists, reportsDir } from "../reports";
+import { reportExists, reportsDir } from "../reports";
 import {
-	loadReviews,
-	type Review,
-	reviewCommand,
-	reviewRound,
-} from "../reviews";
+	type AgentReviewRun,
+	fileCount,
+	incompletePass,
+	isComplete,
+	reviewRuns,
+	unreviewed,
+} from "../review-runs";
+import { loadReviews, type Review, reviewRound } from "../reviews";
 import { confine, taskGitDirs, taskLimits } from "../sandbox";
 import {
 	type AgentRun,
@@ -232,31 +235,34 @@ function runAgentStep(loaded: Loaded, step: Step, env: Env): string | null {
 	return spawn(loaded, step.id, step.target, agent, model, prompt, env);
 }
 
+/** Times a reviewer is asked to complete a pass that leaves files out. */
+const COMPLETIONS = 1;
+
 function runAgentReviews(loaded: Loaded, step: Step, env: Env): string | null {
-	const { home, config, task, workflow } = loaded;
-	const round = reviewRound(task.history, step.id);
-	const self = selfCommand(env);
-	const skills = skillsSection(workflow.dir);
-	for (const review of loadReviews(workflow, step)) {
+	for (const review of reviewRuns(loaded, step)) {
 		if (review.kind !== "agent") continue;
-		const report = pendingReviewFile(home, config, task, review.id);
-		if (reportExists(report)) continue;
-		const { agent, model } = reviewAgent(config, review, workflow.dir);
-		mkdirSync(join(report, ".."), { recursive: true });
-		const worktrees = task.worktrees
-			.map((w) => `- Worktree ${w.path.split("/").at(-1)}: ${w.path}`)
-			.join("\n");
-		const prompt = `${headless(self, false, isChecked(agent, config))}
+		// An unreadable report, or one the repo has outgrown since, is written again.
+		if (reportExists(review.report) && isComplete(review)) continue;
+		const failed = runAgentReview(loaded, step, review, env);
+		if (failed) return failed;
+	}
+	return null;
+}
 
-# Review: ${review.id} (step ${step.id}, round ${round})
-
-Run \`${reviewCommand(review, round)}\` in the main worktree. Then write its report to ${report}, with a YAML header \`verdict: pass\` when there is nothing to fix, \`verdict: fail\` otherwise, followed by what must be fixed.
-
-## Context
-
-- Request: ${task.request}
-${worktrees}
-${skills ? `\n${skills}\n` : ""}`;
+function runAgentReview(
+	loaded: Loaded,
+	step: Step,
+	review: AgentReviewRun,
+	env: Env,
+): string | null {
+	const { config, task, workflow } = loaded;
+	const { report } = review;
+	const { agent, model } = reviewAgent(config, review.review, workflow.dir);
+	mkdirSync(join(report, ".."), { recursive: true });
+	let left: string[] = [];
+	for (let i = 0; i <= COMPLETIONS; i++) {
+		rmSync(report, { force: true });
+		const prompt = reviewPrompt(loaded, step, review, agent, left, env);
 		const failed = spawn(
 			loaded,
 			step.id,
@@ -266,17 +272,69 @@ ${skills ? `\n${skills}\n` : ""}`;
 			prompt,
 			env,
 			report,
+			review.cwd,
 		);
 		if (failed) return failed;
 		if (!reportExists(report))
 			return failure(
-				loaded.task,
+				task,
 				step.id,
 				null,
 				`the review subagent ${review.id} ended without writing its report: ${report}`,
 			);
+		try {
+			left = unreviewed(review);
+		} catch (e) {
+			return failure(task, step.id, null, (e as Error).message);
+		}
+		if (left.length === 0) return null;
 	}
-	return null;
+	const reason = incompletePass(review, left);
+	rmSync(report, { force: true });
+	return failure(task, step.id, null, reason);
+}
+
+function reviewPrompt(
+	loaded: Loaded,
+	step: Step,
+	review: AgentReviewRun,
+	agent: CodingAgent,
+	left: string[],
+	env: Env,
+): string {
+	const { config, task, workflow } = loaded;
+	const { report, files } = review;
+	const skills = skillsSection(workflow.dir);
+	const worktrees = task.worktrees
+		.map((w) => `- Worktree ${w.path.split("/").at(-1)}: ${w.path}`)
+		.join("\n");
+	const where = files ? review.cwd : "the main worktree";
+	const again =
+		left.length > 0
+			? `\n\nA first review passed but left out ${fileCount(left)}. Review them this time, along with the rest.`
+			: "";
+	const scope = files
+		? `
+
+## Files to review
+
+Everything this repo changed since \`${review.base}\`, committed or not. Some are new files, which \`git diff\` does not show: read them whole. All of them are in scope, whatever the review's level. The task's other changed repos have their own review: read them to check what the repos expect from each other.
+
+List under \`reviewed:\` in the report's header, as a YAML list with these exact paths, the files whose change you really read, and only those: factory refuses a pass that leaves one out. For a generated or lock file, checking that its change is expected is enough.
+
+${files.map((f) => `- ${f}`).join("\n")}`
+		: "";
+	return `${headless(selfCommand(env), false, isChecked(agent, config))}
+
+# Review: ${review.id} (step ${step.id}, round ${reviewRound(task.history, step.id)})
+
+Run \`${review.command}\` in ${where}. Then write its report to ${report}, with a YAML header \`verdict: pass\` when there is nothing to fix, \`verdict: fail\` otherwise, followed by what must be fixed.${again}${scope}
+
+## Context
+
+- Request: ${task.request}
+${worktrees}
+${skills ? `\n${skills}\n` : ""}`;
 }
 
 /**
@@ -298,6 +356,7 @@ function spawn(
 	prompt: string,
 	env: Env,
 	report?: string,
+	folder?: string,
 ): string | null {
 	const { home, task, config, workflow } = loaded;
 	const dir = runsDir(home, task);
@@ -319,7 +378,7 @@ function spawn(
 		agent_runs: [...(t.agent_runs ?? []), entry],
 	}));
 
-	const cwd = (task.worktrees[0] ?? { path: task.task_dir }).path;
+	const cwd = folder ?? (task.worktrees[0] ?? { path: task.task_dir }).path;
 	let command = agent.command(prompt, model, env, {
 		permissions: config.run.permissions,
 		dirs: [

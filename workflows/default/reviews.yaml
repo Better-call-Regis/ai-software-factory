@@ -3,10 +3,13 @@
 # levels: values of {level} in the command, one per round of the reviews step
 # (first round, second round…); the last one is kept for the rounds after.
 # The count starts again after the developer's feedback at a human step.
+# repos: changed runs the review once in each repo the task changed; a pass must
+# list every changed file, or factory refuses it.
 reviews:
   - id: full-tests
     script: .factory/control.sh --all
   - id: code-review
     agent: claude-code
     command: /code-review {level}
-    levels: [high, medium, low]
+    levels: [high, high, medium, medium, medium, low]
+    repos: changed

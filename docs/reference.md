@@ -148,10 +148,22 @@ An agent review can lower its level round after round. In `reviews.yaml`, `{leve
 - id: code-review
   agent: claude-code
   command: /code-review {level}
-  levels: [high, medium, low]
+  levels: [high, high, medium, medium, medium, low]
+  repos: changed
 ```
 
 To keep one level, write it in the command and leave out `levels` (`command: /code-review high`); to change the steps, give your own list (`levels: [xhigh, high, medium]`).
+
+With `repos: changed`, an agent review runs once in each repo the task changed, from that repo's folder, and one `fail` fails the step. factory gives the reviewer the list of changed files, committed or not, new files included. The report's header must list the files it reviewed:
+
+```yaml
+verdict: pass
+reviewed:
+  - src/export.ts
+  - test/export.test.ts
+```
+
+A pass that leaves a changed file out is refused: `factory run` asks the reviewer once more, then stops and names the files. The list is what the reviewer declares: it catches a forgotten repo or file, not a careless reading. Without `repos`, an agent review runs once, in the main worktree, whatever the task changed elsewhere: keep that for a review that does not read the changes.
 
 A workflow meant to run with any coding agent leaves out `coding_agent` and `model` in its agents' headers, and `agent:` in its agent reviews, with a command written as plain instructions rather than a Claude Code command: each developer's `run` section then picks the coding agent, `claude-code` without one.
 
@@ -169,19 +181,19 @@ This needs Node.js (`npx`; `FACTORY_NPX_BIN` points to another one) and access t
 
 ## The default process
 
-| Step              | Type    | What happens                                                                                                                           |
-| ----------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `spec`            | agent   | Writes the spec in your specs folder                                                                                                   |
-| `spec-validation` | human   | You approve or give feedback                                                                                                           |
-| `plan`            | agent   | Writes the implementation plan                                                                                                         |
-| `plan-validation` | human   | You approve or give feedback                                                                                                           |
-| `tests`           | agent   | Writes the failing tests of the plan, before any code (TDD)                                                                            |
-| `build`           | agent   | Writes the code until the failing tests pass                                                                                           |
-| `control`         | script  | Runs `.factory/control.sh`; on failure, back to `build` with the report                                                                |
-| `reviews`         | reviews | Runs the full tests and `/code-review`, at `high` on the first round, `medium` on the second, `low` after; on failure, back to `build` |
-| `test-plan`       | agent   | Writes the test plan you will follow by hand                                                                                           |
-| `human-test`      | human   | You test; feedback goes back to `build` or `spec`                                                                                      |
-| `pr`              | agent   | Opens one PR per changed repo                                                                                                          |
+| Step              | Type    | What happens                                                                                                                                                         |
+| ----------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spec`            | agent   | Writes the spec in your specs folder                                                                                                                                 |
+| `spec-validation` | human   | You approve or give feedback                                                                                                                                         |
+| `plan`            | agent   | Writes the implementation plan                                                                                                                                       |
+| `plan-validation` | human   | You approve or give feedback                                                                                                                                         |
+| `tests`           | agent   | Writes the failing tests of the plan, before any code (TDD)                                                                                                          |
+| `build`           | agent   | Writes the code until the failing tests pass                                                                                                                         |
+| `control`         | script  | Runs `.factory/control.sh`; on failure, back to `build` with the report                                                                                              |
+| `reviews`         | reviews | Runs the full tests and `/code-review` in each changed repo, at `high` on the first two rounds, `medium` on the next three, `low` after; on failure, back to `build` |
+| `test-plan`       | agent   | Writes the test plan you will follow by hand                                                                                                                         |
+| `human-test`      | human   | You test; feedback goes back to `build` or `spec`                                                                                                                    |
+| `pr`              | agent   | Opens one PR per changed repo                                                                                                                                        |
 
 ## Subagents: `factory run`
 

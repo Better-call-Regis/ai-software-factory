@@ -19,11 +19,11 @@ function atReviews() {
 
 describe("reviews step", () => {
 	test("after the build, waits for the agent's AI review and says where to write the report", () => {
-		const { out, pending, task } = atReviews();
+		const { out, pending, task, worktree } = atReviews();
 		expect(out).toContain("step: reviews\n");
 		expect(out).toContain("- tests: `sh tests.sh`, run by the CLI.");
 		expect(out).toContain(
-			`- code-review: run \`/code-review high\` in the worktree, then write its report to ${pending}`,
+			`- code-review: run \`/code-review high\` in ${worktree}, then write its report to ${pending}`,
 		);
 		expect(out).toContain("`verdict: pass`");
 		expect(task().history.map((h) => h.step)).toEqual(["build"]);

@@ -107,10 +107,10 @@ describe("parseReviews", () => {
 			["code-review", "agent"],
 		]);
 		const code = reviews[1];
-		expect(code && reviewCommand(code, 1)).toBe("/code-review high");
-		expect(code && reviewCommand(code, 2)).toBe("/code-review medium");
-		expect(code && reviewCommand(code, 3)).toBe("/code-review low");
-		expect(code && reviewCommand(code, 9)).toBe("/code-review low");
+		expect(code).toMatchObject({
+			repos: "changed",
+			levels: ["high", "high", "medium", "medium", "medium", "low"],
+		});
 	});
 });
 
