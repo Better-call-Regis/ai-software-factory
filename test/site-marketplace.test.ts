@@ -1,10 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { join } from "node:path";
-import {
-	defaultEntry,
-	findWorkflows,
-	readmeExcerpt,
-} from "../site/lib/marketplace";
+import { findWorkflows, readmeExcerpt } from "../site/lib/marketplace";
 import { workflowTitle } from "../src/marketplace";
 
 const PROCESS = `steps:
@@ -189,17 +184,5 @@ describe("findWorkflows", () => {
 	test("fails when the search itself fails", async () => {
 		const fetcher = async () => new Response("rate limited", { status: 403 });
 		expect(findWorkflows(fetcher)).rejects.toThrow(/GitHub search failed: 403/);
-	});
-});
-
-describe("defaultEntry", () => {
-	test("describes the default workflow of the repo, with no command", () => {
-		const e = defaultEntry(join(import.meta.dir, "../workflows/default"));
-		expect(e.title).toBe("default");
-		expect(e.repo).toBe("Better-call-Regis/ai-software-factory");
-		expect(e.steps).toBe(11);
-		expect(e.graph).toContain("│ spec ");
-		expect(e.files).toEqual(["process.yaml", "reviews.yaml", "agents/ (6)"]);
-		expect(e.command).toBeNull();
 	});
 });

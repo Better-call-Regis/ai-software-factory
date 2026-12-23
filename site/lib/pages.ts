@@ -310,6 +310,12 @@ function utc(date: Date): string {
 	return `${date.getUTCDate()} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}, ${p(date.getUTCHours())}:${p(date.getUTCMinutes())} UTC`;
 }
 
+/** The GitHub stars of a workflow's repo. */
+function starCount(w: WorkflowEntry): string {
+	const label = `${w.stars} ${w.stars === 1 ? "star" : "stars"} on GitHub`;
+	return `<span class="stars" role="img" aria-label="${label}" title="${label}"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2L5.8 21 7 14.2 2 9.3l6.9-1z"></path></svg>${w.stars}</span>`;
+}
+
 /** The marketplace page: one card per workflow, the details in a dialog. */
 export function marketplacePage(entries: WorkflowEntry[], now: Date): string {
 	const hero = `<section class="hero wrap market-hero">
@@ -325,15 +331,12 @@ export function marketplacePage(entries: WorkflowEntry[], now: Date): string {
 			const search = [w.title, w.repo, w.description, w.readme]
 				.join(" ")
 				.toLowerCase();
-			const action = w.command
-				? copyBox(w.command, "small")
-				: '<div class="copy small plain"><span class="txt">Built in: projects without a workflow of their own use it, no command needed.</span></div>';
-			return `<article class="card" data-index="${i}" data-stars="${w.stars}" data-updated="${e(w.updated)}" data-pinned="${w.command ? 0 : 1}" data-search="${e(search)}">
+			return `<article class="card" data-index="${i}" data-stars="${w.stars}" data-updated="${e(w.updated)}" data-search="${e(search)}">
 <h2 class="m card-title"><button type="button" data-open="${i}">${e(w.title)}</button></h2>
 <span class="m repo">${e(w.repo)}</span>
 <p class="desc">${e(w.description || w.readme)}</p>
-<span class="muted small-text">${w.steps} steps</span>
-${action}
+<div class="meta muted small-text"><span>${w.steps} steps</span>${starCount(w)}</div>
+${copyBox(w.command, "small")}
 </article>`;
 		})
 		.join("\n");

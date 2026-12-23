@@ -1297,13 +1297,6 @@ html:has(.hero.home) .footer {
 	color: #13744d;
 	font-size: 12px;
 }
-.copy.plain {
-	font-family: Nunito, system-ui, sans-serif;
-	font-size: 13px;
-}
-.copy.plain .txt {
-	white-space: normal;
-}
 .copy button.copied,
 .prompt-box button.copied {
 	background: #13744d;
@@ -1438,6 +1431,15 @@ html:has(.hero.home) .footer {
 	font-size: 14px;
 	flex-grow: 1;
 }
+.meta {
+	display: flex;
+	gap: 14px;
+}
+.stars {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+}
 .empty {
 	grid-column: 1 / -1;
 }
@@ -1493,10 +1495,11 @@ dialog::backdrop {
 	font-size: 14px;
 }
 .dlg-graph {
-	flex: 1 1 440px;
+	flex: 1 1 520px;
 	min-width: 0;
 	margin: 0;
 	background: #061a15;
+	color: #d5e8df;
 	border-radius: 16px;
 	padding: 18px;
 	overflow-x: auto;

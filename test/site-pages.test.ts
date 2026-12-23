@@ -309,6 +309,19 @@ describe("marketplacePage", () => {
 			"/factory-process publish my workflow to the marketplace",
 		);
 	});
+
+	test("shows the stars of each repo", () => {
+		const html = marketplacePage(
+			[entry({ stars: 0 }), entry({ stars: 1 }), entry({ stars: 12 })],
+			new Date("2026-12-18T06:00:00Z"),
+		);
+		const cards = html.split('<article class="card"').slice(1);
+		expect(cards[0]).toContain('aria-label="0 stars on GitHub"');
+		expect(cards[1]).toContain('aria-label="1 star on GitHub"');
+		expect(cards[1]).toContain("</svg>1</span>");
+		expect(cards[2]).toContain('aria-label="12 stars on GitHub"');
+		expect(cards[2]).toContain("</svg>12</span>");
+	});
 });
 
 describe("readmeDocs", () => {
@@ -450,7 +463,8 @@ describe("buildSite", () => {
 		expect(home).not.toContain("gh release download");
 		const market = readFileSync(join(out, "marketplace/index.html"), "utf8");
 		expect(market).toContain('href="../site.css"');
-		expect(market).toContain(">default<");
+		expect(market).not.toContain(">default<");
+		expect(market).toContain('<b class="m count">1</b> workflows');
 		expect(market).toContain(">strict-review<");
 		expect(readFileSync(join(out, "blog/hello/index.html"), "utf8")).toContain(
 			'href="../../site.css"',

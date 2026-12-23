@@ -1,5 +1,3 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { processGraph } from "../../src/graph";
 import { TOPIC, workflowTitle } from "../../src/marketplace";
 import { type Process, parseProcess } from "../../src/process";
@@ -20,8 +18,8 @@ export interface WorkflowEntry {
 	types: Process["steps"][number]["type"][];
 	files: string[];
 	readme: string;
-	/** The command that gets it; null for the default workflow, built in. */
-	command: string | null;
+	/** The command that runs it. */
+	command: string;
 }
 
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
@@ -73,31 +71,6 @@ function entryFrom(
 		graph: processGraph(process),
 		types: process.steps.map((s) => s.type),
 	};
-}
-
-/** The workflow factory ships with, read from the repo. */
-export function defaultEntry(dir: string): WorkflowEntry {
-	const file = join(dir, "process.yaml");
-	const agents = existsSync(join(dir, "agents"))
-		? readdirSync(join(dir, "agents")).filter((f) => f.endsWith(".md")).length
-		: 0;
-	return entryFrom(parseProcess(readFileSync(file, "utf8"), file), {
-		title: "default",
-		repo: "Better-call-Regis/ai-software-factory",
-		url: "https://github.com/Better-call-Regis/ai-software-factory/tree/main/workflows/default",
-		description:
-			"The workflow factory ships with: spec and plan you approve, tests first, your checks and /code-review, a test by hand, one PR per repo.",
-		stars: 0,
-		updated: "",
-		files: [
-			"process.yaml",
-			"reviews.yaml",
-			...(agents ? [`agents/ (${agents})`] : []),
-		],
-		readme:
-			"Projects without a workflow of their own use it. Copy its folder to start yours.",
-		command: null,
-	});
 }
 
 interface SearchItem {

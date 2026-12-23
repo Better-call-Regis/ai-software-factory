@@ -4,7 +4,7 @@
  *   bun site/build.ts [--out dist/site] [--fetch]
  *
  * --fetch lists the marketplace workflows from GitHub (GITHUB_TOKEN raises the
- * rate limit); without it, the marketplace shows the default workflow alone.
+ * rate limit); without it, the marketplace is empty.
  */
 import {
 	copyFileSync,
@@ -18,11 +18,7 @@ import {
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { blogPost, parsePost, siteDocs } from "./lib/content";
-import {
-	defaultEntry,
-	findWorkflows,
-	type WorkflowEntry,
-} from "./lib/marketplace";
+import { findWorkflows, type WorkflowEntry } from "./lib/marketplace";
 import {
 	blogIndexPage,
 	blogPostPage,
@@ -36,7 +32,7 @@ const REPO_ROOT = join(SITE, "..");
 
 export async function buildSite(opts: {
 	out: string;
-	/** Workflows found on GitHub; the default workflow is added first. */
+	/** Workflows found on GitHub. */
 	workflows: WorkflowEntry[];
 	now: Date;
 	blogDir?: string;
@@ -51,11 +47,8 @@ export async function buildSite(opts: {
 		if (rel.endsWith(".html")) pages++;
 	};
 
-	const builtIn = defaultEntry(join(REPO_ROOT, "workflows/default"));
-	const all = [builtIn, ...opts.workflows];
-
 	write("index.html", homePage());
-	write("marketplace/index.html", marketplacePage(all, opts.now));
+	write("marketplace/index.html", marketplacePage(opts.workflows, opts.now));
 	write(
 		"docs/index.html",
 		docsPage(
@@ -81,7 +74,7 @@ export async function buildSite(opts: {
 	}
 	write(
 		"workflows.json",
-		`${JSON.stringify({ refreshed: opts.now.toISOString(), workflows: all }, null, 2)}\n`,
+		`${JSON.stringify({ refreshed: opts.now.toISOString(), workflows: opts.workflows }, null, 2)}\n`,
 	);
 	write(".nojekyll", "");
 	return { pages };

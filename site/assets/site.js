@@ -30,8 +30,6 @@ if (cards && data) {
 		const key = (c) =>
 			sort === "stars" ? Number(c.dataset.stars) : c.dataset.updated;
 		const sorted = [...all].sort((a, b) => {
-			const pin = Number(b.dataset.pinned) - Number(a.dataset.pinned);
-			if (pin) return pin;
 			const ka = key(a);
 			const kb = key(b);
 			return kb > ka ? 1 : kb < ka ? -1 : 0;
@@ -62,9 +60,8 @@ if (cards && data) {
 		field("readme").textContent = w.readme;
 		field("files").textContent = w.files;
 		field("steps").textContent = String(w.steps);
-		field("command-box").hidden = !w.command;
-		field("command").textContent = w.command ?? "";
-		field("command-box").querySelector("button").dataset.copy = w.command ?? "";
+		field("command").textContent = w.command;
+		field("command-box").querySelector("button").dataset.copy = w.command;
 		field("url").href = w.url;
 		// Built from the escaped graph by the site build.
 		field("graph").innerHTML = w.graph;
