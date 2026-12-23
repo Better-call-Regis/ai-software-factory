@@ -262,9 +262,15 @@ function prSection(task: Task, config: Config): string {
 	const bases = [...new Set(modified.map((m) => m.base))];
 	const one = bases.length === 1;
 	const list = modified
-		.map((m) => `- ${m.name}${one ? "" : ` → ${m.base}`}: ${m.path}`)
+		.map(
+			(m) =>
+				`- ${m.name}${one ? "" : ` → ${m.base}`}: ${m.path}${m.uncommitted ? " (uncommitted changes)" : ""}`,
+		)
 		.join("\n");
+	const commit = modified.some((m) => m.uncommitted)
+		? `\n\nCommit the uncommitted changes on ${task.branch} before you open the PRs, new files included: a PR only holds what is committed and pushed.`
+		: "";
 	const args = modified.map(() => "--pr <url>").join(" ");
 	const target = one ? bases[0] : "the repo's base branch";
-	return `## Changed repos\n\nOne PR per repo, from ${task.branch} to ${target}:\n\n${list}\n\nOnce they are open: \`factory done ${args}\`, in the order of the list.`;
+	return `## Changed repos\n\nOne PR per repo, from ${task.branch} to ${target}:\n\n${list}${commit}\n\nOnce they are open: \`factory done ${args}\`, in the order of the list.`;
 }

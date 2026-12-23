@@ -55,8 +55,15 @@ export function done(ctx: Ctx, branch?: string, prs: string[] = []): string {
 		const modified = modifiedRepos(task, config);
 		if (prs.length !== modified.length) {
 			const names = modified.map((m) => m.name).join(", ");
+			const uncommitted = modified
+				.filter((m) => m.uncommitted)
+				.map((m) => m.name)
+				.join(", ");
+			const commit = uncommitted
+				? `. Not committed yet in ${uncommitted}: commit these changes before opening the PR`
+				: "";
 			throw new TaskError(
-				`the pr step expects one URL per PR: ${modified.length} changed repos (${names}), ${prs.length} URL(s) received. Pass them with --pr <url>`,
+				`the pr step expects one URL per PR: ${modified.length} changed repos (${names}), ${prs.length} URL(s) received. Pass them with --pr <url>${commit}`,
 			);
 		}
 		for (const url of prs) {

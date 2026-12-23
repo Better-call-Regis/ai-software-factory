@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { done } from "../src/commands/done";
 import { start } from "../src/commands/start";
 import { step } from "../src/commands/step";
 import { readTask } from "../src/state";
 import { commitIn, stack } from "./fixture-stack";
+import { git, writeTree } from "./helpers";
 
 const CONFIG =
 	"workflow: ./p\nbase_branch: main\nrepos:\n  - path: .\n  - path: ../api\n  - path: ../infra\n";
@@ -72,11 +73,60 @@ describe("pr step", () => {
 		);
 	});
 
+	test("committed changes alone ask for no commit", () => {
+		const { ctx } = atPr();
+		const out = step(ctx);
+		expect(out).not.toContain("(uncommitted changes)");
+		expect(out).not.toContain("Commit the uncommitted changes");
+		expect(() => done(ctx)).not.toThrow(/Not committed/);
+	});
+
 	test("with no changed repo, the pr step closes without a URL", () => {
 		const s = stack(CONFIG, { "p/process.yaml": PROCESS });
 		start(s.ctx, "request", "feat/x");
 		done(s.ctx);
 		expect(step(s.ctx)).toContain("No changed repo");
 		expect(done(s.ctx)).toContain("status: done\n");
+	});
+
+	/** At the pr step: demo has an edited file, api a new one, infra an ignored one; nothing is committed. */
+	function atPrUncommitted() {
+		const s = stack(CONFIG, { "p/process.yaml": PROCESS });
+		start(s.ctx, "request", "feat/x");
+		const [demo, api, infra] = ["demo", "api", "infra"].map((r) =>
+			join(s.taskDir, r),
+		) as [string, string, string];
+		writeTree(demo, { "README.md": "edited\n" });
+		writeTree(api, { "new dir/export.ts": "new\n" });
+		const exclude = git(
+			infra,
+			"rev-parse",
+			"--path-format=absolute",
+			"--git-path",
+			"info/exclude",
+		).trim();
+		writeTree(dirname(exclude), { exclude: "*.log\n" });
+		writeTree(infra, { "debug.log": "x\n" });
+		done(s.ctx);
+		return { ...s, demo, api, infra };
+	}
+
+	test("uncommitted and new files count as changes, to commit before the PR", () => {
+		const { ctx, demo, api, infra } = atPrUncommitted();
+		const out = step(ctx);
+		expect(out).toContain(`- demo: ${demo} (uncommitted changes)\n`);
+		expect(out).toContain(`- api: ${api} (uncommitted changes)\n`);
+		expect(out).not.toContain(`- infra: ${infra}`);
+		expect(out).toContain(
+			"Commit the uncommitted changes on feat/x before you open the PRs",
+		);
+		expect(out).toContain("factory done --pr <url> --pr <url>`,");
+	});
+
+	test("done without a URL is refused when changes are not committed, and names the repos", () => {
+		const { ctx } = atPrUncommitted();
+		expect(() => done(ctx)).toThrow(
+			/2 changed repos \(demo, api\), 0 URL\(s\) received.*Not committed yet in demo, api: commit/,
+		);
 	});
 });

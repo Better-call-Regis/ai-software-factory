@@ -196,7 +196,7 @@ This needs Node.js (`npx`; `FACTORY_NPX_BIN` points to another one) and access t
 | `reviews`         | reviews | Runs the full tests and `/code-review` in each changed repo, at `high` on the first two rounds, `medium` on the next three, `low` after; on failure, back to `build` |
 | `test-plan`       | agent   | Writes the test plan you will follow by hand                                                                                                                         |
 | `human-test`      | human   | You test; feedback goes back to `build` or `spec`                                                                                                                    |
-| `pr`              | agent   | Opens one PR per changed repo                                                                                                                                        |
+| `pr`              | agent   | Commits what is not committed yet, then opens one PR per changed repo; closes without a PR only if nothing changed                                                   |
 
 ## Subagents: `factory run`
 
