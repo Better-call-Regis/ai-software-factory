@@ -66,6 +66,18 @@ export function commitsAhead(worktree: string, base: string): number {
 	return Number(r.out);
 }
 
+/** Whether the worktree holds changes not committed yet, new files included (git-ignored ones left out). */
+export function hasUncommitted(worktree: string): boolean {
+	const r = git(worktree, [
+		"status",
+		"--porcelain",
+		"--untracked-files=normal",
+	]);
+	if (!r.ok)
+		throw new GitError(`cannot read the changes in ${worktree}: ${r.err}`);
+	return r.out !== "";
+}
+
 /**
  * Files changed on the worktree since it left `base`: committed or not, deleted
  * and new ones included (git-ignored ones left out), relative to the worktree.
