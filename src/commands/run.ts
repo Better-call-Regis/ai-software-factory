@@ -35,6 +35,7 @@ import { loadReviews, type Review, reviewRound } from "../reviews";
 import { confine, taskGitDirs, taskLimits } from "../sandbox";
 import {
 	type AgentRun,
+	type HistoryEntry,
 	listTasks,
 	readTask,
 	type Task,
@@ -77,16 +78,16 @@ export function selfCommand(env: Env = process.env): string {
 /**
  * Runs the task headless, step after step: each agent step and each agent review
  * in a subagent of the coding agent its workflow agent names (claude -p, codex
- * exec, opencode run), the scripts through `factory done`. Stops at a human
+ * exec, opencode run), the agent reviews of a step side by side, the scripts through `factory done`. Stops at a human
  * step, at a blocked or done task, or when a subagent fails, and returns what
  * comes next, like `factory step`. The task's first run also updates the coding
  * agents its workflow uses, and says so at the end of what it returns.
  */
-export function run(
+export async function run(
 	ctx: Ctx,
 	branch?: string,
 	options: RunOptions = {},
-): string {
+): Promise<string> {
 	const env: Env = { ...process.env, ...options.env };
 	const loaded = resolveTask(ctx, branch);
 	const { progress } = loaded.task;
@@ -102,7 +103,7 @@ export function run(
 	try {
 		installSkills(loaded.workflow.dir, env);
 		const updates = updateAtFirstRun(loaded, env);
-		const out = runSteps(ctx, loaded, env, options.once ?? false);
+		const out = await runSteps(ctx, loaded, env, options.once ?? false);
 		if (updates.length === 0) return out;
 		return `${out.trimEnd()}\n\n## Coding agent updates\n\n${updates.join("\n")}\n`;
 	} finally {
@@ -146,7 +147,12 @@ export function agentsUsed({
 	return [...new Set(used)];
 }
 
-function runSteps(ctx: Ctx, first: Loaded, env: Env, once: boolean): string {
+async function runSteps(
+	ctx: Ctx,
+	first: Loaded,
+	env: Env,
+	once: boolean,
+): Promise<string> {
 	let loaded = first;
 	const { home } = loaded;
 	const { project } = loaded.task;
@@ -168,10 +174,10 @@ function runSteps(ctx: Ctx, first: Loaded, env: Env, once: boolean): string {
 
 		const mark = moves(task);
 		if (step.type === "agent") {
-			const failed = runAgentStep(loaded, step, env);
+			const failed = await runAgentStep(loaded, step, env);
 			if (failed) return failed;
 		} else if (step.type === "reviews") {
-			const failed = runAgentReviews(loaded, step, env);
+			const failed = await runAgentReviews(loaded, step, env);
 			if (failed) return failed;
 		}
 		const now = reload();
@@ -182,7 +188,9 @@ function runSteps(ctx: Ctx, first: Loaded, env: Env, once: boolean): string {
 			try {
 				out = done({ cwd: ctx.cwd, home }, name);
 			} catch (e) {
-				return failure(now.task, step.id, null, (e as Error).message);
+				return failureReport(now.task, step.id, [
+					{ name: step.id, run: null, reason: (e as Error).message },
+				]);
 			}
 		}
 		loaded = reload();
@@ -221,7 +229,11 @@ ${closing}
 - End with a short summary of what you did.`;
 }
 
-function runAgentStep(loaded: Loaded, step: Step, env: Env): string | null {
+async function runAgentStep(
+	loaded: Loaded,
+	step: Step,
+	env: Env,
+): Promise<string | null> {
 	const { workflow, config } = loaded;
 	const file = workflow.agents[step.target];
 	if (!file)
@@ -243,38 +255,79 @@ function runAgentStep(loaded: Loaded, step: Step, env: Env): string | null {
 		);
 	else stepText = stepText.replaceAll("`factory done", `\`${self} done`);
 	const prompt = `${headless(self, pr, isChecked(agent, config))}\n\n${stepText.trim()}\n`;
-	return spawn(loaded, step.id, step.target, agent, model, prompt, env);
+	const failed = await spawn(
+		loaded,
+		step.id,
+		step.target,
+		agent,
+		model,
+		prompt,
+		env,
+	);
+	return failed ? recordFailures(loaded, step.id, [failed]) : null;
 }
 
 /** Times a reviewer is asked to complete a pass that leaves files out. */
 const COMPLETIONS = 1;
 
-function runAgentReviews(loaded: Loaded, step: Step, env: Env): string | null {
-	for (const review of reviewRuns(loaded, step)) {
-		if (review.kind !== "agent") continue;
-		// An unreadable report, or one the repo has outgrown since, is written again.
-		if (reportExists(review.report) && isComplete(review)) continue;
-		const failed = runAgentReview(loaded, step, review, env);
-		if (failed) return failed;
-	}
-	return null;
+/**
+ * Runs the agent reviews side by side, `run.max_parallel_agents` at most. Once one
+ * cannot finish, no other starts; those at work end first, so their reports are
+ * there for the retry.
+ */
+async function runAgentReviews(
+	loaded: Loaded,
+	step: Step,
+	env: Env,
+): Promise<string | null> {
+	const queue = reviewRuns(loaded, step).filter(
+		(r): r is AgentReviewRun =>
+			r.kind === "agent" &&
+			// An unreadable report, or one the repo has outgrown since, is written again.
+			!(reportExists(r.report) && isComplete(r)),
+	);
+	const failures: Failure[] = [];
+	const errors: unknown[] = [];
+	const worker = async () => {
+		while (failures.length === 0 && errors.length === 0) {
+			const review = queue.shift();
+			if (!review) return;
+			try {
+				const failed = await runAgentReview(loaded, step, review, env);
+				if (failed) failures.push(failed);
+			} catch (e) {
+				errors.push(e);
+			}
+		}
+	};
+	const count = Math.min(loaded.config.run.max_parallel_agents, queue.length);
+	await Promise.all(Array.from({ length: count }, worker));
+	const report =
+		failures.length > 0 ? recordFailures(loaded, step.id, failures) : null;
+	if (errors.length > 0) throw errors[0];
+	return report;
 }
 
-function runAgentReview(
+async function runAgentReview(
 	loaded: Loaded,
 	step: Step,
 	review: AgentReviewRun,
 	env: Env,
-): string | null {
-	const { config, task, workflow } = loaded;
+): Promise<Failure | null> {
+	const { config, workflow } = loaded;
 	const { report } = review;
 	const { agent, model } = reviewAgent(config, review.review, workflow.dir);
+	const failure = (reason: string): Failure => ({
+		name: review.id,
+		run: null,
+		reason,
+	});
 	mkdirSync(join(report, ".."), { recursive: true });
 	let left: string[] = [];
 	for (let i = 0; i <= COMPLETIONS; i++) {
 		rmSync(report, { force: true });
 		const prompt = reviewPrompt(loaded, step, review, agent, left, env);
-		const failed = spawn(
+		const failed = await spawn(
 			loaded,
 			step.id,
 			review.id,
@@ -288,21 +341,18 @@ function runAgentReview(
 		if (failed) return failed;
 		if (!reportExists(report))
 			return failure(
-				task,
-				step.id,
-				null,
 				`the review subagent ${review.id} ended without writing its report: ${report}`,
 			);
 		try {
 			left = unreviewed(review);
 		} catch (e) {
-			return failure(task, step.id, null, (e as Error).message);
+			return failure((e as Error).message);
 		}
 		if (left.length === 0) return null;
 	}
 	const reason = incompletePass(review, left);
 	rmSync(report, { force: true });
-	return failure(task, step.id, null, reason);
+	return failure(reason);
 }
 
 function reviewPrompt(
@@ -348,8 +398,19 @@ ${worktrees}
 ${skills ? `\n${skills}\n` : ""}`;
 }
 
+/** Why a subagent did not finish its work. */
+interface Failure {
+	/** Workflow agent or review. */
+	name: string;
+	/** The run that failed; null when it ended well but left no usable report. */
+	run: AgentRun | null;
+	reason: string | null;
+}
+
 /**
- * Runs one subagent, its output streamed to a log file; returns the failure document, or null.
+ * Runs one subagent, its output streamed to a log file; returns its failure, or null.
+ * The caller records the failure in the history: an entry added while other
+ * reviewers work would look like the step moved.
  *
  * A run whose background work the coding agent stopped fails whatever its exit
  * code, even if the subagent went on afterwards: nothing says the work that was cut
@@ -358,7 +419,7 @@ ${skills ? `\n${skills}\n` : ""}`;
  * Only a step the subagent closed itself (the pr step), which `factory done`
  * checked, stays closed.
  */
-function spawn(
+async function spawn(
 	loaded: Loaded,
 	stepId: string,
 	name: string,
@@ -368,7 +429,7 @@ function spawn(
 	env: Env,
 	report?: string,
 	folder?: string,
-): string | null {
+): Promise<Failure | null> {
 	const { home, task, config, workflow } = loaded;
 	const dir = runsDir(home, task);
 	mkdirSync(dir, { recursive: true });
@@ -408,12 +469,13 @@ function spawn(
 		]);
 	let code: number;
 	try {
-		const proc = Bun.spawnSync(command, {
+		const proc = Bun.spawn(command, {
 			cwd,
 			env: {
 				...env,
 				...taskEnv(task),
 				FACTORY_STEP: stepId,
+				FACTORY_AGENT: name,
 				FACTORY_HEADLESS: "1",
 				...(sandboxed ? { FACTORY_SANDBOX: "1" } : {}),
 				...agent.env?.(env),
@@ -422,7 +484,7 @@ function spawn(
 			stdout: Bun.file(log),
 			stderr: Bun.file(`${log}.stderr`),
 		});
-		code = proc.exitCode ?? 1;
+		code = await proc.exited;
 	} catch (e) {
 		writeFileSync(`${log}.stderr`, `${(e as Error).message}\n`);
 		code = 127;
@@ -445,37 +507,53 @@ function spawn(
 		cost,
 		...(reason ? { failure: reason } : {}),
 	};
-	const saved = updateTask(home, task.project, task.branch, (t) => ({
+	updateTask(home, task.project, task.branch, (t) => ({
 		agent_runs: (t.agent_runs ?? []).map((r) =>
 			r.log === log ? { ...r, ...ended } : r,
 		),
-		...(!failed
-			? {}
-			: {
-					history: [
-						...t.history,
-						{
-							at: ended.ended_at,
-							step: stepId,
-							outcome: "run-failed",
-							detail: log,
-						},
-					],
-				}),
 	}));
 	if (!failed) return null;
-	return failure(saved, stepId, { ...entry, ...ended }, reason);
+	return { name, run: { ...entry, ...ended }, reason };
 }
 
-function failure(
+/** Adds the failed runs to the task's history, and says what failed. */
+function recordFailures(
+	{ home, task }: Loaded,
+	stepId: string,
+	failures: Failure[],
+): string {
+	const entries = failures.flatMap(({ run: r }): HistoryEntry[] =>
+		r
+			? [
+					{
+						at: r.ended_at ?? new Date().toISOString(),
+						step: stepId,
+						outcome: "run-failed",
+						detail: r.log,
+					},
+				]
+			: [],
+	);
+	if (entries.length > 0)
+		updateTask(home, task.project, task.branch, (t) => ({
+			history: [...t.history, ...entries],
+		}));
+	return failureReport(task, stepId, failures);
+}
+
+function failureReport(
 	task: Task,
 	stepId: string,
-	r: AgentRun | null,
-	reason: string | null,
+	failures: Failure[],
 ): string {
-	const parts = [`# Subagent failed at step ${stepId}`];
-	if (reason) parts.push(reason);
-	if (r) {
+	const several = failures.length > 1;
+	const parts = [
+		`# ${several ? `${failures.length} subagents` : "Subagent"} failed at step ${stepId}`,
+	];
+	for (const { name, run: r, reason } of failures) {
+		if (several) parts.push(`## ${name}`);
+		if (reason) parts.push(reason);
+		if (!r) continue;
 		const agent = codingAgent(r.coding_agent);
 		const lines = readableLog(agent, readFileSync(r.log, "utf8"));
 		const err = existsSync(`${r.log}.stderr`)
@@ -483,20 +561,24 @@ function failure(
 			: "";
 		parts.push(
 			`${r.coding_agent} exited with code ${r.exit_code}. Full log: ${r.log}`,
-			`## End of the log\n\n\`\`\`\n${[...lines.slice(-LOG_TAIL), ...(err ? ["", "stderr:", ...err.split("\n").slice(-LOG_TAIL)] : [])].join("\n")}\n\`\`\``,
+			`${several ? "###" : "##"} End of the log\n\n\`\`\`\n${[...lines.slice(-LOG_TAIL), ...(err ? ["", "stderr:", ...err.split("\n").slice(-LOG_TAIL)] : [])].join("\n")}\n\`\`\``,
 		);
 	}
 	parts.push(
 		"The step stays open. Tell the developer, then run `factory run` again to retry, or carry out the step yourself and run `factory done`.",
 	);
+	const first = failures.find((f) => f.run)?.run;
 	return render(
 		{
 			type: "run",
 			task: task.branch,
 			step: stepId,
 			outcome: "failed",
-			...(r
-				? { coding_agent: r.coding_agent, exit_code: r.exit_code ?? null }
+			...(first
+				? {
+						coding_agent: first.coding_agent,
+						exit_code: first.exit_code ?? null,
+					}
 				: {}),
 		},
 		parts.join("\n\n"),

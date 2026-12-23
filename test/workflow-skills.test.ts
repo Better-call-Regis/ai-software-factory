@@ -226,7 +226,7 @@ describe("a workflow's skills in the commands", () => {
 		expect(git(root, "branch", "--list", "feat/x")).toBe("");
 	});
 
-	test("factory run installs missing skills and gives them to steps and reviews", () => {
+	test("factory run installs missing skills and gives them to steps and reviews", async () => {
 		const { root, home } = project();
 		const npx = fakeNpx();
 		useNpx(npx.bin);
@@ -243,7 +243,7 @@ describe("a workflow's skills in the commands", () => {
 		);
 		chmodSync(bin, 0o755);
 		writeTree(home, { "reports/demo/feat/x/.keep": "" });
-		run(ctx, undefined, { env: { FACTORY_CLAUDE_BIN: bin } });
+		await run(ctx, undefined, { env: { FACTORY_CLAUDE_BIN: bin } });
 		expect(npx.calls()).toHaveLength(2);
 		for (const n of [0, 1]) {
 			const args = readFileSync(join(dir, `args-${n}`), "utf8");

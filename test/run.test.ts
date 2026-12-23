@@ -64,10 +64,10 @@ const CUT =
 	'Background tasks still running 10m after the last turn (subagent "Adapt the tests"); stopping them. Set CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 to wait indefinitely.';
 
 describe("factory run", () => {
-	test("runs the agent step with the agent's coding agent and model, then closes it", () => {
+	test("runs the agent step with the agent's coding agent and model, then closes it", async () => {
 		const { ctx, worktree, task } = j3();
 		const fake = fakeAgent();
-		const out = run(ctx, undefined, { env: env(fake.bin) });
+		const out = await run(ctx, undefined, { env: env(fake.bin) });
 
 		const call = fake.call(0);
 		expect(call.args).toContain("--model");
@@ -94,10 +94,10 @@ describe("factory run", () => {
 		expect(readFileSync(r?.log ?? "", "utf8")).toContain('"Step done."');
 	});
 
-	test("Claude runs in auto mode, with access to the task's worktrees", () => {
+	test("Claude runs in auto mode, with access to the task's worktrees", async () => {
 		const { ctx, worktree } = j3();
 		const fake = fakeAgent();
-		run(ctx, undefined, { env: env(fake.bin), once: true });
+		await run(ctx, undefined, { env: env(fake.bin), once: true });
 		const args = fake.call(0).args;
 		expect(args[args.indexOf("--permission-mode") + 1]).toBe("auto");
 		expect(args[args.indexOf("--add-dir") + 1]).toBe(worktree);
@@ -108,10 +108,10 @@ describe("factory run", () => {
 		expect(args.at(-2)).toContain("If a permission check blocks an action");
 	});
 
-	test("Codex may write in the worktree's own git folder: a commit locks its index there", () => {
+	test("Codex may write in the worktree's own git folder: a commit locks its index there", async () => {
 		const { ctx, worktree } = j3({ config: "run:\n  coding_agent: codex\n" });
 		const fake = fakeAgent();
-		run(ctx, undefined, {
+		await run(ctx, undefined, {
 			env: env(fake.bin),
 			once: true,
 		});
@@ -125,11 +125,11 @@ describe("factory run", () => {
 		expect(added).toContain(realpathSync(join(own, "../..")));
 	});
 
-	test("a review subagent can also write in the reports folder", () => {
+	test("a review subagent can also write in the reports folder", async () => {
 		const { ctx, moveTo, reports } = j3();
 		moveTo("reviews");
 		const fake = fakeAgent();
-		run(ctx, undefined, {
+		await run(ctx, undefined, {
 			env: env(fake.bin, {
 				FAKE_REPORT: join(reports, "review-code-review.md"),
 			}),
@@ -138,12 +138,12 @@ describe("factory run", () => {
 		expect(fake.call(0).args).toContain(reports);
 	});
 
-	test("run.permissions: bypass skips the permission checks", () => {
+	test("run.permissions: bypass skips the permission checks", async () => {
 		const { ctx } = j3({
 			config: "workflow: ./p\nrun:\n  permissions: bypass\n",
 		});
 		const fake = fakeAgent();
-		run(ctx, undefined, { env: env(fake.bin), once: true });
+		await run(ctx, undefined, { env: env(fake.bin), once: true });
 		const args = fake.call(0).args;
 		expect(args[args.indexOf("--permission-mode") + 1]).toBe(
 			"bypassPermissions",
@@ -151,11 +151,11 @@ describe("factory run", () => {
 		expect(args.at(-2)).not.toContain("If a permission check blocks an action");
 	});
 
-	test("chains agent steps, the reviews' subagents and the scripts until a human step", () => {
+	test("chains agent steps, the reviews' subagents and the scripts until a human step", async () => {
 		const { ctx, moveTo, reports } = j3();
 		moveTo("build");
 		const fake = fakeAgent();
-		const out = run(ctx, undefined, {
+		const out = await run(ctx, undefined, {
 			env: env(fake.bin, {
 				FAKE_REPORT: join(reports, "review-code-review.md"),
 			}),
@@ -169,29 +169,29 @@ describe("factory run", () => {
 		expect(out).toContain("last_outcome: ok\n");
 	});
 
-	test("--once stops after one step", () => {
+	test("--once stops after one step", async () => {
 		const { ctx, moveTo } = j3();
 		moveTo("build");
 		const fake = fakeAgent();
-		const out = run(ctx, undefined, { env: env(fake.bin), once: true });
+		const out = await run(ctx, undefined, { env: env(fake.bin), once: true });
 		expect(fake.calls()).toBe(1);
 		expect(out).toContain("step: reviews\n");
 	});
 
-	test("a human step runs nothing and comes back as it is", () => {
+	test("a human step runs nothing and comes back as it is", async () => {
 		const { ctx, moveTo } = j3();
 		moveTo("spec-validation");
 		const fake = fakeAgent();
-		const out = run(ctx, undefined, { env: env(fake.bin) });
+		const out = await run(ctx, undefined, { env: env(fake.bin) });
 		expect(fake.calls()).toBe(0);
 		expect(out).toContain("step: spec-validation\n");
 		expect(out).toContain("type: human\n");
 	});
 
-	test("when the subagent fails, says so with the end of its log and leaves the step open", () => {
+	test("when the subagent fails, says so with the end of its log and leaves the step open", async () => {
 		const { ctx, task } = j3();
 		const fake = fakeAgent(3);
-		const out = run(ctx, undefined, { env: env(fake.bin) });
+		const out = await run(ctx, undefined, { env: env(fake.bin) });
 		expect(out).toContain("type: run\n");
 		expect(out).toContain("outcome: failed\n");
 		expect(out).toContain("exit_code: 3\n");
@@ -200,24 +200,24 @@ describe("factory run", () => {
 		expect(task().history.at(-1)?.outcome).toBe("run-failed");
 	});
 
-	test("gives Claude an hour for its background work, or what the developer set", () => {
+	test("gives Claude an hour for its background work, or what the developer set", async () => {
 		const { ctx } = j3();
 		const fake = fakeAgent();
-		run(ctx, undefined, { env: env(fake.bin), once: true });
+		await run(ctx, undefined, { env: env(fake.bin), once: true });
 		expect(fake.call(0).ceiling).toBe("3600000");
 
 		const other = j3();
-		run(other.ctx, undefined, {
+		await run(other.ctx, undefined, {
 			env: env(fake.bin, { CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: "5000" }),
 			once: true,
 		});
 		expect(fake.call(1).ceiling).toBe("5000");
 	});
 
-	test("tells the subagent to wait for its background work", () => {
+	test("tells the subagent to wait for its background work", async () => {
 		const { ctx } = j3();
 		const fake = fakeAgent();
-		run(ctx, undefined, { env: env(fake.bin), once: true });
+		await run(ctx, undefined, { env: env(fake.bin), once: true });
 		const prompt = fake.call(0).args.at(-2) ?? "";
 		expect(prompt).toContain("Wait for every agent and command you start");
 		expect(prompt).toContain("stop the servers you started");
@@ -225,10 +225,10 @@ describe("factory run", () => {
 	});
 
 	describe("when Claude stopped background work", () => {
-		test("the step stays open even with exit code 0, and says why", () => {
+		test("the step stays open even with exit code 0, and says why", async () => {
 			const { ctx, task } = j3();
 			const fake = fakeAgent();
-			const out = run(ctx, undefined, {
+			const out = await run(ctx, undefined, {
 				env: env(fake.bin, { FAKE_STDERR: CUT }),
 			});
 			expect(fake.calls()).toBe(1);
@@ -242,17 +242,17 @@ describe("factory run", () => {
 			expect(task().agent_runs?.[0]?.failure).toContain("cut");
 
 			// The retry works.
-			const retry = run(ctx, undefined, { env: env(fake.bin) });
+			const retry = await run(ctx, undefined, { env: env(fake.bin) });
 			expect(retry).toContain("step: spec-validation\n");
 			expect(task().agent_runs?.[1]?.failure).toBeUndefined();
 		});
 
-		test("an agent review fails too, and its report is not kept for the retry", () => {
+		test("an agent review fails too, and its report is not kept for the retry", async () => {
 			const { ctx, moveTo, reports, task } = j3();
 			moveTo("reviews");
 			const fake = fakeAgent();
 			const report = join(reports, "review-code-review.md");
-			const out = run(ctx, undefined, {
+			const out = await run(ctx, undefined, {
 				env: env(fake.bin, { FAKE_REPORT: report, FAKE_STDERR: CUT }),
 			});
 			expect(out).toContain("outcome: failed\n");
@@ -260,16 +260,18 @@ describe("factory run", () => {
 			expect(task().history.at(-1)?.outcome).toBe("run-failed");
 			expect(existsSync(report)).toBe(false);
 
-			run(ctx, undefined, { env: env(fake.bin, { FAKE_REPORT: report }) });
+			await run(ctx, undefined, {
+				env: env(fake.bin, { FAKE_REPORT: report }),
+			});
 			expect(fake.calls()).toBe(2);
 			expect(task().progress.step).toBe("human-test");
 		});
 
-		test("a crashed review whose work was cut over several lines loses its report too", () => {
+		test("a crashed review whose work was cut over several lines loses its report too", async () => {
 			const { ctx, moveTo, reports } = j3();
 			moveTo("reviews");
 			const report = join(reports, "review-code-review.md");
-			const out = run(ctx, undefined, {
+			const out = await run(ctx, undefined, {
 				env: env(fakeAgent(1).bin, {
 					FAKE_REPORT: report,
 					FAKE_STDERR: CUT.replace("Adapt the tests", "bun dev\nwait"),
@@ -280,12 +282,12 @@ describe("factory run", () => {
 			expect(existsSync(report)).toBe(false);
 		});
 
-		test("a step the subagent closed itself stays closed", () => {
+		test("a step the subagent closed itself stays closed", async () => {
 			const { ctx, moveTo, home, task } = j3();
 			moveTo("pr");
 			const fake = fakeAgent();
 			const cli = join(import.meta.dir, "../src/cli.ts");
-			run(ctx, undefined, {
+			await run(ctx, undefined, {
 				env: env(fake.bin, {
 					FAKE_RUN: `rm -f ok; "${process.execPath}" "${cli}" done`,
 					FAKE_STDERR: CUT,
@@ -298,23 +300,23 @@ describe("factory run", () => {
 			expect(task().history.map((h) => h.outcome)).not.toContain("run-failed");
 		});
 
-		test("other lines on stderr do not fail the run", () => {
+		test("other lines on stderr do not fail the run", async () => {
 			const { ctx } = j3();
 			const fake = fakeAgent();
-			const out = run(ctx, undefined, {
+			const out = await run(ctx, undefined, {
 				env: env(fake.bin, { FAKE_STDERR: "Warning: no stdin data received" }),
 			});
 			expect(out).toContain("step: spec-validation\n");
 		});
 	});
 
-	test("the project's run section picks another coding agent and model", () => {
+	test("the project's run section picks another coding agent and model", async () => {
 		const { ctx, task } = j3({
 			config:
 				"workflow: ./p\nrun:\n  coding_agent: opencode\n  model: opencode/free\n  agents:\n    planner:\n      coding_agent: codex\n",
 		});
 		const fake = fakeAgent();
-		run(ctx, undefined, { env: env(fake.bin), once: true });
+		await run(ctx, undefined, { env: env(fake.bin), once: true });
 		const args = fake.call(0).args;
 		expect(args[0]).toBe("run");
 		expect(args[args.indexOf("-m") + 1]).toBe("opencode/free");
@@ -326,7 +328,7 @@ describe("factory run", () => {
 		const REVIEWS =
 			"reviews:\n  - id: check\n    command: Check the docs {level}\n    levels: [deep, quick]\n";
 
-		test("runs with the run section's coding agent and model", () => {
+		test("runs with the run section's coding agent and model", async () => {
 			const { ctx, moveTo, reports, task } = j3({
 				reviews: REVIEWS,
 				config:
@@ -334,7 +336,7 @@ describe("factory run", () => {
 			});
 			moveTo("reviews");
 			const fake = fakeAgent();
-			run(ctx, undefined, {
+			await run(ctx, undefined, {
 				env: env(fake.bin, { FAKE_REPORT: join(reports, "review-check.md") }),
 				once: true,
 			});
@@ -347,11 +349,11 @@ describe("factory run", () => {
 			expect(r?.model).toBe("opencode/free");
 		});
 
-		test("without a run section, runs with Claude Code and its default model", () => {
+		test("without a run section, runs with Claude Code and its default model", async () => {
 			const { ctx, moveTo, reports, task } = j3({ reviews: REVIEWS });
 			moveTo("reviews");
 			const fake = fakeAgent();
-			run(ctx, undefined, {
+			await run(ctx, undefined, {
 				env: env(fake.bin, { FAKE_REPORT: join(reports, "review-check.md") }),
 				once: true,
 			});
@@ -361,13 +363,13 @@ describe("factory run", () => {
 			expect(task().agent_runs?.at(-1)?.coding_agent).toBe("claude-code");
 		});
 
-		test("a review's own agent still wins over the run section", () => {
+		test("a review's own agent still wins over the run section", async () => {
 			const { ctx, moveTo, reports, task } = j3({
 				config: "workflow: ./p\nrun:\n  coding_agent: opencode\n",
 			});
 			moveTo("reviews");
 			const fake = fakeAgent();
-			run(ctx, undefined, {
+			await run(ctx, undefined, {
 				env: env(fake.bin, {
 					FAKE_REPORT: join(reports, "review-code-review.md"),
 				}),
@@ -378,10 +380,10 @@ describe("factory run", () => {
 		});
 	});
 
-	test("factory log shows the latest run as readable lines", () => {
+	test("factory log shows the latest run as readable lines", async () => {
 		const { ctx } = j3();
 		const fake = fakeAgent();
-		run(ctx, undefined, { env: env(fake.bin), once: true });
+		await run(ctx, undefined, { env: env(fake.bin), once: true });
 		const out = log(ctx);
 		expect(out).toContain("type: log\n");
 		expect(out).toContain("step: spec\n");

@@ -269,7 +269,8 @@ describe("ui data", () => {
 			],
 		});
 		const detail = taskDetail(home, "demo", "feat/x");
-		expect(detail?.agent_run).toMatchObject({
+		expect(detail?.agent_runs).toHaveLength(1);
+		expect(detail?.agent_runs[0]).toMatchObject({
 			step: "spec",
 			coding_agent: "claude-code",
 			model: "opus",

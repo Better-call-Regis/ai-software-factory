@@ -48,21 +48,35 @@ export function runAlive(run: Run | undefined): boolean {
 	return start === null || start <= Date.parse(run.started_at) + START_MARGIN;
 }
 
-/** Latest subagent of the task, with its log as readable lines (the last `lines`). */
-export function latestRun(
-	task: Task,
-	lines = 40,
-): { run: AgentRun; running: boolean; lines: string[] } | null {
-	const r = task.agent_runs?.at(-1);
-	if (!r) return null;
+interface ShownRun {
+	run: AgentRun;
+	running: boolean;
+	lines: string[];
+}
+
+/**
+ * The task's subagents at work, or the latest one when none is; each with the last
+ * lines of its log, readable. They share `lines`.
+ */
+export function currentRuns(task: Task, lines = 40): ShownRun[] {
+	const runs = task.agent_runs ?? [];
+	const working = runs.filter(isRunning);
+	const shown = working.length > 0 ? working : runs.slice(-1);
+	const each = Math.ceil(lines / Math.max(1, shown.length));
+	return shown.map((r) => ({
+		run: r,
+		running: working.length > 0,
+		lines: readableLines(r).slice(-each),
+	}));
+}
+
+function readableLines(r: AgentRun): string[] {
 	const raw = existsSync(r.log) ? readFileSync(r.log, "utf8") : "";
-	let readable: string[];
 	try {
-		readable = readableLog(codingAgent(r.coding_agent), raw);
+		return readableLog(codingAgent(r.coding_agent), raw);
 	} catch {
-		readable = raw.split("\n");
+		return raw.split("\n");
 	}
-	return { run: r, running: isRunning(r), lines: readable.slice(-lines) };
 }
 
 /** Minutes since the subagent last wrote to its log: a long command, or a stall. */
@@ -73,7 +87,7 @@ export function silentMinutes(r: AgentRun): number {
 	return Math.max(0, Math.floor((Date.now() - last) / 60_000));
 }
 
-/** `factory log`: where the subagent stands, for the orchestrator to tell the developer. */
+/** `factory log`: where the subagents stand, for the orchestrator to tell the developer. */
 export function log(ctx: Ctx, branch?: string, lines = 40): string {
 	const { task } = resolveTask(ctx, branch);
 	const question = questionSection(task);
@@ -81,14 +95,37 @@ export function log(ctx: Ctx, branch?: string, lines = 40): string {
 		? { question: "pending" }
 		: {};
 	const intro = question ? `${question}\n\n` : "";
-	const latest = latestRun(task, lines);
+	const runs = currentRuns(task, lines);
+	const [latest] = runs;
 	if (!latest) {
 		return render(
 			{ type: "log", task: task.branch, ...pending },
 			`${intro}# No subagent ran yet\n\nStart one with \`factory run\`.`,
 		);
 	}
+	const section = ({ run: r, running, lines }: ShownRun) =>
+		`# Subagent ${r.agent} (${r.coding_agent}) ${running ? "at work" : "finished"}\n\n${
+			runs.length > 1
+				? `Log: ${r.log} (silent for ${silentMinutes(r)} min)\n\n`
+				: ""
+		}Last ${lines.length} lines of its log:\n\n\`\`\`\n${lines.join("\n")}\n\`\`\``;
 	const { run: r, running } = latest;
+	if (runs.length > 1) {
+		// The most silent one: the first that may be stuck.
+		const silent = Math.max(...runs.map((x) => silentMinutes(x.run)));
+		return render(
+			{
+				type: "log",
+				task: task.branch,
+				step: r.step,
+				subagents: runs.length,
+				running,
+				silent_for: `${silent} min`,
+				...pending,
+			},
+			`${intro}${runs.map(section).join("\n\n")}`,
+		);
+	}
 	return render(
 		{
 			type: "log",
@@ -102,6 +139,6 @@ export function log(ctx: Ctx, branch?: string, lines = 40): string {
 			...pending,
 			log: r.log,
 		},
-		`${intro}# Subagent ${r.agent} (${r.coding_agent}) ${running ? "at work" : "finished"}\n\nLast ${latest.lines.length} lines of its log:\n\n\`\`\`\n${latest.lines.join("\n")}\n\`\`\``,
+		`${intro}${section(latest)}`,
 	);
 }

@@ -29,6 +29,8 @@ export interface RunConfig {
 	sandbox: boolean;
 	/** More folders the sandboxed subagents may write in. */
 	writable: string[];
+	/** Most agent reviews of a reviews step that run at the same time. */
+	max_parallel_agents: number;
 	/** Per workflow agent or review id: wins over everything else. */
 	agents: Record<string, RunChoice>;
 }
@@ -149,6 +151,7 @@ function parseRun(value: unknown, fail: (message: string) => never): RunConfig {
 		permissions: "auto",
 		sandbox: true,
 		writable: [],
+		max_parallel_agents: 4,
 		agents: {},
 	};
 	if (value === undefined || value === null) return out;
@@ -179,6 +182,7 @@ function parseRun(value: unknown, fail: (message: string) => never): RunConfig {
 		"permissions",
 		"sandbox",
 		"writable",
+		"max_parallel_agents",
 	]);
 	out.coding_agent = top.coding_agent ?? null;
 	out.model = top.model ?? null;
@@ -197,6 +201,14 @@ function parseRun(value: unknown, fail: (message: string) => never): RunConfig {
 	)
 		return fail("run.writable must be a list of paths");
 	out.writable = writable;
+	const parallel = data.max_parallel_agents ?? 4;
+	if (
+		typeof parallel !== "number" ||
+		!Number.isInteger(parallel) ||
+		parallel < 1
+	)
+		return fail("run.max_parallel_agents must be a positive integer");
+	out.max_parallel_agents = parallel;
 	const agents = data.agents;
 	if (agents === undefined || agents === null) return out;
 	if (typeof agents !== "object" || Array.isArray(agents))

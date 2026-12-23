@@ -137,17 +137,17 @@ describe("Claude's turn ended while factory run works", () => {
 		expect(summary()?.waiting).toBe("blocked");
 	});
 
-	test("factory run leaves no trace of itself once it returns or throws", () => {
+	test("factory run leaves no trace of itself once it returns or throws", async () => {
 		const ok = atReviews("sh -c true");
-		run(ok.ctx, undefined, { env: { FACTORY_AGENT_UPDATE: "off" } });
+		await run(ok.ctx, undefined, { env: { FACTORY_AGENT_UPDATE: "off" } });
 		expect(ok.task().history.length).toBeGreaterThan(0);
 		expect(ok.task().run).toBeUndefined();
 
 		const broken = j3({ reviews: "reviews: nope\n" });
 		broken.moveTo("reviews");
-		expect(() =>
+		await expect(
 			run(broken.ctx, undefined, { env: { FACTORY_AGENT_UPDATE: "off" } }),
-		).toThrow();
+		).rejects.toThrow();
 		expect(broken.task().run).toBeUndefined();
 	});
 });

@@ -18,7 +18,7 @@ describe("sandbox", () => {
 
 	test.if(seatbelt)(
 		"writes only in the writable folders, minus the read-only ones",
-		() => {
+		async () => {
 			const root = realpathSync(tmp());
 			for (const d of ['in "quoted"/locked', "out"])
 				mkdirSync(join(root, d), { recursive: true });
@@ -41,7 +41,7 @@ describe("sandbox", () => {
 	);
 
 	/** Runs the spec step with a coding agent that commits, asks nothing and writes in another task's worktree. */
-	const tryToEscape = (config: string) => {
+	const tryToEscape = async (config: string) => {
 		const { ctx, task, worktree } = j3({ config });
 		const other = join(ctx.home, "worktrees/demo/feat/other");
 		mkdirSync(other, { recursive: true });
@@ -55,7 +55,7 @@ echo '{"type":"result","result":"Done."}'
 `,
 		});
 		Bun.spawnSync(["chmod", "+x", join(dir, "agent")]);
-		run(ctx, "feat/x", {
+		await run(ctx, "feat/x", {
 			env: { FACTORY_CLAUDE_BIN: join(dir, "agent") },
 			once: true,
 		});
@@ -70,17 +70,16 @@ echo '{"type":"result","result":"Done."}'
 
 	test.if(seatbelt)(
 		"a subagent commits in its worktree and cannot write in another task's",
-		() => {
-			expect(tryToEscape("workflow: ./p\n")).toEqual({
+		async () => {
+			expect(await tryToEscape("workflow: ./p\n")).toEqual({
 				commit: "spec",
 				escaped: false,
 			});
 		},
 	);
 
-	test("run.sandbox: false turns it off", () => {
-		expect(tryToEscape("workflow: ./p\nrun:\n  sandbox: false\n").escaped).toBe(
-			true,
-		);
+	test("run.sandbox: false turns it off", async () => {
+		const out = await tryToEscape("workflow: ./p\nrun:\n  sandbox: false\n");
+		expect(out.escaped).toBe(true);
 	});
 });
