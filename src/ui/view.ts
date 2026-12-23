@@ -196,6 +196,16 @@ function decision(d: TaskDetail, where: "card" | "popup"): string {
 <button type="button" class="btn primary" data-act="approve">${esc(d.human.approve)}</button></div>`;
 }
 
+const EXCERPT = 140;
+
+/** A text on one line, cut after a word when it is long, with a button that opens it in full. */
+function excerpt(text: string, name: string): string {
+	const line = text.trim().replace(/\s+/g, " ");
+	if (line.length <= EXCERPT) return esc(line);
+	const cut = line.slice(0, EXCERPT).replace(/\s+\S*$/, "");
+	return `${esc(cut)}… <button type="button" class="link more" data-doc="${esc(name)}">Read it all</button>`;
+}
+
 function youCard(d: TaskDetail): string {
 	const say = (html: string) =>
 		`<div class="say"><span class="bullet" aria-hidden="true">●</span> ${html}</div>`;
@@ -242,7 +252,7 @@ ${note("Continue sends the task back to work with the last report. To stop, leav
 	} else {
 		if (d.feedback)
 			body += note(
-				`Your feedback at ${esc(d.feedback.step)}, passed on to this step: ${esc(d.feedback.text)}`,
+				`Your feedback at ${esc(d.feedback.step)}, passed on to this step: ${excerpt(d.feedback.text, "feedback")}`,
 			);
 		if (d.current.target === "spec")
 			body += note(
@@ -262,11 +272,18 @@ const row = (left: string, right = "", cls = "") =>
 
 function historyRows(d: TaskDetail, step?: string): string {
 	return d.history
+		.map((h, i) => ({
+			...h,
+			said:
+				h.outcome === "feedback"
+					? excerpt(h.detail ?? "", `feedback:${i}`)
+					: esc(h.detail ?? ""),
+		}))
 		.filter((h) => !step || h.step === step)
 		.reverse()
 		.map((h) =>
 			row(
-				`<b>${esc(h.step)}</b> ${esc(h.outcome)}${h.detail ? `: ${esc(h.detail)}` : ""}`,
+				`<b>${esc(h.step)}</b> ${esc(h.outcome)}${h.said ? `: ${h.said}` : ""}`,
 				time(h.at),
 				h.outcome === "fail" ? "bad" : "",
 			),
@@ -477,13 +494,28 @@ ${details(d, view)}</div></section>
 ${dock(others)}`;
 }
 
-/** The popup of a document; empty when the task has no such document. */
+/** A feedback of the developer: `feedback` is the one the current step works on, `feedback:<n>` the history's. */
+function feedbackText(d: TaskDetail, name: string) {
+	if (name === "feedback") return d.feedback;
+	const h = d.history[Number(name.match(/^feedback:(\d+)$/)?.[1] ?? -1)];
+	return h?.outcome === "feedback"
+		? { step: h.step, text: h.detail ?? "" }
+		: null;
+}
+
+function popup(title: string, path: string, content: string): string {
+	return `<div class="doc-head"><div><h2 id="doc-title">${esc(title)}</h2>${path ? `<div class="path">${esc(path)}</div>` : ""}</div><button type="button" class="btn" data-close>Close ×</button></div>
+<article class="doc" data-keep="doc">${markdown(content)}</article>`;
+}
+
+/** The popup of a document or of a feedback; empty when the task has none by that name. */
 export function documentView(d: TaskDetail, name: string): string {
+	const said = feedbackText(d, name);
+	if (said) return popup(`Your feedback at ${said.step}`, "", said.text);
 	const doc = d.documents.find((x) => x.name === name);
 	if (!doc) return "";
 	const wanted = d.waiting === "human" && name === d.review_document;
-	return `<div class="doc-head"><div><h2 id="doc-title">${esc(doc.name)}</h2><div class="path">${esc(doc.rel)}</div></div><button type="button" class="btn" data-close>Close ×</button></div>
-<article class="doc" data-keep="doc">${markdown(doc.content)}</article>
+	return `${popup(doc.name, doc.rel, doc.content)}
 ${wanted ? decision(d, "popup") : ""}`;
 }
 
