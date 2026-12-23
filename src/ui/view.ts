@@ -312,6 +312,16 @@ function reviewRows(d: TaskDetail): string {
 	);
 }
 
+/** Minutes without news after which a subagent at work is shown as blocked. */
+const BLOCKED_AFTER = 10;
+
+function pulse(run: NonNullable<TaskDetail["agent_run"]>): string {
+	if (!run.running) return "";
+	return run.silent > BLOCKED_AFTER
+		? ` <span class="pulse blocked" title="no news for ${run.silent} min">blocked</span>`
+		: ' <span class="pulse">live</span>';
+}
+
 function stepPanel(d: TaskDetail, id: string): string {
 	const index = d.steps.findIndex((s) => s.id === id);
 	const at = position(d);
@@ -339,11 +349,11 @@ function stepPanel(d: TaskDetail, id: string): string {
 	].filter(Boolean);
 	const head = row(
 		esc(who.join(" · ")),
-		`${duration(d.step_since)} on this step`,
+		`${duration(d.step_since)} on this step${run ? pulse(run) : ""}`,
 		"soft",
 	);
 	const log = run
-		? `<pre>${run.lines.length ? esc(run.lines.join("\n")) : "Nothing logged yet."}</pre><div class="path">${esc(run.log)}</div>`
+		? `<div class="path">${esc(run.log)}</div><pre>${run.lines.length ? esc(run.lines.join("\n")) : "Nothing logged yet."}</pre>`
 		: "";
 	return head + (d.current.type === "reviews" ? reviewRows(d) : "") + log;
 }

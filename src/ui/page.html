@@ -124,6 +124,11 @@ textarea::placeholder{color:var(--muted);opacity:1}
 .row.soft>*{color:var(--muted)}
 /* who is at work and since when stays in view above the log */
 .panel>.row.soft:first-child{position:sticky;top:0;margin-top:0;padding:10px 0 4px;background:#fff}
+/* older lines fade under it; the newest one, at the bottom, stays sharp */
+.panel>.row.soft:first-child::after{content:"";position:absolute;top:100%;left:0;right:0;height:28px;background:linear-gradient(#fff,#fff0);pointer-events:none}
+.panel>.row.soft:first-child+*{margin-top:20px}
+.pulse{margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--green-tint);color:var(--green-dark);font-size:11px;font-weight:700}
+.pulse.blocked{background:var(--red-tint);color:var(--red)}
 .row.bad>*,.row.bad b{color:var(--red)}
 pre{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
 .doc-row{min-height:40px;padding:0 14px;border:1px solid #09302640;border-radius:9px;background:#fff;display:flex;justify-content:space-between;align-items:center;gap:16px;text-align:left;color:var(--muted)}
@@ -430,6 +435,18 @@ async function openApp(button) {
 	button.disabled = false;
 	render();
 }
+
+// A smaller window or a late font moves the end of the log: keep it in view, unless the developer scrolled up.
+let atEnd = true;
+$("main").addEventListener("scroll", ({ target: el }) => {
+	if (el.dataset?.keep === "panel") atEnd = el.scrollHeight - el.clientHeight - el.scrollTop < 8;
+}, true);
+function followLog() {
+	const panel = $("main").querySelector(".panel");
+	if (atEnd && panel?.querySelector("pre")) panel.scrollTop = panel.scrollHeight;
+}
+window.addEventListener("resize", followLog);
+document.fonts?.ready.then(followLog);
 
 function onClick(e) {
 	const b = e.target.closest("button");

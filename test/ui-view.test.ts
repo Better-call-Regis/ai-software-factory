@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { utimesSync } from "node:fs";
 import { join } from "node:path";
 import { ask } from "../src/commands/ask";
 import { signal } from "../src/commands/signal";
@@ -370,6 +371,63 @@ describe("session view", () => {
 		expect(log).toContain("opus");
 		const pr = sessionView(detailOf(home), { tab: null, step: "pr" }, []);
 		expect(pr).toContain("pr has not started yet");
+	});
+
+	test("a subagent at work is live, or blocked after 10 minutes without news", () => {
+		const { home, task } = j3();
+		const log = join(home, "run.jsonl");
+		writeTree(home, { "run.jsonl": '{"type":"assistant"}\n' });
+		const show = (silent: number, pid = process.pid) => {
+			const last = new Date(Date.now() - silent * 60_000 - 1000);
+			utimesSync(log, last, last);
+			saveTask(home, {
+				...task(),
+				agent_runs: [
+					{
+						step: "spec",
+						agent: "spec",
+						coding_agent: "claude-code",
+						model: null,
+						log,
+						pid,
+						started_at: "2026-01-01T10:00:00.000Z",
+					},
+				],
+			});
+			return sessionView(detailOf(home), NONE, []);
+		};
+		expect(show(0)).toMatch(/on this step.*>live</);
+		expect(show(10)).toMatch(/>live</);
+		expect(show(11)).toMatch(/on this step.*>blocked</);
+		expect(show(11)).toContain("no news for 11 min");
+		// a subagent that ended is neither
+		expect(show(11, 999999)).not.toMatch(/>(live|blocked)</);
+	});
+
+	test("the log ends with its last line: the file's path comes before it", () => {
+		const { home, task } = j3();
+		const log = join(home, "run.jsonl");
+		writeTree(home, {
+			"run.jsonl":
+				'{"type":"assistant","message":{"content":[{"type":"text","text":"Newest line"}]}}\n',
+		});
+		saveTask(home, {
+			...task(),
+			agent_runs: [
+				{
+					step: "spec",
+					agent: "spec",
+					coding_agent: "claude-code",
+					model: null,
+					log,
+					pid: 999999,
+					started_at: "2026-01-01T10:00:00.000Z",
+				},
+			],
+		});
+		const html = sessionView(detailOf(home), NONE, []);
+		expect(html.indexOf(log)).toBeGreaterThan(0);
+		expect(html.indexOf(log)).toBeLessThan(html.indexOf("Newest line"));
 	});
 
 	test("the reviews step lists each reviewer with its verdict", () => {
