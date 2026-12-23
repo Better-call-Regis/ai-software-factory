@@ -42,4 +42,36 @@ export function scriptSection(
 	return `Command: \`${command}\`\nExit code: ${code}\n\n\`\`\`\n${output.trimEnd()}\n\`\`\``;
 }
 
+/** Shortens a report for an agent: each script's output keeps its last `max` lines, everything else stays whole. */
+export function cutScriptOutputs(report: string, max: number): string {
+	const lines = report.split("\n");
+	const out: string[] = [];
+	for (let i = 0; i < lines.length; i++) {
+		out.push(lines[i] as string);
+		// The opening fence scriptSection writes.
+		const opens =
+			lines[i] === "```" &&
+			lines[i - 1] === "" &&
+			/^Exit code: -?\d+$/.test(lines[i - 2] ?? "") &&
+			lines[i - 3]?.startsWith("Command: `");
+		if (!opens) continue;
+		// The output may hold fences: the last one before the next section closes it.
+		const next = lines.findIndex(
+			(l, j) =>
+				j > i &&
+				l.startsWith("## ") &&
+				lines[j + 1] === "" &&
+				lines[j + 2]?.startsWith("Command: `"),
+		);
+		const close = lines.lastIndexOf("```", next === -1 ? lines.length : next);
+		if (close <= i) continue;
+		const output = lines.slice(i + 1, close);
+		if (output.length > max)
+			out.push(`(last ${max} of ${output.length} lines)`);
+		out.push(...output.slice(-max), "```");
+		i = close;
+	}
+	return out.join("\n");
+}
+
 export const reportExists = existsSync;

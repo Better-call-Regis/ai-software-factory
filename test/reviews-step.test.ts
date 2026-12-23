@@ -56,6 +56,31 @@ describe("reviews step", () => {
 		expect(task().last_report).toBe(join(reports, "01-reviews.md"));
 	});
 
+	test("the build gets every remark of the reviews, only the scripts' output is cut", () => {
+		const f = j3({
+			reviews:
+				"reviews:\n  - id: tests\n    script: seq -f 'line %g.' 1 200; echo '```'; echo last; exit 1\n  - id: code-review\n    agent: claude-code\n    command: /code-review high\n",
+		});
+		f.moveTo("build");
+		done(f.ctx);
+		const remarks = Array.from({ length: 200 }, (_, i) => `- remark ${i + 1}.`);
+		writeFileSync(
+			join(f.reports, "review-code-review.md"),
+			`---\nverdict: fail\n---\n${remarks.join("\n")}\n\n\`\`\`\ncode kept\n\`\`\`\n`,
+		);
+		const out = done(f.ctx);
+		expect(out).toContain("step: build\n");
+		expect(out).toContain("| tests | fail |");
+		for (const remark of remarks) expect(out).toContain(remark);
+		expect(out).toContain("code kept");
+		expect(out).toContain("Exit code: 1");
+		expect(out).toContain("(last 80 of 202 lines)\nline 123.\n");
+		expect(out).not.toContain("line 122.");
+		expect(out).toContain("line 200.\n```\nlast\n```");
+		const full = readFileSync(join(f.reports, "01-reviews.md"), "utf8");
+		expect(full).toContain("line 1.\n");
+	});
+
 	test("each round lowers the review level, down to the last one", () => {
 		const f = j3({
 			reviews:

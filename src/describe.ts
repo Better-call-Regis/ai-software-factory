@@ -8,14 +8,15 @@ import { type HeaderValue, render } from "./output";
 import { isPrStep, modifiedRepos } from "./pr";
 import { findStep, type Process, type Step } from "./process";
 import { pendingQuestions, questionSection } from "./questions";
-import { pendingReviewFile } from "./reports";
+import { cutScriptOutputs, pendingReviewFile } from "./reports";
 import { reviewRuns } from "./review-runs";
 import { reviewRound } from "./reviews";
 import type { Task } from "./state";
 import type { Loaded } from "./task";
 import { skillsSection } from "./workflow-skills";
 
-const REPORT_TAIL = 80;
+/** Lines of each script's output passed on with a report to fix. */
+const OUTPUT_TAIL = 80;
 
 /** Output of `factory step`: the step to do now, read as is by the agent. */
 export function describeStep(
@@ -250,10 +251,7 @@ function reportSection(path: string): string {
 	const text = existsSync(path)
 		? readFileSync(path, "utf8").trimEnd()
 		: "(report not found)";
-	const lines = text.split("\n");
-	const cut =
-		lines.length > REPORT_TAIL ? `(last ${REPORT_TAIL} lines)\n\n` : "";
-	return `## Report to fix\n\nFull report: ${path}\n\n${cut}${lines.slice(-REPORT_TAIL).join("\n")}`;
+	return `## Report to fix\n\nFull report: ${path}\n\n${cutScriptOutputs(text, OUTPUT_TAIL)}`;
 }
 
 function prSection(task: Task, config: Config): string {
