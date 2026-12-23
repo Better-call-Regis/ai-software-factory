@@ -10,7 +10,7 @@ import {
 	refreshLatest,
 } from "../update";
 import type { AgentApp } from "./apps";
-import { pastTasks, taskDetail, uiState } from "./data";
+import { pastTasks, taskDetail, taskReport, uiState } from "./data";
 // @ts-expect-error: read as text to send it to the browser, not imported as a module
 import logosSource from "./logos.ts" with { type: "text" };
 // @ts-expect-error: read as text to send it to the browser, not imported as a module
@@ -155,6 +155,20 @@ export function createHandler(
 				try {
 					const detail = taskDetail(deps.home, project, branch, deps.claudeDir);
 					return detail ? json(detail) : fail(404, "no such task");
+				} catch (e) {
+					return fail(500, (e as Error).message);
+				}
+			}
+			if (url.pathname === "/api/report") {
+				const of = (key: string) => url.searchParams.get(key) ?? "";
+				try {
+					const report = taskReport(
+						deps.home,
+						of("project"),
+						of("branch"),
+						of("name"),
+					);
+					return report ? json(report) : fail(404, "no such report");
 				} catch (e) {
 					return fail(500, (e as Error).message);
 				}
