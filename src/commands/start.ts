@@ -4,7 +4,7 @@ import { type BootstrapResult, bootstrap } from "../bootstrap";
 import { repoBaseBranch } from "../config";
 import { describeStep } from "../describe";
 import { taskEnv } from "../env";
-import { type Ask, findWorkflow } from "../find-workflow";
+import { type Ask, findWorkflow, updateChoice } from "../find-workflow";
 import {
 	addWorktree,
 	assertValidBranch,
@@ -33,7 +33,7 @@ export function start(
 	branch: string | undefined,
 	title?: string,
 	workflowName?: string,
-	ask?: Ask,
+	options: { ask?: Ask; update?: boolean } = {},
 ): string {
 	if (request.trim() === "") throw new TaskError("the request is empty");
 	if (!branch)
@@ -75,7 +75,13 @@ export function start(
 		throw new TaskError("the workflow name is empty");
 	const wanted = workflowName ?? config.workflow;
 	const found =
-		wanted === null ? null : findWorkflow(ctx, config.root, wanted, ask);
+		wanted === null
+			? null
+			: findWorkflow(ctx, config.root, wanted, {
+					ask: options.ask,
+					// Asked only for a workflow named in the command, not for the project's.
+					update: workflowName ? updateChoice(options.update) : "no",
+				});
 	const workflow = resolveWorkflow(found?.ref ?? null, config.root, ctx.home);
 	const process = loadProcess(workflow);
 

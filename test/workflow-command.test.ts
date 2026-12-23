@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { start } from "../src/commands/start";
 import { workflow } from "../src/commands/workflow";
 import { setWorkflowInConfig } from "../src/config";
+import { changesUrl } from "../src/find-workflow";
 import { readTask } from "../src/state";
 import {
 	demoProject,
@@ -310,5 +311,119 @@ describe("finding a workflow by its name", () => {
 		expect(existsSync(join(home, "workflows/factory-workflow-web"))).toBe(
 			false,
 		);
+	});
+});
+
+describe("a newer version of a downloaded workflow", () => {
+	const STEPS = "steps:\n  - id: draw\n    agent: spec\n";
+	/** A project with the workflow web installed, then changed in its repo. */
+	function outdated() {
+		const { root, home } = demoProject();
+		const source = initRepo(join(tmp(), "factory-workflow-web"), {
+			"process.yaml": STEPS,
+		});
+		const ctx = { cwd: root, home };
+		workflow(ctx, `file://${source}`);
+		writeTree(source, { "process.yaml": STEPS.replace("draw", "sketch") });
+		git(source, "commit", "-q", "-am", "sketch");
+		const dir = join(home, "workflows/factory-workflow-web");
+		const steps = () => readFileSync(join(dir, "process.yaml"), "utf8");
+		return { ctx, source, dir, steps };
+	}
+
+	test("starts nothing and tells the agent to ask, with the link to the repo", () => {
+		const { ctx, source, steps } = outdated();
+		const run = () => start(ctx, "request", "feat/x", undefined, "web");
+		expect(run).toThrow(/workflow web has an update/);
+		expect(run).toThrow(`See the changes: file://${source}`);
+		expect(run).toThrow(/Ask the developer[\s\S]*--update[\s\S]*--no-update/);
+		expect(readTask(ctx.home, "demo", "feat/x")).toBeNull();
+		expect(steps()).toContain("draw");
+	});
+
+	test("--update pulls it, then starts the task", () => {
+		const { ctx, source } = outdated();
+		const out = start(ctx, "request", "feat/x", undefined, "web", {
+			update: true,
+		});
+		expect(out).toContain("step: sketch\n");
+		expect(out).toContain(`Updated web from file://${source}`);
+	});
+
+	test("--no-update keeps the installed version", () => {
+		const { ctx } = outdated();
+		const out = start(ctx, "request", "feat/x", undefined, "web", {
+			update: false,
+		});
+		expect(out).toContain("step: draw\n");
+	});
+
+	test("checks without a request too", () => {
+		const { ctx } = outdated();
+		expect(() => workflow(ctx, "web")).toThrow(/has an update/);
+		expect(workflow(ctx, "web", { update: true })).toContain(
+			"origin: updated\n",
+		);
+		expect(workflow(ctx, "web")).toContain("origin: local\n");
+	});
+
+	test.each([
+		["y", "sketch"],
+		["", "draw"],
+	])("in a terminal, asks the developer: answer %p", (answer, step) => {
+		const { ctx, source, steps } = outdated();
+		const asked: string[] = [];
+		workflow(ctx, "web", {
+			ask: (question) => {
+				asked.push(question);
+				return answer;
+			},
+		});
+		expect(asked).toHaveLength(1);
+		expect(asked[0]).toContain(`file://${source}`);
+		expect(steps()).toContain(step);
+	});
+
+	test("a workflow with commits of its own on top of the latest is up to date", () => {
+		const { ctx, dir } = outdated();
+		workflow(ctx, "web", { update: true });
+		git(dir, "config", "user.email", "test@example.com");
+		git(dir, "config", "user.name", "Test");
+		git(dir, "config", "commit.gpgsign", "false");
+		git(dir, "commit", "-q", "--allow-empty", "-m", "mine");
+		expect(workflow(ctx, "web")).toContain("origin: local\n");
+	});
+
+	test("an unreachable repo does not block the installed workflow", () => {
+		const { ctx, dir } = outdated();
+		git(dir, "remote", "set-url", "origin", "file:///absent");
+		expect(workflow(ctx, "web")).toContain("origin: local\n");
+	});
+
+	test("the project's own workflow starts without this check", () => {
+		const { ctx } = outdated();
+		setWorkflowInConfig(join(ctx.cwd, ".factory/config.yaml"), "web");
+		expect(start(ctx, "request", "feat/x")).toContain("step: draw\n");
+	});
+});
+
+describe("changesUrl", () => {
+	test.each([
+		[
+			"https://github.com/Acme/flow.git",
+			"https://github.com/Acme/flow/compare/a1...b2",
+		],
+		[
+			"git@github.com:Acme/flow.git",
+			"https://github.com/Acme/flow/compare/a1...b2",
+		],
+		[
+			"https://token@github.com/Acme/flow",
+			"https://github.com/Acme/flow/compare/a1...b2",
+		],
+		["git@git.acme.com:team/flow.git", "https://git.acme.com/team/flow"],
+		["file:///tmp/flow", "file:///tmp/flow"],
+	])("%s", (url, link) => {
+		expect(changesUrl(url, "a1", "b2")).toBe(link);
 	});
 });

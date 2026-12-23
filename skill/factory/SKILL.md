@@ -27,6 +27,7 @@ The CLI looks for the workflow on this machine, then on the marketplace, and dow
 
 - If its output has a "Workflow" section, tell the developer in one line which repo the workflow was downloaded from.
 - If it answers `workflow not found`, ask the developer for the workflow's git URL, showing the installed workflows it lists in case they meant one of them, then run the same command with the URL in place of the name.
+- If it answers that the workflow `has an update`, nothing was started. Ask the developer whether to update it, showing the link it gives so they can see the changes, then run the same command with `--update`, or with `--no-update` to keep the installed version. Never choose for them.
 - If it lists several workflows of the same name, ask the developer which one, then run the same command with its URL. Never pick one yourself, and never look for a URL elsewhere.
 
 `/factory workflow <name>` without a request: run `factory workflow <name>`. It finds and checks the workflow without starting a task; show the developer what it needs. Add `--default` only when they want it for the whole project.

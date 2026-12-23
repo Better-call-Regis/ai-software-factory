@@ -19,6 +19,21 @@ import { installSkills, type WorkflowSkill } from "./workflow-skills";
 /** Asks the developer in the terminal; null without an answer. */
 export type Ask = (question: string) => string | null;
 
+export interface FindOptions {
+	ask?: Ask;
+	/**
+	 * A newer version of a downloaded workflow: `ask` stops for the developer's choice,
+	 * `yes` pulls it, `no` (when missing) keeps the installed one without looking.
+	 */
+	update?: "ask" | "yes" | "no";
+}
+
+/** The developer's choice on the command line (--update, --no-update), else to be asked. */
+export function updateChoice(update?: boolean): "ask" | "yes" | "no" {
+	if (update === undefined) return "ask";
+	return update ? "yes" : "no";
+}
+
 export interface FoundWorkflow {
 	dir: string;
 	/** What names it in the config and in a task: its name, or a path from the main repo. */
@@ -47,7 +62,7 @@ export function findWorkflow(
 	ctx: Ctx,
 	root: string,
 	value: string,
-	ask?: Ask,
+	{ ask, update = "no" }: FindOptions = {},
 ): FoundWorkflow {
 	if (isGitUrl(value)) return fromGit(ctx, root, value);
 	if (isWorkflowPath(value)) {
@@ -57,6 +72,18 @@ export function findWorkflow(
 	const found = localWorkflow(value, root, ctx.home);
 	if (found) {
 		const inProject = found === join(root, "workflows", value);
+		if (!inProject && wantsUpdate(found, value, update, ask)) {
+			git(found, ["pull", "-q", "--ff-only"]);
+			const source = git(found, ["remote", "get-url", "origin"]);
+			validateWorkflow(found, root, ctx.home);
+			return {
+				dir: found,
+				ref: value,
+				origin: "updated",
+				source,
+				skills: installSkills(found),
+			};
+		}
 		return local(found, root, inProject ? found : value);
 	}
 	if (!/^\w[\w.-]*$/.test(value))
@@ -86,6 +113,54 @@ export function findWorkflow(
 	throw new WorkflowError(
 		`${problem}\nAsk the developer for its git URL${repo ? ", among these" : ""}, then run the same command with the URL in place of ${value}.`,
 	);
+}
+
+/** Whether to pull a downloaded workflow: only when its repo has a newer version, and the developer agrees. */
+function wantsUpdate(
+	dir: string,
+	name: string,
+	update: "ask" | "yes" | "no",
+	ask?: Ask,
+): boolean {
+	if (update === "no") return false;
+	const newer = newerVersion(dir);
+	if (!newer) return false;
+	if (update === "yes") return true;
+	const news = `workflow ${name} has an update (installed: ${newer.installed.slice(0, 7)}, latest: ${newer.latest.slice(0, 7)}).\nSee the changes: ${changesUrl(newer.url, newer.installed, newer.latest)}`;
+	if (ask) return /^y(es)?$/i.test(ask(`${news}\nUpdate it? [y/N]`) ?? "");
+	throw new WorkflowError(
+		`${news}\nNothing was started or updated. Ask the developer whether to update it, giving them this link, then run the same command with --update, or with --no-update to keep the installed version.`,
+	);
+}
+
+/** The repo's latest commit when a downloaded workflow lacks it; null when it is up to date, or its repo cannot be reached. */
+function newerVersion(
+	dir: string,
+): { url: string; installed: string; latest: string } | null {
+	if (!existsSync(join(dir, ".git"))) return null;
+	const run = (...args: string[]) => {
+		const proc = Bun.spawnSync(["git", ...args], {
+			cwd: dir,
+			timeout: 10_000,
+			env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+		});
+		return proc.exitCode === 0 ? proc.stdout.toString().trim() : null;
+	};
+	const url = run("remote", "get-url", "origin");
+	const installed = run("rev-parse", "HEAD");
+	const latest = run("ls-remote", "origin", "HEAD")?.split(/\s/)[0];
+	if (!url || !installed || !latest) return null;
+	const has = run("merge-base", "--is-ancestor", latest, "HEAD") !== null;
+	return has ? null : { url, installed, latest };
+}
+
+/** Page that shows what changed in a repo: the comparison on GitHub, the repo elsewhere. */
+export function changesUrl(url: string, from: string, to: string): string {
+	if (url.startsWith("file:")) return url;
+	const page = `https://${repoAddress(url)}`;
+	return page.startsWith("https://github.com/")
+		? `${page}/compare/${from}...${to}`
+		: page;
 }
 
 /** A folder already on this machine; `value` is how the developer named it. */
@@ -152,13 +227,17 @@ function fromGit(ctx: Ctx, root: string, url: string): FoundWorkflow {
 
 /** The same for the https and ssh addresses of a repo. */
 function sameRepo(url: string): string {
+	return repoAddress(url).toLowerCase();
+}
+
+/** host/owner/name, without the scheme and the account. */
+function repoAddress(url: string): string {
 	return url
 		.replace(/^(https?|ssh|git):\/\//, "")
 		.replace(/^[^/@]+@/, "")
 		.replace(":", "/")
 		.replace(/\/+$/, "")
-		.replace(/\.git$/, "")
-		.toLowerCase();
+		.replace(/\.git$/, "");
 }
 
 function git(cwd: string, args: string[]): string {

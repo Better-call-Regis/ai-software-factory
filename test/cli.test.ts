@@ -4,7 +4,7 @@ import { join } from "node:path";
 import pkg from "../package.json";
 import { installSkill } from "../src/skill";
 import { createTask, readTask } from "../src/state";
-import { demoProject, tmp, writeTree } from "./helpers";
+import { demoProject, git, initRepo, tmp, writeTree } from "./helpers";
 
 const CLI = join(import.meta.dir, "../src/cli.ts");
 
@@ -275,6 +275,32 @@ describe("factory workflow", () => {
 		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
 			"workflow: ./p\n",
 		);
+	});
+
+	test("an update of a downloaded workflow waits for --update or --no-update", () => {
+		const { root, home } = demoProject();
+		const steps = "steps:\n  - id: draw\n    agent: spec\n";
+		const source = initRepo(join(tmp(), "factory-web"), {
+			"process.yaml": steps,
+		});
+		run(["workflow", `file://${source}`], root, home);
+		writeTree(source, { "process.yaml": steps.replace("draw", "sketch") });
+		git(source, "commit", "-q", "-am", "sketch");
+		const task = (branch: string, ...flags: string[]) =>
+			run(
+				["workflow", "web", "request", "--branch", branch, ...flags],
+				root,
+				home,
+			);
+		const asked = task("feat/a");
+		expect(asked.code).toBe(1);
+		expect(asked.err).toContain("workflow web has an update");
+		expect(readTask(home, "demo", "feat/a")).toBeNull();
+		expect(task("feat/a", "--update", "--no-update").err).toContain(
+			"--update and --no-update do not go together",
+		);
+		expect(task("feat/a", "--no-update").out).toContain("step: draw\n");
+		expect(task("feat/b", "--update").out).toContain("step: sketch\n");
 	});
 
 	test("an unknown command gives the usage", () => {

@@ -1,7 +1,12 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { type Config, setWorkflowInConfig } from "../config";
-import { type Ask, type FoundWorkflow, findWorkflow } from "../find-workflow";
+import {
+	type Ask,
+	type FoundWorkflow,
+	findWorkflow,
+	updateChoice,
+} from "../find-workflow";
 import { render } from "../output";
 import { type Ctx, loadProcess, requireConfig } from "../task";
 import { validateWorkflow } from "../validate-workflow";
@@ -15,11 +20,14 @@ import { agentsUsed } from "./run";
 export function workflow(
 	ctx: Ctx,
 	value: string,
-	options: { makeDefault?: boolean; ask?: Ask } = {},
+	options: { makeDefault?: boolean; ask?: Ask; update?: boolean } = {},
 ): string {
 	const makeDefault = options.makeDefault ?? false;
 	const config = requireConfig(ctx.cwd);
-	const found = findWorkflow(ctx, config.root, value, options.ask);
+	const found = findWorkflow(ctx, config.root, value, {
+		ask: options.ask,
+		update: updateChoice(options.update),
+	});
 	const { dir, ref, origin, source } = found;
 	if (origin === "local") validateWorkflow(dir, config.root, ctx.home);
 

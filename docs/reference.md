@@ -124,7 +124,7 @@ factory workflow git@github.com:my-team/factory-workflow-house.git   # a git rep
 factory workflow web --default                                       # and make it the project's workflow
 ```
 
-A downloaded workflow stays as it is until you give its git URL again, which pulls the latest version. The default workflow is in [`workflows/default/`](../workflows/default/): start from a copy.
+At each `factory workflow <name>`, factory checks whether the repo of a downloaded workflow has a newer version. If so, your agent asks you whether to update it, with a link to the changes, before it starts anything; `--update` and `--no-update` answer in advance. Open tasks that use the workflow follow the new version. When the repo cannot be reached, factory uses the installed version. A task started with the project's workflow (`/factory "<request>"`) does not check. Giving the git URL again pulls the latest version without asking. The default workflow is in [`workflows/default/`](../workflows/default/): start from a copy.
 
 The project's workflow is the `workflow:` line of `.factory/config.yaml`, which `--default` writes; without it, the project uses the default workflow. `factory status` and `factory graph` give the workflow in use in their header. Commit `.factory/config.yaml` so the team uses the same workflow: a developer who does not have it gets it from the marketplace at their first task. If it is not on the marketplace, each developer runs `factory workflow <git URL>` once. Open tasks follow the project's workflow at their next command.
 

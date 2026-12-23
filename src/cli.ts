@@ -43,6 +43,7 @@ const USAGE = `Usage:
                                                  the same with another workflow, downloaded from the marketplace when it is not on this machine
   factory workflow <name|folder|git URL> [--default]
                                                  finds and checks a workflow without starting a task (--default: makes it the project's workflow)
+             [--update|--no-update]              a downloaded workflow with a newer version: updates it, or keeps the installed one (asked when missing)
   factory step [--branch <name>]                 returns the step to do now
   factory done [--branch <name>] [--pr <url>…]   closes the step, runs scripts and reviews
   factory wait [--branch <name>]                 waits for the developer's answer (in factory ui), then returns the next step
@@ -95,6 +96,8 @@ function args(argv: string[]) {
 			"no-open": { type: "boolean" },
 			"exit-on-stdin-close": { type: "boolean" },
 			default: { type: "boolean" },
+			update: { type: "boolean" },
+			"no-update": { type: "boolean" },
 		},
 	});
 }
@@ -253,11 +256,15 @@ export function main(argv: string[]): number | null {
 				const { values, positionals } = args(rest);
 				const [value, ...request] = positionals;
 				if (!value) throw new Error(`give the workflow: ${WORKFLOW_USAGE}`);
+				if (values.update && values["no-update"])
+					throw new Error("--update and --no-update do not go together");
+				const update = values["no-update"] ? false : values.update;
 				if (request.length === 0 && !values.branch && !values.title)
 					return print(
 						workflow(ctx, value, {
 							makeDefault: values.default ?? false,
 							ask,
+							update,
 						}),
 					);
 				if (values.default)
@@ -265,14 +272,10 @@ export function main(argv: string[]): number | null {
 						`--default does not go with a request: run ${WORKFLOW_USAGE} --default first`,
 					);
 				return print(
-					start(
-						ctx,
-						request.join(" "),
-						values.branch,
-						values.title,
-						value,
+					start(ctx, request.join(" "), values.branch, values.title, value, {
 						ask,
-					),
+						update,
+					}),
 				);
 			}
 			case "update":
@@ -326,7 +329,7 @@ export function main(argv: string[]): number | null {
 						values.branch,
 						values.title,
 						undefined,
-						ask,
+						{ ask },
 					),
 				);
 			}
