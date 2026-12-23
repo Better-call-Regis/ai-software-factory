@@ -108,7 +108,7 @@ There is nothing to install beforehand. To run a task with a workflow, type its 
 factory looks for `web`:
 
 1. on your machine: the project's `workflows/web/` folder, then the workflows already downloaded in `~/.factory/workflows/`;
-2. on the [marketplace](https://augmented-software-factory.com/marketplace/): the public GitHub repo named `factory-workflow-web` (or `factory-web`, or `web`) with the topic `software-factory-workflow`. It is downloaded, checked and used right away, and factory says which repo it comes from. When several repos have that name, factory lists them and downloads none;
+2. on the [marketplace](https://augmented-software-factory.com/marketplace/): the public GitHub repo named `factory-workflow-web` (or `factory-web`, or `web`) with the topic `software-factory-workflow`. It is downloaded, checked and used right away, and factory says which repo it comes from. When several repos have that name, factory lists them and downloads none. GitHub limits searches made without an account: when it refuses one, factory asks again with the GitHub CLI if you are signed in;
 3. otherwise, it asks you for the workflow's git URL.
 
 The task keeps that workflow to the end, whatever the project's workflow is; `factory status` and the dashboard show each task's workflow. In place of a name, you can give a folder or a git URL, and `default` is the default workflow.
