@@ -26,6 +26,7 @@ import { render } from "./output";
 import { claudeDir } from "./skill";
 import { factoryHome, listTasks } from "./state";
 import { type Ctx, isInside } from "./task";
+import { installedApps, openSession } from "./ui/apps";
 import { startUi } from "./ui/server";
 import {
 	latestSource,
@@ -183,6 +184,8 @@ function runUi(home: string, rest: string[]): null {
 			version: pkg.version,
 			claudeDir: claudeDir(),
 			latest: latestSource(),
+			apps: installedApps(),
+			open: (app, folder) => openSession(app, folder, home),
 		},
 		port,
 	);

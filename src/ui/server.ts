@@ -1,26 +1,36 @@
+import { existsSync } from "node:fs";
 import { answer } from "../commands/answer";
 import { approve } from "../commands/approve";
 import { feedback } from "../commands/feedback";
-import { readTask } from "../state";
+import { listTasks, readTask } from "../state";
 import {
 	type LatestFetch,
 	latestVersion,
 	outdatedSkills,
 	refreshLatest,
 } from "../update";
+import type { AgentApp } from "./apps";
 import { pastTasks, taskDetail, uiState } from "./data";
+// @ts-expect-error: read as text to send it to the browser, not imported as a module
+import logosSource from "./logos.ts" with { type: "text" };
 // @ts-expect-error: read as text to send it to the browser, not imported as a module
 import markdownSource from "./markdown.ts" with { type: "text" };
 import { notifications, type Snapshot } from "./notify";
 import pageFile from "./page.html" with { type: "text" };
+// @ts-expect-error: read as text to send it to the browser, not imported as a module
+import viewSource from "./view.ts" with { type: "text" };
 
 // Imported as text, though Bun types every .html import as a bundle.
 const page = pageFile as unknown as string;
 
-/** The page's Markdown renderer, typed and tested in TypeScript, sent to the browser as JavaScript. */
-const markdownJs = new Bun.Transpiler({ loader: "ts" }).transformSync(
-	markdownSource as unknown as string,
-);
+/** The page's modules, typed and tested in TypeScript, sent to the browser as JavaScript. */
+const browserJs = (source: unknown) =>
+	new Bun.Transpiler({ loader: "ts" }).transformSync(source as string);
+const modules: Record<string, string> = {
+	"/markdown.js": browserJs(markdownSource),
+	"/logos.js": browserJs(logosSource),
+	"/view.js": browserJs(viewSource),
+};
 
 export interface UiDeps {
 	home: string;
@@ -30,6 +40,10 @@ export interface UiDeps {
 	claudeDir: string;
 	/** Where the latest release comes from; null when update checks are off. */
 	latest: LatestFetch | null;
+	/** Coding agents installed on this machine. */
+	apps: AgentApp[];
+	/** Opens one of them on a new session in a folder. */
+	open: (app: string, folder?: string) => void | Promise<void>;
 }
 
 const json = (body: unknown, status = 200) =>
@@ -47,6 +61,7 @@ interface Action {
 	goto?: unknown;
 	id?: unknown;
 	snapshot?: unknown;
+	app?: unknown;
 }
 
 /** Request handler of `factory ui`, kept apart from the server so tests call it directly. */
@@ -73,6 +88,7 @@ export function createHandler(
 			skills: outdatedSkills(deps.claudeDir),
 			claudeDir: deps.claudeDir,
 			checks: deps.latest !== null,
+			apps: deps.apps,
 		});
 	};
 
@@ -91,6 +107,27 @@ export function createHandler(
 		);
 	};
 
+	/** Opens a new session; the folder comes from factory's tasks, never from the request. */
+	const openApp = async (body: Action) => {
+		const app = deps.apps.find((a) => a.id === body.app);
+		if (!app) return fail(400, "this coding agent is not installed here");
+		let folder: string | undefined;
+		if (body.project) {
+			folder = listTasks(deps.home, String(body.project))
+				.sort((a, b) => a.updated_at.localeCompare(b.updated_at))
+				.at(-1)?.project_root;
+			if (!folder) return fail(404, `no project ${body.project}`);
+			if (!existsSync(folder))
+				return fail(404, `the project's folder is gone: ${folder}`);
+		}
+		try {
+			await deps.open(app.id, folder);
+		} catch (e) {
+			return fail(500, (e as Error).message);
+		}
+		return json({ opened: app });
+	};
+
 	return async (req) => {
 		const url = new URL(req.url);
 		// Only this machine's address: a page served from another site cannot reach the API (DNS rebinding).
@@ -102,8 +139,9 @@ export function createHandler(
 				return new Response(page, {
 					headers: { "content-type": "text/html; charset=utf-8" },
 				});
-			if (url.pathname === "/markdown.js")
-				return new Response(markdownJs, {
+			const js = modules[url.pathname];
+			if (js !== undefined)
+				return new Response(js, {
 					headers: { "content-type": "text/javascript; charset=utf-8" },
 				});
 			if (url.pathname === "/api/state") return json(state());
@@ -146,6 +184,8 @@ export function createHandler(
 						: null;
 				return json(notifications(before, state().tasks));
 			}
+			case "/api/open":
+				return openApp(body);
 			case "/api/answer":
 				return act(body, (cwd, branch) =>
 					answer(

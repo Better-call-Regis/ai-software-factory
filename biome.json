@@ -40,7 +40,7 @@
 	},
 	"overrides": [
 		{
-			"includes": ["site/assets/*.css"],
+			"includes": ["site/assets/*.css", "src/ui/page.html"],
 			"linter": {
 				"rules": {
 					"style": {

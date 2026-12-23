@@ -6,6 +6,7 @@ import { signal } from "../src/commands/signal";
 import { start } from "../src/commands/start";
 import { projectDir } from "../src/cost";
 import { createTask, saveTask } from "../src/state";
+import type { AgentApp } from "../src/ui/apps";
 import { pastTasks, taskDetail, uiState } from "../src/ui/data";
 import { markdown } from "../src/ui/markdown";
 import { createHandler, type UiDeps } from "../src/ui/server";
@@ -28,6 +29,8 @@ function deps(home: string, extra: Partial<UiDeps> = {}): UiDeps {
 		version: "0.1.2",
 		claudeDir: join(home, "claude"),
 		latest: () => "0.1.2",
+		apps: [],
+		open: () => {},
 		...extra,
 	};
 }
@@ -592,6 +595,22 @@ describe("ui server", () => {
 		expect(js).toContain("export function markdown");
 		expect(js).not.toContain(": string");
 	});
+
+	test("serves the views as browser JavaScript, with imports the browser can follow", async () => {
+		const { home } = j3();
+		const res = await createHandler(deps(home))(get("/view.js"));
+		expect(res.headers.get("content-type")).toContain("javascript");
+		const js = await res.text();
+		expect(js).toContain("export function sessionView");
+		const imports = [...js.matchAll(/from\s*"([^"]+)"/g)].map(
+			(m) => m[1] ?? "",
+		);
+		expect(imports).toEqual(["./logos.js", "./markdown.js"]);
+		for (const path of imports) {
+			const module = await createHandler(deps(home))(get(path.slice(1)));
+			expect(module.headers.get("content-type")).toContain("text/javascript");
+		}
+	});
 });
 
 describe("markdown", () => {
@@ -738,5 +757,66 @@ describe("factory ui", () => {
 			expect(proc.exitCode).toBe(1);
 			expect(proc.stderr.toString()).toContain("invalid port");
 		}
+	});
+});
+
+describe("open a coding agent", () => {
+	const app: AgentApp = {
+		id: "codex",
+		agent: "codex",
+		name: "Codex",
+		cli: true,
+		command: "$factory",
+		typed: false,
+	};
+	const apps = [app];
+
+	test("opens it in the project's folder, and says what to type", async () => {
+		const { home, root } = j3();
+		const opened: unknown[] = [];
+		const handle = createHandler(
+			deps(home, { apps, open: (...args) => void opened.push(args) }),
+		);
+		const state = await (await handle(get("/api/state"))).json();
+		expect(state.apps).toEqual(apps);
+		const res = await handle(
+			post("/api/open", { app: "codex", project: "demo" }),
+		);
+		expect(res.status).toBe(200);
+		expect(await res.json()).toEqual({ opened: app });
+		expect(opened).toEqual([["codex", root]]);
+	});
+
+	test("refuses an app that is not offered, an unknown project and another site", async () => {
+		const { home } = j3();
+		const opened: unknown[] = [];
+		const handle = createHandler(
+			deps(home, { apps, open: (...args) => void opened.push(args) }),
+		);
+		const status = async (body: unknown, origin?: string) =>
+			(await handle(post("/api/open", body, origin))).status;
+		expect(await status({ app: "claude-code", project: "demo" })).toBe(400);
+		expect(await status({ app: "codex", project: "nope" })).toBe(404);
+		expect(
+			await status({ app: "codex", project: "demo" }, "https://evil.test"),
+		).toBe(403);
+		expect(opened).toEqual([]);
+	});
+
+	test("says why it could not open", async () => {
+		const { home } = j3();
+		const handle = createHandler(
+			deps(home, {
+				apps,
+				open: () => {
+					throw new Error("cannot open codex");
+				},
+			}),
+		);
+		const res = await handle(
+			post("/api/open", { app: "codex", project: "demo" }),
+		);
+		expect(res.status).toBe(500);
+		expect((await res.json()).error).toContain("cannot open");
 	});
 });
