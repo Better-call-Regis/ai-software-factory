@@ -105,6 +105,8 @@ describe("compiled binary", () => {
 			);
 			const js = await (await fetch(`${url}/markdown.js`)).text();
 			expect(js).toContain("export function markdown");
+			const view = await (await fetch(`${url}/view.js`)).text();
+			expect(view).toContain("export function sessionView");
 		} finally {
 			proc.kill();
 		}

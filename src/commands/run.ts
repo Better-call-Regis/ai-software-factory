@@ -438,7 +438,7 @@ function failure(
  * review's own agent, then, for a review that names none, the project's run section,
  * else claude-code with its default model.
  */
-function reviewAgent(
+export function reviewAgent(
 	config: Config,
 	review: Review & { kind: "agent" },
 	workflowDir: string,

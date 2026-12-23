@@ -1,6 +1,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { readAgent } from "../agent";
+import { chooseAgent } from "../coding-agents";
 import { latestRun } from "../commands/log";
+import { reviewAgent } from "../commands/run";
 import { readSignal, type Signal } from "../commands/signal";
 import { repoBaseBranch } from "../config";
 import { lastActivity, type TaskCost, taskCost } from "../cost";
@@ -20,6 +23,7 @@ import {
 import { type Loaded, load } from "../task";
 import { taskTitle } from "../title";
 import { compareVersions } from "../update";
+import type { AgentApp } from "./apps";
 
 /** What a task waits for: the developer at a human step, an agent, or the developer after too many failed reviews. */
 /** claude: Claude asks the developer something in Claude Code, at an agent step. */
@@ -69,6 +73,8 @@ export interface UiState {
 	recent: TaskSummary[];
 	/** How many tasks are finished in all. */
 	finished: number;
+	/** Coding agents the page can open on a new session. */
+	apps: AgentApp[];
 }
 
 export interface Document {
@@ -98,13 +104,22 @@ export interface ReviewInfo {
 	state: "pass" | "fail" | "pending" | "at-done";
 }
 
+export interface StepInfo {
+	id: string;
+	type: Step["type"];
+	/** Who does it: a coding agent's name, "script" or "you". */
+	who: string;
+	/** Step a failure goes back to. */
+	on_fail?: string;
+}
+
 export interface TaskDetail extends TaskSummary {
 	workflow: string;
 	base_branch: string;
 	created_at: string;
 	/** When the task reached its current step. */
 	step_since: string;
-	steps: { id: string; type: Step["type"] }[];
+	steps: StepInfo[];
 	current: Step;
 	/** Destinations offered with feedback at this step (the human test). */
 	goto: string[];
@@ -207,6 +222,7 @@ export function uiState(
 		skills: string[];
 		checks?: boolean;
 		claudeDir?: string;
+		apps?: AgentApp[];
 	},
 ): UiState {
 	const all = listTasks(home);
@@ -223,6 +239,7 @@ export function uiState(
 		tasks,
 		recent: done.slice(0, 5),
 		finished: done.length,
+		apps: info.apps ?? [],
 	};
 }
 
@@ -468,6 +485,39 @@ function reviews(loaded: Loaded, step: Step): ReviewInfo[] {
 	});
 }
 
+const AGENT_NAMES: Record<string, string> = {
+	"claude-code": "Claude Code",
+	codex: "Codex",
+	opencode: "OpenCode",
+};
+const agentName = (id: string) => AGENT_NAMES[id] ?? id;
+
+/** Who does a step: the coding agent that last ran it, else the one the workflow and the config choose. */
+function whoDoes(loaded: Loaded, step: Step): string {
+	const { task, config, workflow } = loaded;
+	if (step.type === "human") return "you";
+	if (step.type === "script") return "script";
+	const ran = task.agent_runs?.findLast((r) => r.step === step.id);
+	if (ran) return agentName(ran.coding_agent);
+	try {
+		if (step.type === "agent") {
+			const file = workflow.agents[step.target];
+			if (!file) return "agent";
+			const { meta } = readAgent(file);
+			return agentName(chooseAgent(config, step.target, meta, file).agent.id);
+		}
+		const agents = loadReviews(workflow, step).flatMap((r) =>
+			r.kind === "agent"
+				? [agentName(reviewAgent(config, r, workflow.dir).agent.id)]
+				: [],
+		);
+		return [...new Set(agents)].join(", ") || "script";
+	} catch {
+		// An unknown coding agent is reported when its step runs, not here.
+		return "agent";
+	}
+}
+
 /** Everything the task screen shows, read from the state, the worktrees and the reports. */
 export function taskDetail(
 	home: string,
@@ -526,7 +576,12 @@ export function taskDetail(
 		].join(", "),
 		created_at: task.created_at,
 		step_since: task.history.at(-1)?.at ?? task.created_at,
-		steps: process.steps.map((s) => ({ id: s.id, type: s.type })),
+		steps: process.steps.map((s) => ({
+			id: s.id,
+			type: s.type,
+			who: whoDoes(loaded, s),
+			...(s.on_fail ? { on_fail: s.on_fail } : {}),
+		})),
 		current,
 		goto: current.goto ?? [],
 		feedback: task.feedback ?? null,

@@ -130,6 +130,8 @@ describe("POST /api/notifications", () => {
 			version: "0.1.2",
 			claudeDir: join(home, "claude"),
 			latest: null,
+			apps: [],
+			open: () => {},
 		});
 		const ask = (snapshot: unknown) =>
 			handler(
