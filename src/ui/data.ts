@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { readAgent } from "../agent";
 import { chooseAgent } from "../coding-agents";
-import { latestRun } from "../commands/log";
+import { latestRun, silentMinutes } from "../commands/log";
 import { reviewAgent } from "../commands/run";
 import { readSignal, type Signal } from "../commands/signal";
 import { repoBaseBranch } from "../config";
@@ -143,7 +143,14 @@ export interface TaskDetail extends TaskSummary {
 	/** How many times each step ran, and how many of those runs failed (review rounds). */
 	runs: Record<string, { count: number; failed: number }>;
 	/** Latest subagent started by `factory run`, with the end of its log; null when none ran. */
-	agent_run: (AgentRun & { running: boolean; lines: string[] }) | null;
+	agent_run:
+		| (AgentRun & {
+				running: boolean;
+				/** Minutes since it last wrote to its log. */
+				silent: number;
+				lines: string[];
+		  })
+		| null;
 	/** API cost from the Claude Code transcripts; null without a Claude folder. */
 	cost: TaskCost | null;
 	prs: string[];
@@ -635,7 +642,12 @@ export function taskDetail(
 		agent_run: (() => {
 			const latest = latestRun(task, 60);
 			return latest
-				? { ...latest.run, running: latest.running, lines: latest.lines }
+				? {
+						...latest.run,
+						running: latest.running,
+						silent: silentMinutes(latest.run),
+						lines: latest.lines,
+					}
 				: null;
 		})(),
 		cost: claudeDir ? taskCost(claudeDir, task) : null,

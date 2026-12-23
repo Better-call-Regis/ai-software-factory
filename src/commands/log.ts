@@ -34,11 +34,11 @@ export function latestRun(
 }
 
 /** Minutes since the subagent last wrote to its log: a long command, or a stall. */
-function silentFor(r: AgentRun): string {
+export function silentMinutes(r: AgentRun): number {
 	const last = existsSync(r.log)
 		? statSync(r.log).mtimeMs
 		: Date.parse(r.started_at);
-	return `${Math.max(0, Math.floor((Date.now() - last) / 60_000))} min`;
+	return Math.max(0, Math.floor((Date.now() - last) / 60_000));
 }
 
 /** `factory log`: where the subagent stands, for the orchestrator to tell the developer. */
@@ -66,7 +66,7 @@ export function log(ctx: Ctx, branch?: string, lines = 40): string {
 			coding_agent: r.coding_agent,
 			model: r.model,
 			running,
-			...(running ? { silent_for: silentFor(r) } : {}),
+			...(running ? { silent_for: `${silentMinutes(r)} min` } : {}),
 			...pending,
 			log: r.log,
 		},
