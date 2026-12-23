@@ -279,7 +279,12 @@ describe("repos: changed", () => {
 		expect(step(ctx)).toContain("step: reviews\n");
 		expect(taskDetail(ctx.home, "demo", "feat/x")?.reviews).toEqual([
 			{ id: "code-review@demo", kind: "agent", state: "pending" },
-			{ id: "code-review@api", kind: "agent", state: "fail" },
+			{
+				id: "code-review@api",
+				kind: "agent",
+				state: "fail",
+				report: "review-code-review@api.md",
+			},
 		]);
 	});
 });

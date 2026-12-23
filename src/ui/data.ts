@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
 import { readAgent } from "../agent";
 import { chooseAgent } from "../coding-agents";
-import { latestRun, silentMinutes } from "../commands/log";
+import { latestRun, runAlive, silentMinutes } from "../commands/log";
 import { reviewAgent } from "../commands/run";
 import { readSignal, type Signal } from "../commands/signal";
 import { repoBaseBranch } from "../config";
@@ -10,7 +10,7 @@ import { lastActivity, type TaskCost, taskCost } from "../cost";
 import { destinationPending } from "../describe";
 import type { Step } from "../process";
 import { pendingQuestions } from "../questions";
-import { reportsDir } from "../reports";
+import { cutScriptOutputs, reportsDir } from "../reports";
 import { reviewRuns } from "../review-runs";
 import { loadReviews, readVerdict } from "../reviews";
 import {
@@ -103,6 +103,15 @@ export interface ReviewInfo {
 	kind: "script" | "agent";
 	/** at-done: a script review, run by `factory done`; pending: the agent has not written its verdict yet. */
 	state: "pass" | "fail" | "pending" | "at-done";
+	/** File name of the report the agent wrote, once it gives a verdict. */
+	report?: string;
+}
+
+/** A report opened in the dashboard. */
+export interface Report {
+	name: string;
+	path: string;
+	content: string;
 }
 
 export interface StepInfo {
@@ -198,7 +207,10 @@ function summary(loaded: Loaded, claudeDir?: string): TaskSummary {
 		raw.kind !== "question" &&
 		claudeDir !== undefined &&
 		lastActivity(claudeDir, task) > Date.parse(raw.at) + STALE_AFTER;
-	const claude = raw && raw.step === task.progress.step && !stale ? raw : null;
+	const current = raw && raw.step === task.progress.step && !stale ? raw : null;
+	// Claude ends its turn while factory run works in the background: nobody is waited for.
+	const claude =
+		current?.kind === "stop" && runAlive(task.run) ? null : current;
 	const question =
 		task.progress.status === "done"
 			? null
@@ -497,7 +509,14 @@ function reviews(loaded: Loaded, step: Step): ReviewInfo[] {
 				state = "pending";
 			}
 		}
-		return { id: r.id, kind: "agent", state };
+		return {
+			id: r.id,
+			kind: "agent",
+			state,
+			...(r.report && state !== "pending"
+				? { report: basename(r.report) }
+				: {}),
+		};
 	});
 }
 
@@ -532,6 +551,30 @@ function whoDoes(loaded: Loaded, step: Step): string {
 		// An unknown coding agent is reported when its step runs, not here.
 		return "agent";
 	}
+}
+
+/** Lines kept of each script's output: a full test run writes megabytes. */
+const REPORT_LINES = 500;
+
+/**
+ * One report of the task by file name: a numbered one, or a reviewer's own.
+ * Read when the developer opens it: the task screen, polled, only lists them.
+ */
+export function taskReport(
+	home: string,
+	project: string,
+	branch: string,
+	name: string,
+): Report | null {
+	const task = readTask(home, project, branch);
+	if (!task) return null;
+	const dir = reportsDir(home, load(task, home).config, task);
+	// Only a name found in the folder: the request never makes a path.
+	if (!existsSync(dir) || !readdirSync(dir).includes(name)) return null;
+	if (!/^(\d+|review)-.*\.md$/.test(name)) return null;
+	const path = join(dir, name);
+	const content = cutScriptOutputs(readFileSync(path, "utf8"), REPORT_LINES);
+	return { name, path, content };
 }
 
 /** Everything the task screen shows, read from the state, the worktrees and the reports. */

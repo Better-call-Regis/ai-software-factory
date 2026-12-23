@@ -24,6 +24,8 @@ b,strong{color:var(--ink)}
 .btn:not(:disabled):hover{border-color:var(--green-dark);box-shadow:0 2px 10px #13744d33}
 .link{padding:0;border:none;background:none;color:var(--ink);text-align:left}
 .link:hover{text-decoration:underline}
+.link.report{text-decoration:underline;overflow-wrap:anywhere}
+.path .link.report,.row.bad .link.report{color:inherit}
 .link.more{color:var(--green);text-decoration:underline}
 .soft,.note{color:var(--muted)}
 .path{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
@@ -221,6 +223,8 @@ let past = [];
 /** Tab and step the developer opened in the session. */
 let view = { tab: null, step: null };
 let openDoc = null;
+/** The report on screen: read when it is opened. */
+let report = null;
 let message = null;
 /** What the developer types, shared by the YOU card and the popup. */
 let draft = "";
@@ -264,6 +268,7 @@ function writeHash(push) {
 function leave() {
 	view = { tab: null, step: null };
 	openDoc = null;
+	report = null;
 	message = null;
 	detail = null;
 	detailError = null;
@@ -377,7 +382,7 @@ function render() {
 		replace($("main"), html, lastMain === "");
 		lastMain = html;
 	}
-	const popup = openDoc && detail ? documentView(detail, openDoc) : "";
+	const popup = openDoc && detail ? documentView(detail, openDoc, report) : "";
 	if (popup) {
 		if (popup !== lastDoc || !doc.open) replace(doc, popup, !doc.open);
 		if (!doc.open) doc.showModal();
@@ -422,6 +427,26 @@ async function act(kind) {
 	await refresh();
 }
 
+async function openReport(name) {
+	const { project, branch } = selected;
+	const file = name.slice("report:".length);
+	let read = null;
+	let failed = null;
+	try {
+		read = await api(`/api/report?project=${encodeURIComponent(project)}&branch=${encodeURIComponent(branch)}&name=${encodeURIComponent(file)}`);
+	} catch (e) {
+		failed = { kind: "error", text: `Cannot open ${file}: ${e.message}` };
+	}
+	// The developer opened another session meanwhile.
+	if (selected.project !== project || selected.branch !== branch) return;
+	message = failed;
+	if (read) {
+		report = read;
+		openDoc = name;
+	}
+	render();
+}
+
 /** Opens a coding agent on a new session, in the project's folder. */
 async function openApp(button) {
 	const { open: app, project } = button.dataset;
@@ -457,6 +482,7 @@ function onClick(e) {
 	else if (b.dataset.view !== undefined) go({ page: b.dataset.view });
 	else if (b.dataset.branch) go(b.dataset);
 	else if ("close" in b.dataset) doc.close();
+	else if (name?.startsWith("report:")) openReport(name);
 	else if (name) { openDoc = name; render(); }
 	else if (step) {
 		const about = detail && stepDocument(detail, step);

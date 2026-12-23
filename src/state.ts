@@ -64,6 +64,12 @@ export interface AgentRun {
 	cost?: number | null;
 }
 
+/** The `factory run` at work on a task. One that crashed leaves it behind: check it with `runAlive`. */
+export interface Run {
+	pid: number;
+	started_at: string;
+}
+
 export interface Task {
 	version: 1;
 	project: string;
@@ -93,6 +99,8 @@ export interface Task {
 	questions?: Question[];
 	/** Subagents started by `factory run`, oldest first. */
 	agent_runs?: AgentRun[];
+	/** Set while `factory run` works on the task, scripts and reviews included. */
+	run?: Run;
 	history: HistoryEntry[];
 	created_at: string;
 	updated_at: string;

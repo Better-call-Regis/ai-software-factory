@@ -202,7 +202,12 @@ describe("ui data", () => {
 		const detail = taskDetail(home, "demo", "feat/x");
 		expect(detail?.reviews).toEqual([
 			{ id: "tests", kind: "script", state: "at-done" },
-			{ id: "code-review", kind: "agent", state: "fail" },
+			{
+				id: "code-review",
+				kind: "agent",
+				state: "fail",
+				report: "review-code-review.md",
+			},
 		]);
 		expect(detail?.reports.map((r) => r.name)).toEqual(["01-reviews.md"]);
 	});

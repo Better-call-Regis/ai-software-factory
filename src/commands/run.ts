@@ -90,15 +90,26 @@ export function run(
 	const env: Env = { ...process.env, ...options.env };
 	const loaded = resolveTask(ctx, branch);
 	const { progress } = loaded.task;
-	if (
+	const works =
 		progress.status === "active" &&
-		findStep(loaded.process, progress.step).type !== "human"
-	)
+		findStep(loaded.process, progress.step).type !== "human";
+	// Nothing to run: it only says what comes next.
+	if (!works) return runSteps(ctx, loaded, env, options.once ?? false);
+	const { home, task } = loaded;
+	updateTask(home, task.project, task.branch, () => ({
+		run: { pid: process.pid, started_at: new Date().toISOString() },
+	}));
+	try {
 		installSkills(loaded.workflow.dir, env);
-	const updates = updateAtFirstRun(loaded, env);
-	const out = runSteps(ctx, loaded, env, options.once ?? false);
-	if (updates.length === 0) return out;
-	return `${out.trimEnd()}\n\n## Coding agent updates\n\n${updates.join("\n")}\n`;
+		const updates = updateAtFirstRun(loaded, env);
+		const out = runSteps(ctx, loaded, env, options.once ?? false);
+		if (updates.length === 0) return out;
+		return `${out.trimEnd()}\n\n## Coding agent updates\n\n${updates.join("\n")}\n`;
+	} finally {
+		// Another run may have taken over, or the task may be gone.
+		if (readTask(home, task.project, task.branch)?.run?.pid === process.pid)
+			updateTask(home, task.project, task.branch, () => ({ run: undefined }));
+	}
 }
 
 /** Updates the coding agents before the task's first subagent; one line per agent. */

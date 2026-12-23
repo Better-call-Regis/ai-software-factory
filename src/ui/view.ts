@@ -1,7 +1,13 @@
 // What the dashboard shows, as HTML strings: served to the browser by `factory ui` as /view.js.
 // Pure functions of the server's data, so the tests call them directly; page.html holds the styles and the events.
 
-import type { StepInfo, TaskDetail, TaskSummary, UiState } from "./data";
+import type {
+	Report,
+	StepInfo,
+	TaskDetail,
+	TaskSummary,
+	UiState,
+} from "./data";
 import { logo } from "./logos.js";
 import { esc, markdown } from "./markdown.js";
 
@@ -36,6 +42,8 @@ const day = (iso: string) =>
 		month: "short",
 		year: "numeric",
 	});
+const date = (iso: string) =>
+	new Date(iso).toLocaleDateString([], { day: "numeric", month: "short" });
 const money = (v: number) =>
 	v > 0 && v < 0.01 ? "< $0.01" : `$${v.toFixed(2)}`;
 const tokens = (v: number) =>
@@ -270,21 +278,33 @@ ${body}</section>
 const row = (left: string, right = "", cls = "") =>
 	`<div class="row${cls ? ` ${cls}` : ""}"><span>${left}</span><span>${right}</span></div>`;
 
+/** A text that opens a report of the task in the popup. */
+const reportButton = (name: string, text: string) =>
+	`<button type="button" class="link report" data-doc="report:${esc(name)}" aria-haspopup="dialog">${esc(text)}</button>`;
+
 function historyRows(d: TaskDetail, step?: string): string {
+	const shown = d.history.filter((h) => !step || h.step === step);
+	const days = new Set(shown.map((h) => new Date(h.at).toDateString()));
+	const when = (at: string) =>
+		days.size > 1 ? `${date(at)}, ${time(at)}` : time(at);
+	const detail = (text: string) => {
+		const report = d.reports.find((r) => r.path === text);
+		return report ? reportButton(report.name, text) : esc(text);
+	};
 	return d.history
 		.map((h, i) => ({
 			...h,
 			said:
 				h.outcome === "feedback"
 					? excerpt(h.detail ?? "", `feedback:${i}`)
-					: esc(h.detail ?? ""),
+					: detail(h.detail ?? ""),
 		}))
 		.filter((h) => !step || h.step === step)
 		.reverse()
 		.map((h) =>
 			row(
 				`<b>${esc(h.step)}</b> ${esc(h.outcome)}${h.said ? `: ${h.said}` : ""}`,
-				time(h.at),
+				when(h.at),
 				h.outcome === "fail" ? "bad" : "",
 			),
 		)
@@ -301,7 +321,11 @@ function reviewRows(d: TaskDetail): string {
 	return (
 		d.reviews
 			.map((r) =>
-				row(esc(r.id), words[r.state], r.state === "fail" ? "bad" : ""),
+				row(
+					r.report ? reportButton(r.report, r.id) : esc(r.id),
+					words[r.state],
+					r.state === "fail" ? "bad" : "",
+				),
 			)
 			.join("") +
 		row(
@@ -457,7 +481,9 @@ function details(d: TaskDetail, view: View): string {
 			body: () =>
 				(historyRows(d) ||
 					`<div class="soft">Started ${ago(d.created_at)}</div>`) +
-				d.reports.map((r) => `<div class="path">${esc(r.path)}</div>`).join(""),
+				d.reports
+					.map((r) => `<div class="path">${reportButton(r.name, r.path)}</div>`)
+					.join(""),
 		},
 	);
 	const open =
@@ -518,8 +544,16 @@ function popup(title: string, path: string, content: string): string {
 <article class="doc" data-keep="doc">${markdown(content)}</article>`;
 }
 
-/** The popup of a document or of a feedback; empty when the task has none by that name. */
-export function documentView(d: TaskDetail, name: string): string {
+/** The popup of a document, of a feedback or of the `report` read for it; empty when the task has none by that name. */
+export function documentView(
+	d: TaskDetail,
+	name: string,
+	report: Report | null = null,
+): string {
+	if (name.startsWith("report:"))
+		return report && name === `report:${report.name}`
+			? popup(report.name, report.path, report.content)
+			: "";
 	const said = feedbackText(d, name);
 	if (said) return popup(`Your feedback at ${said.step}`, "", said.text);
 	const doc = d.documents.find((x) => x.name === name);
