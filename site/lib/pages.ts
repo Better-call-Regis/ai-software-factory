@@ -180,16 +180,32 @@ function dock(): string {
 	return `<div class="dock" aria-hidden="true" data-features='${JSON.stringify(FEATURES.map((f) => `/factory "${f}"`))}'></div>`;
 }
 
+/** The kinds of request shown after "Just ask.": class suffix, then the words. */
+export const ASKS: [string, string][] = [
+	["feature", "a feature"],
+	["audit", "an audit"],
+	["fix", "a bug fix"],
+];
+
+/** "Just ask." then the kinds of request, and an empty SVG where site.js draws the curves from "ask" to each. The hidden punctuation makes the title read as a sentence. */
+function askRow(): string {
+	const words = ASKS.map(
+		([k, w], i) =>
+			`<span class="ask-kind w-${k}">${w}</span><span class="sr">${i === ASKS.length - 1 ? ". " : ", "}</span>`,
+	).join("");
+	return `<span class="ask-row"><span class="first">Just <span class="ask-from">ask</span>.</span><span class="sr"> </span><span class="asks">${words}</span><svg class="ask-links" aria-hidden="true" focusable="false"></svg></span>`;
+}
+
 /** The home page. */
 export function homePage(): string {
 	const hero = `<div class="waves" aria-hidden="true"></div>
 <section class="hero wrap home">
 <div class="hero-text">
-<h1 class="m"><span class="first">Just ask.</span>The factory builds&nbsp;it.</h1>
+<h1 class="m">${askRow()}The factory builds&nbsp;it.</h1>
 <p class="sub"><b>Model-agnostic:</b><br>${pick("claude")}, ${pick("codex")} or ${pick("opencode")}, alone or ${pick("all")}.</p>
-<p class="sub"><b>Workflow-agnostic:</b><br>a default one, and many more in the <a href="marketplace/">community marketplace</a>.</p>
+<p class="sub">The best product builders’ agents and workflows are on the <a href="marketplace/">community marketplace</a>.</p>
 </div>
-<figure class="hero-3d m"><figcaption><span class="not-par">Start with one feature.</span><span class="v-par">Then go fast: many independent workflows.</span></figcaption><div class="hero-stage">${scene()}${dock()}</div></figure>
+<figure class="hero-3d m"><div class="hero-stage">${scene()}${dock()}</div></figure>
 ${arrow("how", "how it works")}
 </section>`;
 

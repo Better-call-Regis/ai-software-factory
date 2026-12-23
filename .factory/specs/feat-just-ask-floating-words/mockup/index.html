@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · floating words after “Just ask.”</title>
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<main class="doc">
+<h1>Mockup: floating words after “Just ask.”</h1>
+<p>Spec: <a href="../spec.md">feat-just-ask-floating-words/spec.md</a>. The home hero shows, beside “Just ask.”, three kinds of request: <b>a feature</b>, <b>an audit</b>, <b>a bug fix</b>. Each has its own colour, floats gently, and is tied to “ask.” by a line: two arcs and one straight line.</p>
+
+<h2>Changed after your fifth review</h2>
+<ul>
+<li>The two captions above the scene, “Start with one feature.” and “Then go fast: many independent workflows.”, are gone; the scene now starts right at the top of its column, with no gap. It still opens one session, then shrinks it into the dock and opens many (AC-12).</li>
+<li>“an audit” is tied to “ask.” by a straight line; the arcs of “a feature” and “a bug fix” are unchanged (AC-4).</li>
+<li>“Workflow-agnostic: a default one, and many more in the community marketplace.” is replaced by “The best product builders’ agents and workflows are on the community marketplace.”, the link still on “community marketplace” (AC-13).</li>
+</ul>
+
+<h2>Screens</h2>
+<ul class="screens">
+<li><a href="home.html">Home page</a><p>The real home page with the new hero, floating. Resize the window to see the words go below “Just ask.” on a narrow screen.</p></li>
+<li><a href="states.html">Every state</a><p>Desktop, less motion, JavaScript off, font loading late, 1100 px, tablet, phones, text at 200 % (640, 600 and 560 px), side by side.</p></li>
+<li><a href="home.html?state=still">Less motion</a><p>Words and curves still, at their resting place (AC-8).</p></li>
+<li><a href="home-nojs.html">JavaScript off</a><p>Words and colours in place, without curves (AC-11).</p></li>
+<li><a href="home.html?state=fontlate">Font loads late</a><p>“Just ask.” grows after 1.8 s; the curves follow.</p></li>
+<li><a href="states.html#zoom">Text at 200 %</a><p>A 1280 px window zoomed to 200 % lays out as at 640 px: words beside “Just ask.”, with curves. A 1120 px window at 200 % gets the phone layout.</p></li>
+</ul>
+
+<h2>Choices in this mockup</h2>
+<ul>
+<li><b>Style:</b> the site’s own: <span class="m">site.css</span> and <span class="m">site.js</span> are copies of the current site. The new parts are only in <span class="m">floating-words.css</span> and <span class="m">floating-words.js</span>.</li>
+<li><b>Colours</b> (the spec’s proposal), each above the 4.5:1 the spec asks for, even on the hero’s lightest green (#0e4a37); behind the title, where the veil is darkest (#061a15), they reach 8.7:1 or more:
+<ul class="swatches">
+<li style="color:#44d895">a feature<small>#44d895 · 9.9:1 / 5.6:1</small></li>
+<li style="color:#8fb4ff">an audit<small>#8fb4ff · 8.7:1 / 4.9:1</small></li>
+<li style="color:#ff9a76">a bug fix<small>#ff9a76 · 8.7:1 / 4.9:1</small></li>
+</ul></li>
+<li><b>Size:</b> the words are 26 px, bold, against 62 px for “Just ask.” (a little under half), so the title stays the first thing read.</li>
+<li><b>Fan:</b> “a feature” above the top of “ask”, “an audit” level with it and furthest out, “a bug fix” below its foot. The words stand 40 px apart, so each curve has room to turn without touching the letters or “The factory builds it.”.</li>
+<li><b>Lines</b>: each one starts from its own small dot on “ask”. “a feature” and “a bug fix” (unchanged since your fourth review) are each a single light arc, a piece of a large circle, that turns evenly from its first point to its last: no straight part, no local bend, no S, no wobble. About 40° of total turn between the direction at the start and at the end. The strokes are crisp: fully opaque, sharp edges, no blur or haze, 2.8 px wide, round ends.
+<ul>
+<li>“a feature”: leaves the top of “ask” on a slant up and bulges upwards to the word.</li>
+<li>“a bug fix”: leaves the foot of “ask” on a slant down and bulges downwards to the word.</li>
+<li>“an audit” (changed after your fifth review): a straight line from the right of “ask.”, at mid-letter height, to the word. Same stroke, dots and shading as the arcs.</li>
+</ul>
+While the words float, each arc is redrawn between its two ends with the same turn, and the straight line between its two ends, so it stays smooth and both ends stay attached. Each curve ends on a dot in its word’s colour and shades, fully opaque, from pale green to that colour.</li>
+<li><b>Float:</b> 10 px up and down, on 5.2 s, 6.6 s and 4.4 s cycles, so the words never move in step. The curves are redrawn every frame while the hero is on screen, and stop when it is not.</li>
+<li><b>Room:</b> the hero’s text column widens from 490 px to 600 px, and the scene’s starting width drops from 560 px to 470 px, so the words fit beside “Just ask.” and the scene stays on the right at 1280 px. Below about 1180 px the scene goes under the text, about 20 px sooner than today.</li>
+<li><b>Tight:</b> as the text column narrows from 600 px to 560 px, the gap between “Just ask.” and the words shrinks from 88 px to 40 px, so the words never leave the column.</li>
+<li><b>Phone title:</b> from 599 px down, the title shrinks with the screen (40 px at 320, 48 px at 375, 56 px at 430, 62 px from about 475) so “builds&nbsp;it.” always fits on its line: the title only breaks between words, never inside one, and nothing scrolls sideways.</li>
+<li><b>Narrow:</b> when the text column is under 560 px wide (phones, or text zoomed in on a window under about 1150 px), the words go on a line below “Just ask.”, still coloured, without curves. There they float only 4 px, not 10 px, so they do not wobble, and when they wrap to two lines they keep 8 px apart. The curve frames stop while the curves are hidden.</li>
+<li><b>Screen reader:</b> the title reads “Just ask. a feature, an audit, a bug fix. The factory builds it.” The commas and full stop are hidden text; the curves are hidden from assistive tech.</li>
+<li><b>Offline:</b> the mockup opens without network: the wave background (three.js from a CDN) is off, and the fonts fall back to the system ones (the site loads JetBrains Mono and Nunito from Google Fonts).</li>
+</ul>
+
+<h2>Not covered: loading, empty and error states</h2>
+<p>The three words are fixed text in a static page: nothing loads, nothing can be empty, nothing can fail. The nearest cases, font loading late and JavaScript off, are shown above.</p>
+
+<h2>Left open by the spec</h2>
+<ul>
+<li>Whether the scene may give up 90 px of starting width so the words fit beside “Just ask.” (this mockup does so), or the title should shrink instead.</li>
+<li>Whether the words float at all on a phone, where there are no curves (this mockup keeps a 4 px float).</li>
+<li>Whether the endless float needs a way to stop it (WCAG 2.2.2, motion over 5 s). AC-5 asks for endless motion and the site’s scene and waves already run without a pause; the system “reduce motion” setting stops it (AC-8). Options: stop after a few cycles, or once the visitor scrolls.</li>
+<li>The spec says “curved line” only: the light, even arc of about 40° comes from your review, not from the spec. Add it to the spec if kept.</li>
+<li>Already broken today, fixed in this mockup because AC-10 says nothing scrolls sideways: on phones “builds&nbsp;it.” ran past the right edge (62 px title), and the “How it works” terminal lines widened the page by a few pixels. The title now shrinks on phones and only breaks between words; the terminals scroll inside their own box. Confirm these two fixes belong in this change; the spec does not size the title on phones.</li>
+</ul>
+</main>
+</body>
+</html>

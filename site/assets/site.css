@@ -130,7 +130,7 @@ a:hover {
 .hero.home .sub {
 	text-shadow: 0 2px 14px #000c;
 }
-/* Model-agnostic, then Workflow-agnostic, well apart */
+/* Model-agnostic, then the marketplace sentence, well apart */
 .hero.home .hero-text .sub + .sub {
 	margin-top: 22px;
 }
@@ -433,9 +433,12 @@ html:has(.hero.home) {
 html:has(.hero.home) .footer {
 	scroll-snap-align: end;
 }
-/* wide enough for "Ask for a feature." on one line */
+/* Wide enough for the three kinds of request beside "Just ask."; a size
+   container, so the words go below "Just ask." when the column itself is
+   narrow (zoom included), not only the window. */
 .hero.home .hero-text {
-	flex: 0 1 490px;
+	flex: 0 1 600px;
+	container-type: inline-size;
 }
 .hero.home h1 {
 	font-size: 62px;
@@ -446,6 +449,171 @@ html:has(.hero.home) .footer {
 .hero.home h1 .first {
 	display: block;
 	margin-bottom: 0.32em;
+}
+.hero.home h1 {
+	text-wrap: balance;
+	overflow-wrap: normal;
+	word-break: normal;
+}
+/* Phones: the title never breaks inside a word and never scrolls sideways.
+   The longest piece that cannot break is "builds it." (10 characters of a
+   monospace font, 0.6 em each, so 6 em); the title is sized so it fits the
+   column (screen minus 2 × 20 px) with about 15 % to spare for a wider font:
+   40 px at 320, 48 px at 375, 56 px at 430, back to 62 px from about 475. */
+@media (max-width: 599px) {
+	.hero.home h1 {
+		font-size: clamp(36px, calc((100vw - 40px) / 7), 62px);
+	}
+}
+
+/* "Just ask." on the left, the three kinds of request on the right, the
+   curves from "ask" to each word on top (drawn by site.js) */
+.ask-row {
+	position: relative;
+	display: grid;
+	grid-template-columns: auto 1fr;
+	align-items: center;
+	/* The row needs "Just ask." (about 335 px) + the gap + "an audit" with its
+	   30 px offset (about 155 px). The gap gives up room first: 88 px when the
+	   column is 600 px wide, down to 40 px at 560 px, where the words go below. */
+	column-gap: clamp(40px, calc(100cqi - 512px), 88px);
+	/* clear room between "a bug fix" and "The factory builds it." */
+	margin-bottom: 0.3em;
+}
+/* the row gives the space below "Just ask." */
+.hero.home h1 .ask-row .first {
+	margin-bottom: 0;
+	white-space: nowrap;
+}
+.asks {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	/* "a feature" sits above the top of "ask", "a bug fix" below its foot, so
+	   each arc has room to curve without touching the letters */
+	gap: 40px;
+	/* half the title's size, bold: the title stays the first thing read */
+	font-size: 26px;
+	line-height: 1.25;
+	font-weight: 800;
+	white-space: nowrap;
+}
+.ask-kind {
+	display: block;
+	position: relative;
+	z-index: 1;
+}
+/* fanned out: the middle one stands furthest from "ask" */
+.ask-kind.w-audit {
+	margin-left: 30px;
+}
+.ask-kind.w-fix {
+	margin-left: 6px;
+}
+/* One colour per word, from the site's palette, also read by site.js (--c).
+   Contrast on #061a15 / on the lightest green #0e4a37: green 9.9 / 5.6,
+   blue 8.7 / 4.9, orange 8.7 / 4.9. */
+.w-feature {
+	--c: #44d895;
+	color: #44d895;
+}
+.w-audit {
+	--c: #8fb4ff;
+	color: #8fb4ff;
+}
+.w-fix {
+	--c: #ff9a76;
+	color: #ff9a76;
+}
+/* The curves: over the whole row, never read, never in the way of a click */
+.ask-links {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	pointer-events: none;
+	z-index: 0;
+}
+/* each curve is one even arc: crisp, round ends; its gradient stroke is set by site.js */
+.ask-links path {
+	fill: none;
+	stroke-width: 2.8px;
+	stroke-linecap: round;
+}
+.ask-links .tip {
+	stroke: none;
+}
+.ask-links .root {
+	fill: #d6f6e7;
+}
+/* zero-size mark on the baseline of "ask", added and read by site.js */
+.ask-base {
+	display: inline-block;
+	width: 0;
+	height: 0;
+}
+@keyframes ask-float {
+	0%,
+	100% {
+		transform: translateY(-5px);
+	}
+	50% {
+		transform: translateY(5px);
+	}
+}
+/* on one line, without curves, a 10 px bob reads as a wobble: 4 px there */
+@keyframes ask-float-small {
+	0%,
+	100% {
+		transform: translateY(-2px);
+	}
+	50% {
+		transform: translateY(2px);
+	}
+}
+/* Too narrow for the words beside "Just ask." (phone, or the column squeezed):
+   they go on one line below it, above "The factory builds it.", still in
+   their colours; no curves. */
+@container (max-width: 559px) {
+	.ask-row {
+		grid-template-columns: 1fr;
+		row-gap: 10px;
+		margin-bottom: 0.32em;
+	}
+	.asks {
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: 8px 18px;
+		font-size: 20px;
+	}
+	.ask-kind.w-audit,
+	.ask-kind.w-fix {
+		margin-left: 0;
+	}
+	.ask-links {
+		display: none;
+	}
+}
+/* The float: a few pixels up and down, each word on its own timing; only
+   when the visitor has not asked for less motion */
+@media (prefers-reduced-motion: no-preference) {
+	.ask-kind {
+		animation: ask-float 5.2s ease-in-out infinite;
+	}
+	.ask-kind.w-audit {
+		animation-duration: 6.6s;
+		animation-delay: -2.4s;
+	}
+	.ask-kind.w-fix {
+		animation-duration: 4.4s;
+		animation-delay: -1.1s;
+	}
+	@container (max-width: 559px) {
+		.ask-kind {
+			animation-name: ask-float-small;
+		}
+	}
 }
 .hero {
 	padding-top: 40px;
@@ -530,8 +698,9 @@ html:has(.hero.home) .footer {
 	border-color: #fff;
 }
 /* The scene sits on the hero's own green, beside the title: no frame, no backdrop */
+/* its base width gives up room to the words beside "Just ask."; it still grows to fill the row */
 .hero-3d {
-	flex: 1.25 1 560px;
+	flex: 1.25 1 470px;
 	min-width: 0;
 	margin: 0;
 	display: flex;
@@ -543,14 +712,9 @@ html:has(.hero.home) .footer {
 	font-size: 13px;
 	color: #44d895;
 }
-.prompt-line .dim,
-.hero-3d figcaption {
+.prompt-line .dim {
 	color: #cfe9dd;
 	text-shadow: 0 1px 8px #000c;
-}
-.hero-3d figcaption {
-	font-size: 13px;
-	text-align: center;
 }
 .mo-list {
 	margin: 0;
@@ -904,6 +1068,13 @@ html:has(.hero.home) .footer {
 }
 .mo.o .stage {
 	background: #fff4ef;
+}
+/* On a phone the terminal lines scroll inside their own box instead of
+   widening the page (nothing scrolls sideways) */
+.win.term,
+.stage {
+	min-width: 0;
+	max-width: 100%;
 }
 .win {
 	flex: 1 1 400px;
@@ -1991,15 +2162,6 @@ dialog::backdrop {
 	display: none;
 }
 /* The hero stage: an open session (the big window) over the row of closed ones (the small windows) */
-.v-par {
-	display: none;
-}
-html[data-view="par"] .v-par {
-	display: revert;
-}
-html[data-view="par"] .not-par {
-	display: none;
-}
 .hero-stage {
 	position: relative;
 }
@@ -2008,13 +2170,6 @@ html[data-view="par"] .not-par {
 }
 .hero-3d.swap {
 	opacity: 0;
-}
-/* The scene's title, above it: one feature first, then many workflows */
-.hero-3d figcaption {
-	font-size: 19px;
-	font-weight: 800;
-	color: #fff;
-	text-align: center;
 }
 .dots {
 	display: inline-flex;

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · home hero with floating words</title>
+<meta name="description" content="A feature request goes in, pull requests come out. factory runs your workflow from Claude Code, each step in a subagent of Claude Code, OpenCode or Codex: spec, plan, tests, build, checks, reviews, your test, PRs.">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="floating-words.css">
+<script src="mockup-state.js"></script>
+<script src="site.js" defer></script>
+<script src="floating-words.js" defer></script>
+</head>
+<body>
+<header class="masthead">
+<nav class="nav">
+<a href="index.html" class="logo m"><span class="accent">&gt;</span><span class="roll" aria-hidden="true"><span class="roll-in"><span>AI</span><span>Open</span><span>Agnostic</span><span>Augmented</span><span>Local</span><span>AI</span></span></span><span class="sr">AI</span><span>Software factory</span><span class="cur caret"></span></a>
+<div class="links"><a href="#">Workflow marketplace</a><a href="#">Docs</a><a href="#">Blog</a></div>
+<a href="#install" class="btn-install"><span class="long">Install the best open-source software factory</span><span class="short">Install</span></a>
+</nav>
+</header>
+<div class="top">
+<div class="waves" aria-hidden="true"></div>
+<section class="hero wrap home">
+<div class="hero-text">
+<h1 class="m"><span class="ask-row"><span class="first">Just <span class="ask-from">ask</span>.</span><span class="sr"> </span><span class="asks"><span class="ask-kind w-feature">a feature</span><span class="sr">, </span><span class="ask-kind w-audit">an audit</span><span class="sr">, </span><span class="ask-kind w-fix">a bug fix</span><span class="sr">. </span></span><svg class="ask-links" aria-hidden="true" focusable="false"></svg></span>The factory builds&nbsp;it.</h1>
+<p class="sub"><b>Model-agnostic:</b><br><a href="#" class="pick-agent t-claude" data-agent="claude" aria-current="true">Claude Code</a>, <a href="#" class="pick-agent t-codex" data-agent="codex">Codex</a> or <a href="#" class="pick-agent t-opencode" data-agent="opencode">OpenCode</a>, alone or <a href="#" class="pick-agent t-all" data-agent="all">together</a>.</p>
+<p class="sub">The best product builders’ agents and workflows are on the <a href="#">community marketplace</a>.</p>
+</div>
+<figure class="hero-3d m"><div class="hero-stage"><div class="scene" role="img" aria-label="You type one command. The workflow takes the feature and hands each step to a subagent, one after the other: spec, build, review. A failed review sends the task back to build. A script opens the PR."><div class="win-head"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span data-win-title>session 1</span></div><div class="tree" data-play="spec build review:fail build review pr">
+<div class="you"><div class="you-head"><span class="who">You</span><span class="you-note" data-you-status>1 command, then nothing</span></div><div class="chat"><div class="prompt"><span class="ps">&gt;</span> <span class="typed" data-text='/factory "add a PDF export"'></span><span class="caret"></span></div><div class="reply" hidden><span class="from">⏺</span> PR opened: your turn to test it</div></div></div>
+<div class="lane orch t-claude"><div class="lane-head"><span class="cmd">the workflow</span></div><ol class="steps"><li class="t-opencode" data-step="spec">spec</li><li class="t-codex" data-step="build">build</li><li class="t-claude" data-step="review">review</li><li class="t-script" data-step="pr">PR</li></ol><div class="say" aria-hidden="true">factory run</div></div>
+<div class="kids">
+<div class="lane sub t-opencode" data-step="spec"><div class="lane-head"><span class="task">spec</span><span class="cmd">OpenCode</span><span class="mark" aria-hidden="true"></span></div><div class="does">writes the spec</div></div>
+<div class="lane sub t-codex" data-step="build"><div class="lane-head"><span class="task">build</span><span class="cmd">Codex</span><span class="mark" aria-hidden="true"></span></div><div class="does">makes the tests pass</div></div>
+<div class="lane sub t-claude" data-step="review"><div class="lane-head"><span class="task">review</span><span class="cmd">Claude Code</span><span class="mark" aria-hidden="true"></span></div><div class="does">reviews the code</div></div>
+<div class="lane script t-script" data-step="pr"><div class="lane-head"><span class="task">PR</span><span class="cmd">script</span><span class="mark" aria-hidden="true"></span></div><div class="does">opens the PR</div></div>
+<div class="loop">fail: back to build</div>
+</div>
+<span class="dot"></span>
+</div></div><div class="dock" aria-hidden="true" data-features='["/factory \"add a PDF export\"","/factory \"dark mode on the dashboard\"","/factory \"fix the login redirect\"","/factory \"import contacts from CSV\""]'></div></div></figure>
+<a class="scroll-down" href="#how" aria-label="Scroll down to how it works"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+</section>
+</div>
+<main>
+<section class="band"><div class="wrap col">
+<div class="screen" id="how"><p class="eyebrow">How it works</p>
+<h2 class="m h2">You ask. The factory does the rest.</h2>
+<div class="mo g"><div class="mo-head"><span class="kick"><span class="num m">01</span><span class="m kicker">What you do</span></span><h3 class="m">Ask for a feature. That's all.</h3><p>One sentence after <span class="m sm">/factory</span>. No spec to write first, no branch to create, no prompt to tune.</p></div><div class="stage"><figure class="win term cc m"><div class="bar dark"><i class="r"></i><i class="y"></i><i class="g"></i><span class="cc-name">✻ Claude Code</span><span class="cc-cwd">~/code/demo</span></div><div class="tx"><p class="tl"><span class="dim">&gt; /factory "add a PDF export to the reports page"</span></p><p class="tl"><span class="dot">⏺</span> Bash(factory start "add a PDF export to the reports page"</p><p class="tl">       --branch feat/pdf-export --title "PDF export")</p><p class="tl dim">  ⎿ task: demo · feat/pdf-export</p><p class="tl dim">    next: spec</p><p class="tl"><span class="dot">⏺</span> Writing the spec</p><p class="tl"><span class="spin">✻ Writing… (esc to interrupt)</span></p></div><div class="cc-box"><div class="cc-input"><span class="cc-caret">&gt;</span> <span class="cur">_</span></div><div class="cc-foot">? for shortcuts</div></div></figure></div></div>
+<a class="scroll-down on-light" href="#does" aria-label="Scroll down to what the factory does"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+<div class="screen" id="does"><div class="mo o"><div class="mo-head"><span class="kick"><span class="num m">02</span><span class="m kicker">What the factory does</span></span><h3 class="m">It builds the feature, and calls you only when it should</h3><p>From your one sentence to a pull request:</p><ul class="mo-list"><li>It works in a clean worktree of its own: a branch per repo, your <span class="m sm">.env</span> copied, your setup script run. Your checkout stays untouched.</li><li>It follows the workflow, step by step: spec, plan, tests, build, checks, reviews. A failed check or review sends it back to build, by itself.</li><li>It asks you a question, or for your approval, only where the workflow says so.</li></ul></div><div class="stage"><figure class="win term cc m"><div class="bar dark"><i class="r"></i><i class="y"></i><i class="g"></i><span class="cc-name">✻ Claude Code</span><span class="cc-cwd">~/code/demo · feat/pdf-export</span></div><div class="tx"><p class="tl"><span class="dot">⏺</span> Write(specs/feat-pdf-export/spec.md)</p><p class="tl"><span class="dot">⏺</span> Bash(factory done)</p><p class="tl dim">  ⎿ next: spec-validation · human approve</p><p class="tl"><span class="dot">⏺</span> The spec is ready. Approve it, or tell me what to change.</p></div><div class="cc-box"><div class="cc-input"><span class="cc-caret">&gt;</span> approve<span class="cur">_</span></div><div class="cc-foot">? for shortcuts</div></div></figure><figure class="win term cc m"><div class="bar dark"><i class="r"></i><i class="y"></i><i class="g"></i><span class="cc-name">✻ Claude Code</span><span class="cc-cwd">~/code/demo · feat/pdf-export</span></div><div class="tx"><p class="tl"><span class="dot">⏺</span> Bash(factory done)</p><p class="tl dim">  ⎿ reviews: <span class="bad">fail</span> · 1 finding → build</p><p class="tl"><span class="dot">⏺</span> Bash(factory done)</p><p class="tl dim">  ⎿ reviews: <span class="good">pass</span> · next: test-plan</p></div><div class="cc-box"><div class="cc-input"><span class="cc-caret">&gt;</span> <span class="cur">_</span></div><div class="cc-foot">? for shortcuts</div></div></figure></div></div>
+<a class="scroll-down on-light" href="#workflow" aria-label="Scroll down to which workflow"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+<div class="screen" id="workflow"><div class="mo g"><div class="mo-head"><span class="kick"><span class="num m">03</span><span class="m kicker">Which workflow</span></span><h3 class="m">Ours, one from the marketplace, or yours</h3><p>The workflow is the list of steps the factory follows, and where it stops for you.</p><ul class="mo-list"><li>A default workflow comes built in: spec, plan, tests, build, checks, reviews, your test, PR.</li><li>Or name one from the <a href="#">workflow marketplace</a>: the factory downloads it and starts.</li><li>Or create your own with <span class="m sm">/factory-process</span>: Claude asks you questions and draws the workflow as you go.</li></ul></div><div class="stage"><figure class="win term cc m"><div class="bar dark"><i class="r"></i><i class="y"></i><i class="g"></i><span class="cc-name">✻ Claude Code</span><span class="cc-cwd">~/code/demo</span></div><div class="tx"><p class="tl"><span class="bang">!</span> factory --init</p><p class="tl dim">  ⎿ the default workflow, ready</p><p class="tl"><span class="bang">&gt;</span> /factory workflow web "add a pricing page"</p><p class="tl dim">  ⎿ downloaded from the marketplace, task started</p></div><div class="cc-box"><div class="cc-input"><span class="cc-caret">&gt;</span> /factory-process<span class="cur">_</span></div><div class="cc-foot">? for shortcuts</div></div></figure></div></div>
+<a class="scroll-down on-light" href="#install" aria-label="Scroll down to install"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+</div></section>
+
+<section id="install" class="wrap section screen">
+<div class="install">
+<h2 class="m h2">Install</h2>
+<p>The CLI, the Claude Code skills and the AI Factory app, with no admin rights. macOS and Linux, no GitHub account needed. To open pull requests, the default workflow uses the GitHub CLI.</p>
+<div class="copy m dark-box"><span class="prompt">$</span><span class="txt">curl -fsSL https://github.com/Better-call-Regis/ai-software-factory/releases/latest/download/install.sh | sh</span><button type="button" data-copy="curl -fsSL https://github.com/Better-call-Regis/ai-software-factory/releases/latest/download/install.sh | sh">Copy</button></div>
+<p class="muted">Then, in your project: <span class="m ink">factory --init</span> · <a href="docs/#install-by-hand">Install by hand</a></p>
+</div>
+</section>
+</main>
+<footer class="footer"><div class="wrap">
+<span class="m logo-foot"><span>&gt;</span> AI Software factory</span>
+<span><a href="https://github.com/Better-call-Regis/ai-software-factory">GitHub</a> · Apache-2.0 · by Bettercallregis</span>
+</div></footer>
+</body>
+</html>
