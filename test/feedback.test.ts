@@ -69,9 +69,8 @@ describe("factory feedback", () => {
 		);
 	});
 
-	test("refuses empty feedback or feedback outside a human step", () => {
+	test("refuses empty feedback", () => {
 		const { ctx, moveTo } = j3();
-		expect(() => feedback(ctx, "x")).toThrow(/step spec is not a human step/);
 		moveTo("spec-validation");
 		expect(() => feedback(ctx, "  ")).toThrow(/the feedback is empty/);
 	});

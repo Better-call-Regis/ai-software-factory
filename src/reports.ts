@@ -21,6 +21,11 @@ export function pendingReviewFile(
 	return join(reportsDir(home, config, task), `review-${id}.md`);
 }
 
+/** Whether a file of the reports folder is one `pendingReviewFile` names. */
+export function isPendingReview(name: string): boolean {
+	return /^review-.*\.md$/.test(name);
+}
+
 /** Writes the next numbered report: `01-control.md`, `02-reviews.md`… */
 export function writeReport(
 	dir: string,

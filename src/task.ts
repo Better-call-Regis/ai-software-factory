@@ -2,7 +2,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { sep } from "node:path";
 import { type Config, loadConfig } from "./config";
 import { type Process, parseProcess } from "./process";
-import { listTasks, type Task } from "./state";
+import { listTasks, readTask, type Task } from "./state";
 import { resolveWorkflow, type Workflow } from "./workflow";
 
 /** Where a command runs. */
@@ -60,8 +60,13 @@ export function resolveTask(ctx: Ctx, branch?: string): Loaded {
 		const mine = open.filter((t) => t.project === config.project);
 		if (branch) {
 			task = mine.find((t) => t.branch === branch);
-			if (!task)
+			if (!task) {
+				if (readTask(ctx.home, config.project, branch))
+					throw new TaskError(
+						`the task on branch ${branch} is done: start a new one with factory start`,
+					);
 				throw new TaskError(`no task on branch ${branch} in ${config.project}`);
+			}
 		} else if (mine.length === 0) {
 			throw new TaskError(
 				`no open task in ${config.project}: run factory start`,

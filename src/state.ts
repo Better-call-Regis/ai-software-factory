@@ -34,6 +34,11 @@ export interface Feedback {
 	at: string;
 }
 
+/** Feedback given while a step was running, kept for the agent step that must act on it. */
+export interface QueuedFeedback extends Feedback {
+	goto: string;
+}
+
 /** A question a subagent asked with `factory ask`, and the developer's answer. */
 export interface Question {
 	id: number;
@@ -98,6 +103,8 @@ export interface Task {
 	last_report: string | null;
 	/** Developer feedback, shown until the step that handles it is done. */
 	feedback?: Feedback | null;
+	/** Feedback given outside a human step, not handed over yet. */
+	queued_feedback?: QueuedFeedback[];
 	/** URLs of the PRs the agent opened at the pr step. */
 	prs?: string[];
 	/** Questions asked by the subagents with `factory ask`. */
