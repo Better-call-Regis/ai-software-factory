@@ -235,9 +235,12 @@ describe("factory", () => {
 		const a = run(["approve"], root, home);
 		expect(a.code).toBe(0);
 		expect(a.out).toContain("step: build\n");
-		const g = run(["feedback", "x", "--goto", "spec"], root, home);
+		const g = run(["feedback", "x"], root, home);
 		expect(g.code).toBe(1);
-		expect(g.err).toContain("is not a human step");
+		expect(g.err).toContain("add --goto <step>");
+		const q = run(["feedback", "x", "--goto", "spec"], root, home);
+		expect(q.code).toBe(0);
+		expect(q.out).toContain("outcome: queued\n");
 	});
 
 	test("done --pr records the PR URLs", () => {

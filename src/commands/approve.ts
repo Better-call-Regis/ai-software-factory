@@ -1,4 +1,5 @@
 import { describeStep } from "../describe";
+import { deliverFeedback } from "../feedback-queue";
 import { advance, findStep, resume } from "../process";
 import { saveTask } from "../state";
 import { type Ctx, resolveTask, TaskError } from "../task";
@@ -29,12 +30,20 @@ export function approve(ctx: Ctx, branch?: string): string {
 		throw new TaskError(
 			`step ${step.id} is not a human step: nothing to approve`,
 		);
-	const saved = saveTask(ctx.home, {
-		...task,
-		progress: advance(process, task.progress, "ok", config.max_failed_reviews),
-		feedback: null,
-		history: [...task.history, { at, step: step.id, outcome: "approve" }],
-	});
+	const saved = saveTask(
+		ctx.home,
+		deliverFeedback(loaded, {
+			...task,
+			progress: advance(
+				process,
+				task.progress,
+				"ok",
+				config.max_failed_reviews,
+			),
+			feedback: null,
+			history: [...task.history, { at, step: step.id, outcome: "approve" }],
+		}),
+	);
 	return describeStep(
 		{ ...loaded, task: saved },
 		{ last_step: step.id, last_outcome: "approve" },

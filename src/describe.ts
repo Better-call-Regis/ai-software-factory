@@ -50,6 +50,10 @@ export function describeStep(
 	if (step.type === "reviews")
 		header.review_round = reviewRound(task.history, step.id);
 	if (task.last_report) header.report = task.last_report;
+	if (task.queued_feedback?.length)
+		header.queued_feedback = [
+			...new Set(task.queued_feedback.map((f) => f.goto)),
+		].join(", ");
 	if (pendingQuestions(task).length > 0) header.question = "pending";
 	Object.assign(header, extra);
 

@@ -48,7 +48,9 @@ const USAGE = `Usage:
   factory done [--branch <name>] [--pr <url>…]   closes the step, runs scripts and reviews
   factory wait [--branch <name>]                 waits for the developer's answer (in factory ui), then returns the next step
   factory approve [--branch <name>]              approves the human step, or continues a blocked task
-  factory feedback "<text>" [--goto <step>]      passes on the developer's feedback
+  factory feedback "<text>" [--goto <step>] [--branch <name>]
+                                                 passes on the developer's feedback, at any time: while a step is running, it is kept
+                                                 and goes to the agent step --goto names (required then) once that step ends
   factory run [--branch <name>] [--once]         runs the steps headless, each agent step in a subagent (claude -p, codex exec, opencode run), until the developer is needed
   factory log [--branch <name>] [--lines <n>]    shows the latest subagent's log
   factory ask "<question>" [--branch <name>]     a subagent asks the developer; waits for the answer and prints it

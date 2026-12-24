@@ -39,7 +39,7 @@ You rarely type these yourself: your coding agent does, through the skill. They 
 | `factory answer "<answer>" [--id <n>]`                                  | Answers a subagent's pending question                                                            |
 | `factory wait [--branch <name>]`                                        | Waits for your answer in `factory ui` or a subagent's question, then returns the next step       |
 | `factory approve [--branch <name>]`                                     | Approves a human step, or continues a blocked task                                               |
-| `factory feedback "<text>" [--goto <step>]`                             | Passes on your feedback                                                                          |
+| `factory feedback "<text>" [--goto <step>] [--branch <name>]`           | Passes on your feedback, at a human step or [while a step is running](#feedback-at-any-time)     |
 | `factory status`                                                        | Lists open tasks and their workflow, for this project or for all projects                        |
 | `factory workflow <name, folder or git URL> [--default]`                | Finds and checks a workflow without starting a task; `--default` makes it the project's workflow |
 | `factory graph [process.yaml] [--default]`                              | Draws a process: the file, the default workflow's or the project's                               |
@@ -143,7 +143,7 @@ To build a process, type `/factory-process` in your coding agent (`$factory-proc
                   done
 ```
 
-An agent review can lower its level round after round. In `reviews.yaml`, `{level}` in the command takes one value of `levels` per round of the reviews step, and the last value stays for the rounds after; the count starts again after your feedback at a human step. The default workflow does:
+An agent review can lower its level round after round. In `reviews.yaml`, `{level}` in the command takes one value of `levels` per round of the reviews step, and the last value stays for the rounds after; the count starts again after your feedback. The default workflow does:
 
 ```yaml
 - id: code-review
@@ -197,6 +197,20 @@ This needs Node.js (`npx`; `FACTORY_NPX_BIN` points to another one) and access t
 | `test-plan`       | agent   | Writes the test plan you will follow by hand                                                                                                                         |
 | `human-test`      | human   | You test; feedback goes back to `build` or `spec`                                                                                                                    |
 | `pr`              | agent   | Commits what is not committed yet, then opens one PR per changed repo; closes without a PR only if nothing changed                                                   |
+
+## Feedback at any time
+
+You do not have to wait for a human step to ask for a change: tell your coding agent, which runs `factory feedback "<text>" --goto <step>`. The rules, when the current step is not a human one:
+
+- **Nothing is interrupted.** The subagent at work finishes and its work is kept; then the task goes to the step `--goto` names, which gets your feedback. A script finishes too.
+- **No review first.** Agent reviews not started yet do not start. The verdict of those at work is dropped with their reports, and does not count as a failed review; nor does a script review that fails in the meantime.
+- **`--goto` is required** and names an agent step of the process. If the task has not reached that step yet, the feedback waits for it: no step is skipped.
+- **Several feedbacks** for the same step are handed over together, in the order you gave them. For different steps, the task goes to the earliest one first; the others wait until the task reaches theirs.
+- **When no `factory run` is at work**, the next one hands the feedback over before anything else.
+- **On a blocked task**, feedback means that you want to go on: the task resumes at the step `--goto` names and the count of failed reviews goes back to zero. For a step the task has not reached yet, the feedback is kept and the task stays blocked.
+- **A done task** takes no feedback: start a new one.
+
+Until it is handed over, `factory step` shows where it goes, in `queued_feedback`. At a human step, feedback works as before: it goes to the previous agent step at a validation, and to one of the steps listed in `goto` where the step has them.
 
 ## Subagents: `factory run`
 

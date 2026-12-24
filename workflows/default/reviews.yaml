@@ -2,7 +2,7 @@
 # script: run by the CLI. agent: done by the agent, the CLI reads its verdict.
 # levels: values of {level} in the command, one per round of the reviews step
 # (first round, second round…); the last one is kept for the rounds after.
-# The count starts again after the developer's feedback at a human step.
+# The count starts again after the developer's feedback.
 # repos: changed runs the review once in each repo the task changed; a pass must
 # list every changed file, or factory refuses it.
 reviews:

@@ -1,6 +1,7 @@
 import { rmSync } from "node:fs";
 import { describeStep } from "../describe";
 import { taskEnv } from "../env";
+import { deliverFeedback, feedbackDue } from "../feedback-queue";
 import type { HeaderValue } from "../output";
 import { assertPrUrl, isPrStep, modifiedRepos } from "../pr";
 import { advance, findStep, type Progress, type Step } from "../process";
@@ -20,7 +21,7 @@ import {
 } from "../review-runs";
 import { readVerdict } from "../reviews";
 import { runScript } from "../runner";
-import { type HistoryEntry, saveTask, type Task } from "../state";
+import { type HistoryEntry, readTask, type Task, updateTask } from "../state";
 import { type Ctx, type Loaded, resolveTask, TaskError } from "../task";
 
 const MAX_CHAINED_STEPS = 50;
@@ -88,7 +89,12 @@ export function done(ctx: Ctx, branch?: string, prs: string[] = []): string {
 		feedback = null;
 	}
 
-	for (let i = 0; progress.status === "active"; i++) {
+	// Feedback given in the meantime goes first: reviews of what it changes are outdated.
+	const interrupted = () => {
+		const now = readTask(ctx.home, task.project, task.branch);
+		return now !== null && feedbackDue(process, { ...now, progress });
+	};
+	for (let i = 0; progress.status === "active" && !interrupted(); i++) {
 		if (i >= MAX_CHAINED_STEPS)
 			throw new TaskError(
 				"too many chained steps: check the process's on_fail entries",
@@ -141,13 +147,29 @@ export function done(ctx: Ctx, branch?: string, prs: string[] = []): string {
 		report = result.ok ? null : result.report;
 	}
 
-	const saved = saveTask(ctx.home, {
-		...task,
-		progress,
-		last_report: report,
-		feedback,
-		...(recordedPrs ? { prs: recordedPrs } : {}),
-		history: [...task.history, ...history],
+	const saved = updateTask(ctx.home, task.project, task.branch, (t) => {
+		const next: Task = {
+			...t,
+			progress,
+			last_report: report,
+			feedback,
+			...(recordedPrs ? { prs: recordedPrs } : {}),
+			history: [...t.history, ...history],
+		};
+		if (!feedbackDue(process, next)) return next;
+		last = { step: current.id, outcome: "feedback" };
+		return deliverFeedback(loaded, {
+			...next,
+			// A review that failed before it could see the feedback does not count.
+			progress: {
+				...progress,
+				failed_reviews: Math.min(
+					task.progress.failed_reviews,
+					progress.failed_reviews,
+				),
+			},
+			last_report: null,
+		});
 	});
 	const extra: Record<string, HeaderValue> = last
 		? { last_step: last.step, last_outcome: last.outcome }

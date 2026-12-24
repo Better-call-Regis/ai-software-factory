@@ -19,6 +19,7 @@ import {
 import type { Config } from "../config";
 import { describeStep, SUBAGENT_HEADING } from "../describe";
 import { taskEnv } from "../env";
+import { deliverFeedback, feedbackDue } from "../feedback-queue";
 import { render } from "../output";
 import { isPrStep } from "../pr";
 import { findStep, type Step } from "../process";
@@ -165,6 +166,14 @@ async function runSteps(
 
 	let out = "";
 	for (let i = 0; i < MAX_STEPS; i++) {
+		// No subagent works at this point: feedback given in the meantime goes first.
+		if (
+			loaded.task.progress.status === "active" &&
+			feedbackDue(loaded.process, loaded.task)
+		) {
+			updateTask(home, project, name, (t) => deliverFeedback(loaded, t));
+			loaded = reload();
+		}
 		const { task, process } = loaded;
 		// What the last `factory done` returned says how the task got here.
 		const stop = i === 0 ? describeStep(loaded) : out;
@@ -178,7 +187,8 @@ async function runSteps(
 			if (failed) return failed;
 		} else if (step.type === "reviews") {
 			const failed = await runAgentReviews(loaded, step, env);
-			if (failed) return failed;
+			// Reviews that feedback made outdated need no retry.
+			if (failed && !feedbackDue(process, reload().task)) return failed;
 		}
 		const now = reload();
 		if (moves(now.task) !== mark) {
@@ -273,7 +283,8 @@ const COMPLETIONS = 1;
 /**
  * Runs the agent reviews side by side, `run.max_parallel_agents` at most. Once one
  * cannot finish, no other starts; those at work end first, so their reports are
- * there for the retry.
+ * there for the retry. None starts either once the developer gave feedback that
+ * makes the reviews outdated.
  */
 async function runAgentReviews(
 	loaded: Loaded,
@@ -288,8 +299,13 @@ async function runAgentReviews(
 	);
 	const failures: Failure[] = [];
 	const errors: unknown[] = [];
+	const { home, task, process } = loaded;
+	const outdated = () => {
+		const now = readTask(home, task.project, task.branch);
+		return now !== null && feedbackDue(process, now);
+	};
 	const worker = async () => {
-		while (failures.length === 0 && errors.length === 0) {
+		while (failures.length === 0 && errors.length === 0 && !outdated()) {
 			const review = queue.shift();
 			if (!review) return;
 			try {
