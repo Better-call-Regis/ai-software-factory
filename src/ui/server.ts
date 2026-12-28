@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { answer } from "../commands/answer";
 import { approve } from "../commands/approve";
 import { feedback } from "../commands/feedback";
+import { remove } from "../commands/remove";
 import { listTasks, readTask } from "../state";
 import {
 	type LatestFetch,
@@ -107,6 +108,19 @@ export function createHandler(
 		);
 	};
 
+	const removeTask = (body: Action) => {
+		if (typeof body.project !== "string" || typeof body.branch !== "string")
+			return fail(400, "project and branch are required");
+		if (!readTask(deps.home, body.project, body.branch))
+			return fail(404, `no task ${body.branch} in ${body.project}`);
+		try {
+			remove(deps.home, body.project, body.branch);
+		} catch (e) {
+			return fail(400, (e as Error).message);
+		}
+		return json({ removed: body.branch });
+	};
+
 	/** Opens a new session; the folder comes from factory's tasks, never from the request. */
 	const openApp = async (body: Action) => {
 		const app = deps.apps.find((a) => a.id === body.app);
@@ -200,6 +214,8 @@ export function createHandler(
 			}
 			case "/api/open":
 				return openApp(body);
+			case "/api/remove":
+				return removeTask(body);
 			case "/api/answer":
 				return act(body, (cwd, branch) =>
 					answer(

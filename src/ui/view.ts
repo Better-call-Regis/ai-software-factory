@@ -613,6 +613,14 @@ function startCard(state: UiState, project: string): string {
 <div class="ask"><span class="ps">&gt;</span> /factory "your request"<span class="caret" aria-hidden="true"></span></div>${buttons ? `<div class="open">${buttons}</div>` : ""}</section>`;
 }
 
+/** What the developer confirms before a session leaves the list. */
+export function removeView(t: TaskSummary): string {
+	return `<h2 id="confirm-title">Remove this session?</h2>
+<p><b>/factory "${esc(t.title)}"</b><br><span class="small">${esc(t.project)} / ${esc(t.branch)}</span></p>
+<p>factory forgets this task and its history: this cannot be undone. Its branch and its worktrees stay on your disk.</p>
+<div class="choices"><button type="button" class="btn" data-close autofocus>Cancel</button><button type="button" class="btn danger" data-confirm>Remove</button></div>`;
+}
+
 /** Every open session, and the last finished ones. */
 export function homeView(state: UiState, project: string): string {
 	const tasks = byTurn(inProject(state.tasks, project));
@@ -624,9 +632,10 @@ export function homeView(state: UiState, project: string): string {
 				i < t.step_index - 1 ? " done" : i === t.step_index - 1 ? " now" : "";
 			return `<span class="seg${cls}"></span>`;
 		}).join("");
-		return `<button type="button" class="bar big ${s.tone}" ${target(t)}><span class="line"><b title="${esc(t.request)}">/factory "${esc(t.title)}"</b><span class="state">${esc(s.text)}</span></span>
+		return `<div class="card"><button type="button" class="bar big ${s.tone}" ${target(t)}><span class="line"><b title="${esc(t.request)}">/factory "${esc(t.title)}"</b><span class="state">${esc(s.text)}</span></span>
 <span class="segs" aria-hidden="true">${segs}</span>
-<span class="line small"><span>${esc(t.project)} / ${esc(t.branch)}</span><span>step ${t.step_index} of ${t.step_count}</span></span></button>`;
+<span class="line small"><span>${esc(t.project)} / ${esc(t.branch)}</span><span>step ${t.step_index} of ${t.step_count}</span></span></button>
+<button type="button" class="remove" data-remove="${esc(t.project)}/${esc(t.branch)}" ${target(t)} aria-label="Remove ${esc(t.title)}" title="Remove this session" aria-haspopup="dialog">×</button></div>`;
 	});
 	return `<div class="home"><h1>Your sessions</h1>
 ${startCard(state, project)}

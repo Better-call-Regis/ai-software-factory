@@ -176,7 +176,10 @@ export function deleteTask(
 	project: string,
 	branch: string,
 ): void {
-	rmSync(taskFile(home, project, branch), { force: true });
+	const file = taskFile(home, project, branch);
+	if (!existsSync(file)) return;
+	// Under the lock: an update in progress would write the file again.
+	locked(file, () => rmSync(file, { force: true }));
 }
 
 export function saveTask(home: string, task: Task, now = new Date()): Task {

@@ -10,6 +10,7 @@ import {
 	historyView,
 	homeView,
 	loops,
+	removeView,
 	sessionView,
 	stepDocument,
 	type View,
@@ -602,5 +603,33 @@ describe("home and history views", () => {
 		expect(html).toContain("$2.50");
 		expect(html).toContain('href="https://x.test/1"');
 		expect(historyView([], "")).toContain("No finished task yet");
+	});
+});
+
+describe("removing a session", () => {
+	const summary = () => {
+		const { home } = j3();
+		const state = uiState(home, { version: "1", latest: null, skills: [] });
+		const [task] = state.tasks;
+		if (!task) throw new Error("missing task");
+		return { state, task };
+	};
+
+	test("each open session has a cross, next to its card and not inside it", () => {
+		const { state } = summary();
+		const html = homeView(state, "");
+		expect(html).toMatch(
+			/<\/button>\s*<button [^>]*data-remove="demo\/feat\/x"[^>]*aria-label="Remove[^"]*"/,
+		);
+	});
+
+	test("the confirmation names the session and says what stays", () => {
+		const { task } = summary();
+		const html = removeView({ ...task, title: "<b>PDF" });
+		expect(html).toContain("&lt;b&gt;PDF");
+		expect(html).toContain("demo / feat/x");
+		expect(html).toContain("branch and its worktrees stay");
+		expect(html).toContain("data-close");
+		expect(html).toContain("data-confirm");
 	});
 });

@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import pkg from "../package.json";
 import { ask } from "../src/commands/ask";
 import { signal } from "../src/commands/signal";
 import { start } from "../src/commands/start";
 import { projectDir } from "../src/cost";
-import { createTask, saveTask } from "../src/state";
+import { createTask, readTask, saveTask } from "../src/state";
 import type { AgentApp } from "../src/ui/apps";
 import { pastTasks, taskDetail, uiState } from "../src/ui/data";
 import { markdown } from "../src/ui/markdown";
@@ -462,6 +462,50 @@ describe("ui server", () => {
 		);
 		expect(res.status).toBe(403);
 		expect(task().progress.step).toBe("spec-validation");
+	});
+
+	test("removes a task, and keeps its worktrees", async () => {
+		const { home, worktree } = j3();
+		const handle = createHandler(deps(home));
+		const res = await handle(
+			post("/api/remove", { project: "demo", branch: "feat/x" }),
+		);
+		expect(res.status).toBe(200);
+		expect(readTask(home, "demo", "feat/x")).toBeNull();
+		expect(existsSync(worktree)).toBe(true);
+		const state = await (await handle(get("/api/state"))).json();
+		expect(state.tasks).toEqual([]);
+	});
+
+	test("removes a task whose project folder is gone, or whose run crashed", async () => {
+		const { home, moveTo } = j3();
+		moveTo("build", {
+			project_root: join(home, "gone"),
+			run: { pid: 2 ** 30, started_at: "2026-01-01T10:00:00.000Z" },
+		});
+		const res = await createHandler(deps(home))(
+			post("/api/remove", { project: "demo", branch: "feat/x" }),
+		);
+		expect(res.status).toBe(200);
+		expect(readTask(home, "demo", "feat/x")).toBeNull();
+	});
+
+	test("refuses to remove a task at work, an unknown one, or from another origin", async () => {
+		const { home, moveTo } = j3();
+		moveTo("build", {
+			run: { pid: process.pid, started_at: new Date().toISOString() },
+		});
+		const handle = createHandler(deps(home));
+		const body = { project: "demo", branch: "feat/x" };
+		const busy = await handle(post("/api/remove", body));
+		expect(busy.status).toBe(400);
+		expect((await busy.json()).error).toContain(`process ${process.pid}`);
+		const unknown = post("/api/remove", { ...body, branch: "feat/y" });
+		expect((await handle(unknown)).status).toBe(404);
+		expect((await handle(post("/api/remove", {}))).status).toBe(400);
+		const foreign = post("/api/remove", body, "http://evil.example");
+		expect((await handle(foreign)).status).toBe(403);
+		expect(readTask(home, "demo", "feat/x")).not.toBeNull();
 	});
 
 	test("approves a human step", async () => {
