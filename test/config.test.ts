@@ -24,6 +24,7 @@ describe("loadConfig", () => {
 			max_failed_reviews: 15,
 			setup: null,
 			stack: null,
+			cleanup_after_days: 14,
 			run: {
 				coding_agent: null,
 				model: null,
@@ -151,5 +152,29 @@ describe("loadConfig", () => {
 		const root = tmp();
 		writeTree(root, { "factory.yaml": "unknown: 1\n" });
 		expect(() => loadConfig(root)).toThrow(`${root}/factory.yaml`);
+	});
+
+	// Spec: Definitions (inactivity delay) and its open question: 14 days by default,
+	// overridable in the project config.
+	describe("cleanup_after_days", () => {
+		test("defaults to 14 days and accepts 0", () => {
+			const root = tmp();
+			writeTree(root, { "factory.yaml": "cleanup_after_days: 0\n" });
+			expect(loadConfig(root)?.cleanup_after_days).toBe(0);
+			const other = tmp();
+			writeTree(other, { "factory.yaml": "base_branch: main\n" });
+			expect(loadConfig(other)?.cleanup_after_days).toBe(14);
+		});
+
+		test.each(["-1", "1.5", "soon"])(
+			"refuses %p, naming the config file",
+			(value) => {
+				const root = tmp();
+				writeTree(root, { "factory.yaml": `cleanup_after_days: ${value}\n` });
+				expect(() => loadConfig(root)).toThrow(
+					`${root}/factory.yaml: cleanup_after_days must be a non-negative integer`,
+				);
+			},
+		);
 	});
 });

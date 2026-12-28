@@ -113,6 +113,8 @@ export interface Task {
 	agent_runs?: AgentRun[];
 	/** Set while `factory run` works on the task, scripts and reviews included. */
 	run?: Run;
+	/** When `factory clean` removed the task's worktrees. */
+	worktrees_removed_at?: string;
 	history: HistoryEntry[];
 	created_at: string;
 	updated_at: string;

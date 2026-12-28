@@ -89,7 +89,7 @@ export function silentMinutes(r: AgentRun): number {
 
 /** `factory log`: where the subagents stand, for the orchestrator to tell the developer. */
 export function log(ctx: Ctx, branch?: string, lines = 40): string {
-	const { task } = resolveTask(ctx, branch);
+	const { task } = resolveTask(ctx, branch, { worktrees: false });
 	const question = questionSection(task);
 	const pending: Record<string, string> = question
 		? { question: "pending" }

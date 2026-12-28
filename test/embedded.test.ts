@@ -69,6 +69,29 @@ describe("files embedded in the binary", () => {
 		expect(skill).toMatch(/factory ui/);
 	});
 
+	// Spec: AC-6 (the skill puts the list to the developer, runs factory clean with
+	// their choice, never chooses for them).
+	test("at the start of a task, the skill proposes the worktrees to clean up", () => {
+		const skill = EMBEDDED_SKILLS["factory/SKILL.md"] as string;
+		const from = skill.indexOf("## Start a task:");
+		const section = skill.slice(from, skill.indexOf("\n## ", from + 1));
+		expect(section).toContain("Worktrees to clean up");
+		expect(section).toContain("factory clean <branch>");
+		expect(section).toMatch(/never choose for them/i);
+	});
+
+	// TEST-26 (update). Spec: Goals and AC-3 (ignored files are lost too), AC-9b
+	// (factory clean takes the branches as arguments, no option).
+	test("the skill warns that ignored files are lost and that factory clean takes the branches as arguments", () => {
+		const skill = EMBEDDED_SKILLS["factory/SKILL.md"] as string;
+		const from = skill.indexOf("## Start a task:");
+		const section = skill.slice(from, skill.indexOf("\n## ", from + 1));
+		expect(section).toMatch(/ignored files/i);
+		expect(section).toContain(".env");
+		expect(section).toMatch(/branches as arguments/i);
+		expect(section).toMatch(/never `?--branch`?/i);
+	});
+
 	test("the spec agent uses the spec format skill only for a project without specs", () => {
 		const spec = EMBEDDED_WORKFLOW["agents/spec.md"];
 		expect(spec).toContain("factory-spec-format");

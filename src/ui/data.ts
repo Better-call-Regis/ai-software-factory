@@ -592,15 +592,16 @@ export function taskDetail(
 	if (!current) return null;
 
 	const main = task.worktrees.find((w) => w.repo === ".") ?? task.worktrees[0];
-	const specs = main
-		? specDocuments(
-				main.path,
-				repoBaseBranch(config, main.repo),
-				join(main.path, config.specs_dir),
-				join(main.path, config.specs_dir, task.branch.replaceAll("/", "-")),
-				config.plans_dir ? join(main.path, config.plans_dir) : null,
-			)
-		: null;
+	const specs =
+		main && existsSync(main.path)
+			? specDocuments(
+					main.path,
+					repoBaseBranch(config, main.repo),
+					join(main.path, config.specs_dir),
+					join(main.path, config.specs_dir, task.branch.replaceAll("/", "-")),
+					config.plans_dir ? join(main.path, config.plans_dir) : null,
+				)
+			: null;
 	const docs = specs?.documents ?? [];
 
 	let review: string | null = null;
@@ -675,7 +676,9 @@ export function taskDetail(
 				repo: w.repo,
 				path: w.path,
 				base_branch: base,
-				...diffStat(w.path, base),
+				...(existsSync(w.path)
+					? diffStat(w.path, base)
+					: { files: 0, added: 0, removed: 0 }),
 			};
 		}),
 		reviews: reviews(loaded, current),

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import pkg from "../package.json";
 import { ask } from "../src/commands/ask";
@@ -825,4 +826,12 @@ describe("open a coding agent", () => {
 		expect(res.status).toBe(500);
 		expect((await res.json()).error).toContain("cannot open");
 	});
+});
+
+// Spec: AC-13 (factory ui keeps showing a task whose worktrees were removed).
+test("the task screen of a task whose worktree folder is gone loads without error", () => {
+	const { home, worktree } = j3();
+	rmSync(worktree, { recursive: true, force: true });
+	const detail = taskDetail(home, "demo", "feat/x");
+	expect(detail).toMatchObject({ branch: "feat/x", documents: [] });
 });

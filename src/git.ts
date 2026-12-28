@@ -111,3 +111,87 @@ export function gitDirs(worktree: string): string[] {
 	]);
 	return r.ok ? [...new Set(r.out.split("\n"))] : [];
 }
+
+/** Number of files with changes not committed yet, new files included (git-ignored ones left out). */
+export function uncommittedCount(worktree: string): number {
+	const r = git(worktree, [
+		"status",
+		"--porcelain",
+		"--untracked-files=normal",
+	]);
+	if (!r.ok)
+		throw new GitError(`cannot read the changes in ${worktree}: ${r.err}`);
+	return r.out === "" ? 0 : r.out.split("\n").length;
+}
+
+/**
+ * Commits not pushed: ahead of the branch's upstream; when it has none (or it is gone),
+ * the commits that neither a remote branch nor `base` hold (a stale local base, or one
+ * only on the remote, then counts nothing a remote already has).
+ */
+export function unpushedCount(worktree: string, base: string): number {
+	const r = git(worktree, ["rev-list", "--count", "@{upstream}..HEAD"]);
+	if (r.ok) return Number(r.out);
+	const hasBase = git(worktree, [
+		"rev-parse",
+		"--verify",
+		"--quiet",
+		`${base}^{commit}`,
+	]).ok;
+	const remotes = git(worktree, [
+		"for-each-ref",
+		"--count=1",
+		"--format=%(refname)",
+		"refs/remotes",
+	]);
+	const hasRemotes = remotes.ok && remotes.out !== "";
+	if (!hasBase && !hasRemotes) return commitsAhead(worktree, base);
+	const ahead = git(worktree, [
+		"rev-list",
+		"--count",
+		"HEAD",
+		"--not",
+		...(hasRemotes ? ["--remotes"] : []),
+		...(hasBase ? [base] : []),
+	]);
+	if (!ahead.ok)
+		throw new GitError(
+			`cannot count the commits not pushed in ${worktree}: ${ahead.err}`,
+		);
+	return Number(ahead.out);
+}
+
+/** Removes a worktree even with changes, and keeps its branch. */
+export function removeWorktreeOnly(
+	repo: string,
+	path: string,
+): { ok: boolean; err: string } {
+	const r = git(repo, ["worktree", "remove", "--force", path]);
+	return { ok: r.ok, err: r.ok ? "" : r.err };
+}
+
+/** Makes git forget the worktrees whose folder is gone. */
+export function pruneWorktrees(repo: string): { ok: boolean; err: string } {
+	const r = git(repo, ["worktree", "prune"]);
+	return { ok: r.ok, err: r.ok ? "" : r.err };
+}
+
+/**
+ * Git-ignored entries of the worktree, a wholly ignored folder as one entry ending
+ * with `/` (`git ls-files --others --ignored --exclude-standard --directory`).
+ */
+export function ignoredEntries(worktree: string): string[] {
+	const r = git(worktree, [
+		"ls-files",
+		"-z",
+		"--others",
+		"--ignored",
+		"--exclude-standard",
+		"--directory",
+	]);
+	if (!r.ok)
+		throw new GitError(
+			`cannot list the ignored files in ${worktree}: ${r.err}`,
+		);
+	return r.out.split("\0").filter(Boolean);
+}

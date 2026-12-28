@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
+import { clean } from "../src/commands/clean";
 import { status } from "../src/commands/status";
 import { loadConfig } from "../src/config";
-import { updateTask } from "../src/state";
+import { readTask, updateTask } from "../src/state";
 import { j3 } from "./fixture-j3";
 
 test("factory status says when a subagent waits for the developer's answer", () => {
@@ -23,4 +24,16 @@ test("factory status says when a subagent waits for the developer's answer", () 
 		questions: [{ ...question, answer: "GitHub" }],
 	}));
 	expect(show()).toContain("| in progress |");
+});
+
+// Spec: AC-13 (factory status keeps showing a task whose worktrees were removed).
+test("factory status still lists an open task whose worktrees were removed", () => {
+	const { ctx } = j3();
+	expect(clean(ctx, ["feat/x"], { prState: () => "open" }).code).toBe(0);
+	expect(
+		readTask(ctx.home, "demo", "feat/x")?.worktrees_removed_at,
+	).toBeDefined();
+	const out = status(loadConfig(ctx.cwd), ctx.home);
+	expect(out).toContain("tasks: 1\n");
+	expect(out).toContain("| feat/x |");
 });

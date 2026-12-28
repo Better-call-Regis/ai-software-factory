@@ -18,10 +18,11 @@ Run `factory --init` (or `factory --init --project` if the developer wants the c
 1. Pick a short branch name from the request: `feat/<topic>` for a feature, `fix/<topic>` for a fix (lowercase, hyphens).
 2. Run `factory start "<request>" --branch <name> --title "<title>"` from the project's repo. Pass the request as the developer wrote it. Choose the title yourself: a few words that sum up the request, in the request's language, on one line, 80 characters at most (for example "MCP tools for audits"). The dashboard shows it in place of the full request.
 3. If the CLI returns `type: init`, the project has no config yet: do the init first, then run `factory start` again.
+4. If the output has a "Worktrees to clean up" section (and `cleanup: <n>` in its header), other tasks' worktrees can likely go. Show the developer the list with its warnings (work that removal would lose: uncommitted files, commits not pushed, and git-ignored files such as a `.env` or a local database), and ask which to remove: all, some, or none. Run `factory clean <branch> [<branch>…]` with the branches they chose, the branches as arguments, never `--branch`, and nothing if they choose none. Never choose for them. Their branches and tasks stay. Carry on with the new task meanwhile.
 
 ## Start a task with another workflow: `/factory workflow <name> "<request>"`
 
-Same as above, with `factory workflow` in place of `factory start`: `factory workflow <workflow name> "<request>" --branch <name> --title "<title>"`. The developer can also give a folder or a git URL in place of the name. The task runs that workflow instead of the project's, to the end; the following steps need nothing more.
+Same as above (worktrees to clean up included), with `factory workflow` in place of `factory start`: `factory workflow <workflow name> "<request>" --branch <name> --title "<title>"`. The developer can also give a folder or a git URL in place of the name. The task runs that workflow instead of the project's, to the end; the following steps need nothing more.
 
 The CLI looks for the workflow on this machine, then on the marketplace, and downloads it: there is nothing to install first.
 

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import pkg from "../package.json";
 import { installSkill } from "../src/skill";
-import { createTask, readTask } from "../src/state";
+import { createTask, readTask, saveTask } from "../src/state";
 import { demoProject, git, initRepo, tmp, writeTree } from "./helpers";
 
 const CLI = join(import.meta.dir, "../src/cli.ts");
@@ -529,5 +529,77 @@ describe("factory update", () => {
 		});
 		expect(r.code).toBe(0);
 		expect(r.out).toContain("cli: from source");
+	});
+});
+
+describe("factory clean", () => {
+	// Spec: AC-7 (new command in the CLI usage).
+	test("is in the usage", () => {
+		const r = run(["--help"], tmp(), tmp());
+		expect(r.out).toContain("factory clean [<branch>…]");
+	});
+
+	// TEST-35. Spec: AC-9b (factory clean takes no option: it fails before listing or
+	// removing anything, naming the option and the right form).
+	test("refuses any option, naming it, and neither lists nor removes", () => {
+		const { root, home } = demoProject({
+			".factory/config.yaml": "base_branch: main\ncleanup_after_days: 0\n",
+		});
+		expect(
+			run(["start", "request", "--branch", "feat/x"], root, home).code,
+		).toBe(0);
+		const worktree = join(home, "worktrees/demo/feat/x/demo");
+		const before = readFileSync(join(home, "tasks/demo/feat%2Fx.json"), "utf8");
+
+		for (const [option, name] of [
+			["--branch", "--branch"],
+			["--foo=1", "--foo"],
+		] as const) {
+			const r = run(["clean", option, "feat/x"], root, home);
+			expect(r.code).not.toBe(0);
+			expect(r.err).toContain(
+				`factory clean takes no option ${name}: name the branches as arguments, e.g. factory clean feat/x`,
+			);
+			expect(r.out).not.toContain("type: cleanup");
+			expect(existsSync(worktree)).toBe(true);
+			expect(readFileSync(join(home, "tasks/demo/feat%2Fx.json"), "utf8")).toBe(
+				before,
+			);
+		}
+	});
+
+	// Spec: AC-9 and AC-11 (an unknown branch is refused, exit code non-zero).
+	test("an unknown branch exits non-zero with the reason", () => {
+		const { root, home } = demoProject();
+		const r = run(["clean", "feat/nope"], root, home);
+		expect(r.code).toBe(1);
+		expect(r.out).toContain("failed: 1");
+		expect(r.out).toContain("no task on branch feat/nope in demo");
+	});
+
+	// Spec: Definitions (PR closed, as `gh` reports it), AC-7; the PR lookup is
+	// injectable so no test calls GitHub (Constraints).
+	test("asks gh for the PR state: a recent task whose PR is merged is a candidate", () => {
+		const { root, home } = demoProject();
+		const gh = join(tmp("factory-gh-"), "gh");
+		writeFileSync(gh, `#!/bin/sh\necho "$*" >> "${gh}.calls"\necho MERGED\n`);
+		Bun.spawnSync(["chmod", "+x", gh]);
+		const env = { FACTORY_GH_BIN: gh };
+		expect(
+			run(["start", "request", "--branch", "feat/a"], root, home, env).code,
+		).toBe(0);
+		const task = readTask(home, "demo", "feat/a");
+		if (!task) throw new Error("missing task");
+		saveTask(home, { ...task, prs: ["https://github.com/o/r/pull/7"] });
+
+		const r = run(["clean"], root, home, env);
+		expect(r.err).toBe("");
+		expect(r.code).toBe(0);
+		expect(r.out).toContain("candidates: 1");
+		expect(r.out).toContain("feat/a");
+		expect(r.out).toContain("PR merged");
+		expect(readFileSync(`${gh}.calls`, "utf8")).toContain(
+			"pr view https://github.com/o/r/pull/7",
+		);
 	});
 });
