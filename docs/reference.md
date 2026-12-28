@@ -205,7 +205,8 @@ This needs Node.js (`npx`; `FACTORY_NPX_BIN` points to another one) and access t
 You do not have to wait for a human step to ask for a change: tell your coding agent, which runs `factory feedback "<text>" --goto <step>`. The rules, when the current step is not a human one:
 
 - **Nothing is interrupted.** The subagent at work finishes and its work is kept; then the task goes to the step `--goto` names, which gets your feedback. A script finishes too.
-- **No review first.** Agent reviews not started yet do not start. The verdict of those at work is dropped with their reports, and does not count as a failed review; nor does a script review that fails in the meantime.
+- **No review first.** Agent reviews not started yet do not start. Those at work finish, but their verdict does not count as a failed review, nor does a script review that fails in the meantime, and the next round reviews everything again.
+- **Findings are passed on.** When reviews failed in the meantime, the step gets their findings with your feedback, in a `report` that says they were written before it; where the two disagree, your feedback wins. A step before the one that fixes failed reviews (`on_fail`), such as `spec`, gets your feedback alone: the code is built and reviewed again after it. The findings stay in the reports folder, in `NN-reviews-before-feedback.md` or `NN-reviews.md`.
 - **`--goto` is required** and names an agent step of the process. If the task has not reached that step yet, the feedback waits for it: no step is skipped.
 - **Several feedbacks** for the same step are handed over together, in the order you gave them. For different steps, the task goes to the earliest one first; the others wait until the task reaches theirs.
 - **When no `factory run` is at work**, the next one hands the feedback over before anything else.

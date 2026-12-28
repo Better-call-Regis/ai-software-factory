@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { describeStep } from "../describe";
 import { taskEnv } from "../env";
-import { deliverFeedback, feedbackDue } from "../feedback-queue";
+import { deliverFeedback, feedbackDue, markOutdated } from "../feedback-queue";
 import type { HeaderValue } from "../output";
 import { assertPrUrl, isPrStep, modifiedRepos } from "../pr";
 import { advance, findStep, type Progress, type Step } from "../process";
@@ -40,6 +40,7 @@ export function done(ctx: Ctx, branch?: string, prs: string[] = []): string {
 	let progress: Progress = task.progress;
 	let last: { step: string; outcome: string } | null = null;
 	let report = task.last_report;
+	let failedReviews: string | null = null;
 	let feedback = task.feedback ?? null;
 
 	const current = findStep(process, progress.step);
@@ -145,6 +146,7 @@ export function done(ctx: Ctx, branch?: string, prs: string[] = []): string {
 		progress = advance(process, progress, outcome, config.max_failed_reviews);
 		last = { step: step.id, outcome };
 		report = result.ok ? null : result.report;
+		failedReviews = step.type === "reviews" ? report : null;
 	}
 
 	const saved = updateTask(ctx.home, task.project, task.branch, (t) => {
@@ -168,7 +170,8 @@ export function done(ctx: Ctx, branch?: string, prs: string[] = []): string {
 					progress.failed_reviews,
 				),
 			},
-			last_report: null,
+			// Their findings still go with it, marked as older than the feedback.
+			last_report: failedReviews && markOutdated(failedReviews),
 		});
 	});
 	const extra: Record<string, HeaderValue> = last

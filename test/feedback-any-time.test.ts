@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { approve } from "../src/commands/approve";
 import { done } from "../src/commands/done";
@@ -218,7 +225,7 @@ describe("several feedbacks before one is handled", () => {
 });
 
 describe("feedback during a reviews step", () => {
-	test("drops the outdated verdict: no failed review, no leftover report", () => {
+	test("hands the findings over with the feedback: no failed review, no leftover report", () => {
 		const j = j3();
 		j.moveTo("reviews", {
 			progress: { step: "reviews", status: "active", failed_reviews: 1 },
@@ -227,16 +234,92 @@ describe("feedback during a reviews step", () => {
 		feedback(j.ctx, "bigger title", "build");
 		const out = done(j.ctx);
 		expect(out).toContain("step: build\n");
-		expect(out).not.toContain("Outdated remark");
+		const report = join(j.reports, "01-reviews-before-feedback.md");
+		expect(out).toContain(`report: ${report}\n`);
+		expect(out).toContain("bigger title");
+		expect(out).toContain("## code-review\n\nOutdated remark.");
+		expect(out).toContain("done before the developer's feedback");
+		expect(j.task().last_report).toBe(report);
 		expect(outcomes(j)).toEqual(["reviews:feedback"]);
 		expect(j.task().progress).toMatchObject({
 			status: "active",
 			failed_reviews: 1,
 		});
-		expect(j.task().last_report).toBeNull();
 		// The next round must not trust it.
 		expect(existsSync(file)).toBe(false);
 		expect(reviewRound(j.task().history, "reviews")).toBe(1);
+		const next = done(j.ctx);
+		expect(next).toContain("step: reviews\n");
+		expect(next).not.toContain("Outdated remark");
+		expect(j.task().last_report).toBeNull();
+	});
+
+	test("hands over the failed reviews only, not a pass or an unreadable report", () => {
+		const j = j3();
+		j.moveTo("reviews");
+		review(j, "fail");
+		const others = {
+			"review-ux@web.md": "---\nverdict: fail\n---\nLow contrast.\n",
+			"review-docs.md": "---\nverdict: pass\n---\nNothing to say.\n",
+			"review-perf.md": "Half written.\n",
+		};
+		for (const [name, text] of Object.entries(others))
+			writeFileSync(join(j.reports, name), text);
+		feedback(j.ctx, "bigger title", "build");
+		const out = done(j.ctx);
+		expect(out).toContain("## code-review\n\nOutdated remark.");
+		expect(out).toContain("## ux@web\n\nLow contrast.");
+		expect(out).not.toContain("Nothing to say");
+		expect(out).not.toContain("Half written");
+		for (const name of Object.keys(others))
+			expect(existsSync(join(j.reports, name))).toBe(false);
+	});
+
+	test("without a failed review, there is no report", () => {
+		const j = j3();
+		j.moveTo("reviews");
+		review(j, "pass");
+		feedback(j.ctx, "bigger title", "build");
+		expect(done(j.ctx)).not.toContain("report:");
+		expect(readdirSync(j.reports)).toEqual([]);
+	});
+
+	test("for a step before the one that fixes reviews, keeps the findings on disk only", () => {
+		const j = j3();
+		j.moveTo("reviews");
+		review(j, "fail");
+		feedback(j.ctx, "bigger title", "spec");
+		const out = done(j.ctx);
+		expect(out).toContain("step: spec\n");
+		expect(out).not.toContain("Outdated remark");
+		expect(j.task().last_report).toBeNull();
+		const kept = readFileSync(
+			join(j.reports, "01-reviews-before-feedback.md"),
+			"utf8",
+		);
+		expect(kept).toContain("Outdated remark.");
+	});
+
+	test("the subagent of the target step gets the findings of the reviewers at work", async () => {
+		const j = j3({
+			reviews:
+				"reviews:\n  - id: ux\n    agent: claude-code\n    command: Check\n",
+		});
+		j.moveTo("reviews");
+		const agent = fakeAgent(
+			`if [ $N = 1 ]; then
+$CLI feedback "bigger title" --goto build > /dev/null
+printf -- '---\\nverdict: fail\\n---\\nLow contrast.\\n' > "${j.reports}/review-ux.md"
+fi
+if [ $N = 3 ]; then printf -- '---\\nverdict: pass\\n---\\n' > "${j.reports}/review-ux.md"; fi`,
+		);
+		const out = await run(j.ctx, undefined, { env: env(j.home, agent.bin) });
+		expect(await agent.read(2)).toContain("bigger title");
+		expect(await agent.read(2)).toContain("Low contrast.");
+		// A new round reviews the work again.
+		expect(await agent.read(3)).toContain("# Review: ux ");
+		expect(out).toContain("step: human-test\n");
+		expect(j.task().progress.failed_reviews).toBe(0);
 	});
 
 	test("given while the review scripts run, the failure does not count or block", () => {
@@ -249,8 +332,9 @@ describe("feedback during a reviews step", () => {
 		const vars = { BUN: process.execPath, CLI: cli, FACTORY_HOME: j.home };
 		const old = Object.keys(vars).map((k) => [k, process.env[k]] as const);
 		Object.assign(process.env, vars);
+		let out = "";
 		try {
-			done(j.ctx);
+			out = done(j.ctx);
 		} finally {
 			for (const [k, v] of old)
 				if (v === undefined) delete process.env[k];
@@ -262,7 +346,9 @@ describe("feedback during a reviews step", () => {
 			status: "active",
 			failed_reviews: 0,
 		});
-		expect(j.task().last_report).toBeNull();
+		expect(j.task().last_report).toBe(join(j.reports, "01-reviews.md"));
+		expect(out).toContain("| slow | fail |");
+		expect(out).toContain("done before the developer's feedback");
 		expect(j.task().feedback?.text).toBe("bigger title");
 	});
 
