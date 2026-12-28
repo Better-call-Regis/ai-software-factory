@@ -156,6 +156,10 @@ button.doc-row:hover{border-color:var(--green)}
 .home>.you{align-self:center;margin:10px 0 18px}
 .home>.link{align-self:flex-start;color:var(--green);font-weight:700}
 .big{padding:14px 16px;border-radius:14px;flex-direction:column;flex-wrap:nowrap;gap:10px}
+.card{position:relative}
+.card .big{padding-right:52px}
+.remove{position:absolute;top:8px;right:8px;width:32px;height:32px;padding:0;border:none;border-radius:8px;background:none;color:var(--muted);font-size:18px;line-height:1}
+.remove:hover{background:var(--red-tint);color:var(--red)}
 .line{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px}
 .line b{font-size:14px;font-weight:700}
 .small{color:var(--muted);font-size:12px}
@@ -171,6 +175,12 @@ button.doc-row:hover{border-color:var(--green)}
 dialog{width:min(860px,calc(100vw - 48px));max-height:calc(100vh - 64px);padding:0;border:none;border-radius:16px;background:#fff;color:var(--text);box-shadow:0 24px 60px #09302640;overflow:hidden}
 dialog[open]{display:flex;flex-direction:column}
 dialog::backdrop{background:#09302673}
+#confirm{width:min(460px,calc(100vw - 48px))}
+#confirm[open]{padding:20px 24px;gap:12px}
+#confirm h2{font-size:16px}
+#confirm p{margin:0;overflow-wrap:anywhere}
+.choices{display:flex;justify-content:flex-end;gap:8px}
+.btn.danger{border-color:var(--red);background:var(--red);color:#fff}
 .doc-head{flex:none;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 14px 14px 24px;border-bottom:1px solid var(--line-soft)}
 .doc-head h2{font-size:16px;overflow-wrap:anywhere}
 .doc-head .btn{flex:none;border-color:#09302640;color:var(--text)}
@@ -204,12 +214,14 @@ dialog>.act{flex:none;padding:14px 24px;border-top:1px solid var(--line-soft);ba
 </header>
 <main id="main"></main>
 <dialog id="doc" aria-labelledby="doc-title"></dialog>
+<dialog id="confirm" aria-labelledby="confirm-title"></dialog>
 <script type="module">
 import { esc } from "/markdown.js";
-import { documentView, headline, historyView, homeView, sessionView, stepDocument } from "/view.js";
+import { documentView, headline, historyView, homeView, removeView, sessionView, stepDocument } from "/view.js";
 
 const $ = (id) => document.getElementById(id);
 const doc = $("doc");
+const confirmBox = $("confirm");
 
 let state = null;
 let detail = null;
@@ -349,7 +361,7 @@ function replace(root, html, fresh) {
 	const at = {};
 	for (const el of root.querySelectorAll("[data-keep]")) at[el.dataset.keep] = [el.scrollLeft, el.scrollTop, el.scrollHeight - el.clientHeight - el.scrollTop < 8];
 	const active = root.contains(document.activeElement) ? document.activeElement : null;
-	const key = active && (active.id ? `#${active.id}` : ["tab", "step", "act", "open", "doc", "branch"].filter((k) => active.dataset[k]).map((k) => `[data-${k}="${CSS.escape(active.dataset[k])}"]`)[0]);
+	const key = active && (active.id ? `#${active.id}` : ["tab", "step", "act", "open", "doc", "remove", "branch"].filter((k) => active.dataset[k]).map((k) => `[data-${k}="${CSS.escape(active.dataset[k])}"]`)[0]);
 	const range = active?.tagName === "TEXTAREA" ? [active.selectionStart, active.selectionEnd] : null;
 	root.innerHTML = html;
 	for (const el of root.querySelectorAll("[data-draft]")) el.value = draft;
@@ -427,6 +439,29 @@ async function act(kind) {
 	await refresh();
 }
 
+/** The session the confirmation is about. */
+let removing = null;
+function askRemove({ project, branch }) {
+	removing = state.tasks.find((t) => t.project === project && t.branch === branch) ?? null;
+	if (!removing) return;
+	confirmBox.innerHTML = removeView(removing);
+	confirmBox.showModal();
+}
+async function removeSession(button) {
+	const { project, branch } = removing;
+	button.disabled = true;
+	let failed = null;
+	try {
+		await api("/api/remove", { project, branch });
+	} catch (e) {
+		// Already gone: what the developer wanted.
+		if (e.status !== 404) failed = { kind: "error", text: `Cannot remove this session: ${e.message}` };
+	}
+	confirmBox.close();
+	message = failed;
+	await refresh();
+}
+
 async function openReport(name) {
 	const { project, branch } = selected;
 	const file = name.slice("report:".length);
@@ -478,6 +513,7 @@ function onClick(e) {
 	if (!b) return;
 	const { act: action, doc: name, step, tab } = b.dataset;
 	if (action) act(action);
+	else if (b.dataset.remove) askRemove(b.dataset);
 	else if (b.dataset.open) openApp(b);
 	else if (b.dataset.view !== undefined) go({ page: b.dataset.view });
 	else if (b.dataset.branch) go(b.dataset);
@@ -497,6 +533,11 @@ function onClick(e) {
 }
 $("main").addEventListener("click", onClick);
 doc.addEventListener("click", (e) => (e.target === doc ? doc.close() : onClick(e)));
+confirmBox.addEventListener("click", (e) => {
+	const b = e.target.closest("button");
+	if (b && "confirm" in b.dataset) removeSession(b);
+	else if (e.target === confirmBox || b) confirmBox.close();
+});
 doc.addEventListener("close", () => { openDoc = null; lastDoc = ""; });
 document.addEventListener("input", (e) => {
 	if (!e.target.matches("[data-draft]")) return;
