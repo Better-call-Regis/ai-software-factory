@@ -5,7 +5,7 @@ import { start } from "../src/commands/start";
 import { workflow } from "../src/commands/workflow";
 import { setWorkflowInConfig } from "../src/config";
 import { changesUrl } from "../src/find-workflow";
-import { readTask } from "../src/state";
+import { readTask, saveTask } from "../src/state";
 import {
 	demoProject,
 	git,
@@ -426,4 +426,29 @@ describe("changesUrl", () => {
 	])("%s", (url, link) => {
 		expect(changesUrl(url, "a1", "b2")).toBe(link);
 	});
+});
+
+// Spec: AC-1 (`factory workflow <name> "<request>"` starts a task too, and proposes
+// the worktrees to clean up the same way).
+test("starting a task with another workflow shows the worktrees to clean up too", () => {
+	const { root, home } = demoProject();
+	writeTree(home, {
+		"workflows/audit/process.yaml": "steps:\n  - id: audit\n    agent: spec\n",
+	});
+	const ctx = { cwd: root, home };
+	const open = () => "open" as const;
+	start(ctx, "old request", "feat/old", undefined, undefined, {
+		prState: open,
+	});
+	const old = readTask(home, "demo", "feat/old");
+	if (!old) throw new Error("missing task");
+	saveTask(home, old, new Date(Date.now() - 20 * 24 * 60 * 60 * 1000));
+
+	const out = start(ctx, "audit the API", "audit/api", undefined, "audit", {
+		prState: open,
+	});
+	expect(out).toContain("step: audit\n");
+	expect(out).toContain("\ncleanup: 1\n");
+	expect(out).toContain("## Worktrees to clean up");
+	expect(out).toContain("feat/old");
 });

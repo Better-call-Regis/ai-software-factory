@@ -41,6 +41,7 @@ You rarely type these yourself: your coding agent does, through the skill. They 
 | `factory approve [--branch <name>]`                                     | Approves a human step, or continues a blocked task                                               |
 | `factory feedback "<text>" [--goto <step>] [--branch <name>]`           | Passes on your feedback, at a human step or [while a step is running](#feedback-at-any-time)     |
 | `factory status`                                                        | Lists open tasks and their workflow, for this project or for all projects                        |
+| `factory clean [<branch>…]`                                             | Lists the worktrees to clean up, or removes those of the given branches; branches and tasks stay |
 | `factory workflow <name, folder or git URL> [--default]`                | Finds and checks a workflow without starting a task; `--default` makes it the project's workflow |
 | `factory graph [process.yaml] [--default]`                              | Draws a process: the file, the default workflow's or the project's                               |
 | `factory ui [--port <n>] [--no-open]`                                   | Opens the local dashboard in the browser                                                         |
@@ -67,6 +68,7 @@ max_failed_reviews: 15 # failed reviews in a row before asking you
 workflow: null # default workflow; see below
 setup: .factory/setup.sh # optional: run once per task, after its worktrees are created
 stack: .factory/stack.sh # optional: started by the agent for the human test
+cleanup_after_days: 14 # days without activity before a task's worktrees are proposed for cleanup
 run: # optional: the coding agent and model of factory run's subagents
   coding_agent: opencode # every workflow agent, and the agent reviews that name no agent
   model: opencode/deepseek-v4.1-flash-free
@@ -92,7 +94,7 @@ echo "DATABASE_URL=postgres://localhost/$FACTORY_SLUG" >> .env
 bun run db:migrate
 ```
 
-factory does not remove worktrees, so it does not drop the database either: `dropdb <slug>` when you delete the task's worktrees.
+factory does not drop the database when it removes a task's worktrees (see [Clean up worktrees](#clean-up-worktrees)): `dropdb <slug>` when you clean them up.
 
 `.factory/stack.sh`, when `stack` names it, starts the task's local stack for the human test: before showing you the test plan, the agent runs it in the background from the task's main worktree, with the same variables, gives you the URLs it prints, and stops it once you have answered. It starts the services from the worktrees in `FACTORY_WORKTREES`, never from your main repo, on ports no other task uses. Without it, the agent still starts the project from the worktrees when it runs locally. `factory --init` offers to write it.
 
@@ -270,6 +272,12 @@ factory follows your project's spec format: the `spec` agent reads the specs alr
 - `spec.md` (problem, users, goals, non-goals, acceptance criteria `AC-1`, `AC-2`…, edge cases, open questions), `plan.md` (tasks and tests citing the ACs, with a traceability table) and `test-plan.md` (manual checks `TP-1`, `TP-2`… citing the ACs).
 
 Once the first spec is written, later tasks follow it like any project format.
+
+## Clean up worktrees
+
+Each task keeps one worktree per repo under `~/.factory/worktrees/<project>/<branch>/`. When a new task starts, `factory start` (and `factory workflow <name> "<request>"`) looks for other tasks of the project whose worktrees can likely go: every PR of the task merged or closed (as `gh` reports it), or no activity for `cleanup_after_days` days (14 by default), whatever the task's status. Tasks that a `factory run` works on, and those whose worktrees are already gone, are left out. When there are some, the output gains `cleanup: <n>` in its header and a "Worktrees to clean up" section: per task, its branch, title, status, why it is proposed, its last activity, and per worktree the uncommitted files, the git-ignored files and the commits not pushed, with a `⚠ will lose …` warning when removal would lose work (a worktree whose changes git cannot read shows `unknown` and a warning to check it first). Ignored files are listed as `git ls-files --others --ignored --exclude-standard --directory` gives them (a wholly ignored folder is one entry, such as `data/`), with the first three paths shown; entries inside a regenerable folder are left out: `node_modules`, `dist`, `build`, `out`, `target`, `coverage`, `.next`, `.nuxt`, `.turbo`, `.cache`, `.parcel-cache`, `.venv`, `venv`, `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.gradle`, at any depth. Without an upstream, a commit counts as not pushed when neither a remote branch nor the base branch holds it. Your agent asks you which to remove: nothing is removed without your choice. A PR `gh` cannot read (deleted repo, no access, not GitHub) skips the PR rule for that task only. When `gh` cannot be started, or a call runs out of time (the time spent in `gh` calls shares a 5-second budget), no other PR is asked. In both cases only inactivity counts for those tasks, and the section says so.
+
+`factory clean` lists the same tasks. `factory clean <branch> [<branch>…]` removes the worktrees of the given tasks, candidates or not (`git worktree remove --force` in each repo, then the empty task folder): branches and task files stay, and the task records `worktrees_removed_at`. It refuses a task that a `factory run` works on, or the one your current directory is in. `factory clean` takes no option: name the branches as arguments (`factory clean --branch feat/x` fails without listing or removing anything). Each removed branch shows its changes summary taken just before removal, with the same `⚠ will lose …` warning. An error on one branch is reported as `Not removed` and the other branches are still handled; worktrees removed but not recorded in the task are reported as such. Either counts as failed (non-zero exit). A command that works in the worktree (`step`, `run`, `done`, `approve`, `feedback`) on a task whose worktree is gone fails with the command that brings it back: `git -C <repo> worktree prune && git -C <repo> worktree add <path> <branch>` (`prune` first, so it also works for a folder deleted by hand).
 
 ## Where files live
 

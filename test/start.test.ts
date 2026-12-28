@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { start } from "../src/commands/start";
-import { readTask } from "../src/state";
+import { readTask, saveTask, taskFile } from "../src/state";
 import { load } from "../src/task";
 import { demoProject, git, tmp, writeTree } from "./helpers";
 
@@ -140,6 +140,104 @@ describe("factory start", () => {
 			);
 			expect(readTask(home, "demo", "feat/a")).toBeNull();
 			expect(git(root, "branch", "--list", "feat/a")).toBe("");
+		});
+	});
+
+	describe("worktrees to clean up", () => {
+		const DAY = 24 * 60 * 60 * 1000;
+		const open = () => "open" as const;
+
+		/** Starts `branch`, then saves it as last updated `days` ago. */
+		function aged(
+			ctx: { cwd: string; home: string },
+			branch: string,
+			days: number,
+		) {
+			start(ctx, `request ${branch}`, branch, undefined, undefined, {
+				prState: open,
+			});
+			const task = readTask(ctx.home, "demo", branch);
+			if (!task) throw new Error(`missing task ${branch}`);
+			saveTask(ctx.home, task, new Date(Date.now() - days * DAY));
+		}
+
+		// Spec: AC-1 (section added after the task is created), AC-4 (instruction for
+		// the agent), AC-5 (`cleanup: <n>` in the header).
+		test("an old task adds `cleanup: 1` to the header and the section, ending with the factory clean instruction", () => {
+			const { root, home } = demoProject();
+			const ctx = { cwd: root, home };
+			aged(ctx, "feat/old", 20);
+			const out = start(
+				ctx,
+				"a new request",
+				"feat/new",
+				undefined,
+				undefined,
+				{
+					prState: open,
+				},
+			);
+
+			expect(readTask(home, "demo", "feat/new")).not.toBeNull();
+			const header = out.split("\n---\n")[0] as string;
+			expect(header).toContain("\ncleanup: 1");
+			const at = out.indexOf("## Worktrees to clean up");
+			expect(at).toBeGreaterThan(-1);
+			const section = out.slice(at);
+			expect(section).toContain("feat/old");
+			expect(section).toContain("inactive for 20 days");
+			expect(section).not.toContain("feat/new");
+			const table = section.lastIndexOf("| feat/old");
+			const instruction = section.slice(table);
+			expect(instruction).toContain("factory clean <branch>");
+			expect(instruction).toMatch(/\bnone\b/);
+			expect(instruction).toMatch(/meanwhile/);
+		});
+
+		// Spec: AC-1 and AC-5 (no candidate: no section, no header field).
+		test("the section and the header field appear only when there is a candidate", () => {
+			const { root, home } = demoProject();
+			const ctx = { cwd: root, home };
+			aged(ctx, "feat/recent", 2);
+			const first = start(ctx, "request", "feat/a", undefined, undefined, {
+				prState: open,
+			});
+			expect(first).not.toContain("cleanup:");
+			expect(first).not.toContain("Worktrees to clean up");
+
+			aged(ctx, "feat/old", 20);
+			const second = start(ctx, "request", "feat/b", undefined, undefined, {
+				prState: open,
+			});
+			expect(second).toContain("\ncleanup: 1\n");
+			expect(second).toContain("## Worktrees to clean up");
+		});
+
+		// Spec: AC-1 and Edge cases (gh unavailable: one line in the section; starting
+		// the task never fails because of the lookup).
+		test("start never fails because of the lookup: PR states unknown, unreadable state file", () => {
+			const { root, home } = demoProject();
+			const ctx = { cwd: root, home };
+			aged(ctx, "feat/old", 20);
+			start(ctx, "request", "feat/pr", undefined, undefined, { prState: open });
+			const pr = readTask(home, "demo", "feat/pr");
+			if (!pr) throw new Error("missing task");
+			saveTask(home, { ...pr, prs: ["https://github.com/o/r/pull/1"] });
+
+			const out = start(ctx, "request", "feat/a", undefined, undefined, {
+				prState: () => null,
+			});
+			expect(out).toContain("## Worktrees to clean up");
+			expect(out).toMatch(/PR states could not be checked/);
+			expect(readTask(home, "demo", "feat/a")).not.toBeNull();
+
+			writeFileSync(taskFile(home, "demo", "feat/broken"), "{ not json");
+			const after = start(ctx, "request", "feat/b", undefined, undefined, {
+				prState: open,
+			});
+			expect(after).toContain("# Step: spec");
+			expect(after).not.toContain("Worktrees to clean up");
+			expect(readTask(home, "demo", "feat/b")).not.toBeNull();
 		});
 	});
 });

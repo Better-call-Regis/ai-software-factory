@@ -1,7 +1,8 @@
 import { existsSync, rmSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { type BootstrapResult, bootstrap } from "../bootstrap";
-import { repoBaseBranch } from "../config";
+import { cleanupSection, findCandidates, type PrState } from "../cleanup";
+import { type Config, repoBaseBranch } from "../config";
 import { describeStep } from "../describe";
 import { taskEnv } from "../env";
 import { type Ask, findWorkflow, updateChoice } from "../find-workflow";
@@ -33,7 +34,7 @@ export function start(
 	branch: string | undefined,
 	title?: string,
 	workflowName?: string,
-	options: { ask?: Ask; update?: boolean } = {},
+	options: { ask?: Ask; update?: boolean; prState?: PrState; now?: Date } = {},
 ): string {
 	if (request.trim() === "") throw new TaskError("the request is empty");
 	if (!branch)
@@ -131,14 +132,41 @@ export function start(
 		found && found.origin !== "local"
 			? `## Workflow\n\n${found.origin === "downloaded" ? "Downloaded" : "Updated"} ${found.ref} from ${found.source}. Tell the developer.`
 			: undefined;
-	const extra = [origin, bootstrapSection(repos, copies), setup].filter(
-		Boolean,
-	);
+	const cleanup = cleanupProposal(ctx.home, config, branch, options);
+	const extra = [
+		origin,
+		bootstrapSection(repos, copies),
+		setup,
+		cleanup?.section,
+	].filter(Boolean);
 	return describeStep(
 		load(task, ctx.home),
-		{},
+		cleanup ? { cleanup: cleanup.count } : {},
 		extra.length > 0 ? extra.join("\n\n") : undefined,
 	);
+}
+
+/** Other tasks' worktrees to propose for removal; never fails the start (spec: non-goals). */
+function cleanupProposal(
+	home: string,
+	config: Config,
+	branch: string,
+	options: { prState?: PrState; now?: Date },
+): { count: number; section: string } | undefined {
+	try {
+		const { candidates, prUnchecked } = findCandidates(home, config, {
+			exclude: branch,
+			now: options.now,
+			prState: options.prState,
+		});
+		if (candidates.length === 0) return undefined;
+		return {
+			count: candidates.length,
+			section: cleanupSection(candidates, prUnchecked),
+		};
+	} catch {
+		return undefined;
+	}
 }
 
 /** Runs the config's setup script in the main worktree; throws with its output on failure. */

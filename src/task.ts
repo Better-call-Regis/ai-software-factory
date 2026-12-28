@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { sep } from "node:path";
+import { resolve, sep } from "node:path";
 import { type Config, loadConfig } from "./config";
 import { type Process, parseProcess } from "./process";
 import { listTasks, readTask, type Task } from "./state";
@@ -49,7 +49,11 @@ export function isInside(path: string, dir: string): boolean {
  * Finds the target task: the one whose folder contains `cwd`, else the one on `branch`,
  * else the project's only open task.
  */
-export function resolveTask(ctx: Ctx, branch?: string): Loaded {
+export function resolveTask(
+	ctx: Ctx,
+	branch?: string,
+	options: { worktrees?: boolean } = {},
+): Loaded {
 	const open = listTasks(ctx.home).filter((t) => t.progress.status !== "done");
 	let task = branch
 		? undefined
@@ -80,7 +84,23 @@ export function resolveTask(ctx: Ctx, branch?: string): Loaded {
 			task = mine[0] as Task;
 		}
 	}
+	if (options.worktrees ?? true) assertWorktrees(task);
 	return load(task, ctx.home);
+}
+
+/** Commands that work in the worktrees need them: says how to bring back the ones removed. */
+function assertWorktrees(task: Task): void {
+	const missing = task.worktrees.filter((w) => !existsSync(w.path));
+	if (missing.length === 0) return;
+	throw new TaskError(
+		missing
+			.map((w) => {
+				// `prune` first: a folder deleted by hand is still registered in git.
+				const repo = resolve(task.project_root, w.repo);
+				return `the worktree of ${task.branch} was removed: ${w.path} is missing. Bring it back with git -C ${repo} worktree prune && git -C ${repo} worktree add ${w.path} ${task.branch}`;
+			})
+			.join("\n"),
+	);
 }
 
 export function load(task: Task, home: string): Loaded {

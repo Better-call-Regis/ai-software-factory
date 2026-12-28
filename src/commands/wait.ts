@@ -31,7 +31,7 @@ export function wait(ctx: Ctx, branch?: string, options: WaitOptions = {}) {
 	const now = options.now ?? Date.now;
 	const maxMs = options.maxMs ?? 6 * 60 * 60 * 1000;
 
-	const { task, home } = resolveTask(ctx, branch);
+	const { task, home } = resolveTask(ctx, branch, { worktrees: false });
 	// Asked before the wait began: nothing would wake it up.
 	if (pendingQuestions(task).length > 0) return describeStep(load(task, home));
 	const before = snapshot(task);

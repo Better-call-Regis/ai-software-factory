@@ -3,9 +3,11 @@ import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import pkg from "../package.json";
 import { inCodexSandbox, insideAgent, openingCommand } from "./agent-session";
+import { ghPrState } from "./cleanup";
 import { answer } from "./commands/answer";
 import { approve } from "./commands/approve";
 import { ask as askDeveloper } from "./commands/ask";
+import { clean } from "./commands/clean";
 import { done } from "./commands/done";
 import { feedback } from "./commands/feedback";
 import { graph } from "./commands/graph";
@@ -56,6 +58,7 @@ const USAGE = `Usage:
   factory ask "<question>" [--branch <name>]     a subagent asks the developer; waits for the answer and prints it
   factory answer "<answer>" [--id <n>]           answers a subagent's pending question
   factory status                                 lists open tasks
+  factory clean [<branch>…]                      lists the worktrees to clean up, or removes those of the given branches; branches and tasks stay
   factory graph [process.yaml] [--default]       draws a process: the file, the default workflow's, or the project's
   factory ui [--port <n>] [--no-open]            opens the local dashboard in the browser
              [--exit-on-stdin-close]             stops when stdin closes (for the desktop app)
@@ -76,6 +79,7 @@ const NEED_CONFIG = [
 	"run",
 	"log",
 	"workflow",
+	"clean",
 ];
 
 function args(argv: string[]) {
@@ -153,6 +157,7 @@ const NEED_ACCESS = [
 	"approve",
 	"feedback",
 	"answer",
+	"clean",
 	"update",
 	"ui",
 ];
@@ -277,6 +282,7 @@ export async function main(argv: string[]): Promise<number | null> {
 					start(ctx, request.join(" "), values.branch, values.title, value, {
 						ask,
 						update,
+						prState: ghPrState(process.env),
 					}),
 				);
 			}
@@ -331,9 +337,22 @@ export async function main(argv: string[]): Promise<number | null> {
 						values.branch,
 						values.title,
 						undefined,
-						{ ask },
+						{ ask, prState: ghPrState(process.env) },
 					),
 				);
+			}
+			case "clean": {
+				// AC-9b: git refuses branch names starting with `-`, so any is an option.
+				const option = rest.find((a) => a.startsWith("-"));
+				if (option)
+					throw new Error(
+						`factory clean takes no option ${option.split("=")[0]}: name the branches as arguments, e.g. factory clean feat/x`,
+					);
+				const r = clean(ctx, rest, {
+					prState: ghPrState(process.env),
+				});
+				process.stdout.write(r.text);
+				return r.code;
 			}
 			case "step":
 				return print(step(ctx, args(rest).values.branch));

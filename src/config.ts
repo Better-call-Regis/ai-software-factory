@@ -54,6 +54,8 @@ export interface Config {
 	setup: string | null;
 	/** Script that starts the task's local stack for the human test. */
 	stack: string | null;
+	/** Days without activity after which a task's worktrees are proposed for cleanup. */
+	cleanup_after_days: number;
 	run: RunConfig;
 }
 
@@ -73,6 +75,7 @@ const KEYS = [
 	"max_failed_reviews",
 	"setup",
 	"stack",
+	"cleanup_after_days",
 	"run",
 ];
 
@@ -126,6 +129,9 @@ export function parseConfig(root: string, file: string, text: string): Config {
 	if (typeof max !== "number" || !Number.isInteger(max) || max < 1) {
 		fail("max_failed_reviews must be a positive integer");
 	}
+	const cleanup = data.cleanup_after_days ?? 14;
+	if (typeof cleanup !== "number" || !Number.isInteger(cleanup) || cleanup < 0)
+		fail("cleanup_after_days must be a non-negative integer");
 
 	return {
 		root,
@@ -140,6 +146,7 @@ export function parseConfig(root: string, file: string, text: string): Config {
 		max_failed_reviews: max as number,
 		setup: text_("setup", null),
 		stack: text_("stack", null),
+		cleanup_after_days: cleanup as number,
 		run: parseRun(data.run, fail),
 	};
 }

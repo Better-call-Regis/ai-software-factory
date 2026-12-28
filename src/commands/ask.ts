@@ -41,7 +41,7 @@ export function ask(
 
 	const agent = options.agent ?? process.env.FACTORY_AGENT;
 
-	const { task, home } = resolveTask(ctx, branch);
+	const { task, home } = resolveTask(ctx, branch, { worktrees: false });
 	let id = 0;
 	updateTask(home, task.project, task.branch, (t) => {
 		const same =

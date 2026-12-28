@@ -12,7 +12,7 @@ export function answer(
 ): string {
 	const reply = text.trim();
 	if (!reply) throw new TaskError('give the answer: factory answer "<answer>"');
-	const { task, home } = resolveTask(ctx, branch);
+	const { task, home } = resolveTask(ctx, branch, { worktrees: false });
 	const pending = pendingQuestions(task);
 	const target =
 		id === undefined ? pending[0] : pending.find((q) => q.id === id);
