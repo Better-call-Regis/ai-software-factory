@@ -69,10 +69,14 @@ describe("factory wait", () => {
 				stdout: "pipe",
 			},
 		);
-		await Bun.sleep(300);
+		// The CLI must read the task before it moves, or it waits for a later move:
+		// starting `bun` under the full suite's load can take well over 300 ms.
+		await Bun.sleep(2_500);
 		approve(ctx);
 		const out = await new Response(proc.stdout).text();
 		expect(await proc.exited).toBe(0);
 		expect(out).toContain("step: build\n");
-	});
+		// Starts a `bun` process: under the full suite's load it can take
+		// longer than the 5 s default.
+	}, 20_000);
 });

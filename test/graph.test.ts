@@ -108,6 +108,18 @@ describe("factory graph", () => {
 		expect(out).toContain("spec-validation");
 	});
 
+	// Spec: AC-16 (factory graph resolves the machine default for a project without workflow:).
+	test("draws the machine default of a project without workflow:", () => {
+		const { root, home } = demoProject();
+		writeTree(home, {
+			"config.yaml": "workflow: web\n",
+			"workflows/factory-workflow-web/process.yaml": SMALL,
+		});
+		const out = graph({ cwd: root, home });
+		expect(out).toContain("workflow: factory-workflow-web\n");
+		expect(out).toContain("steps: 4\n");
+	});
+
 	test("an invalid file is named in the error", () => {
 		const dir = tmp();
 		writeTree(dir, { "process.yaml": "steps:\n  - id: a\n" });

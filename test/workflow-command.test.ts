@@ -1,16 +1,17 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { start } from "../src/commands/start";
-import { workflow } from "../src/commands/workflow";
+import { uninstall, workflow } from "../src/commands/workflow";
 import { setWorkflowInConfig } from "../src/config";
 import { changesUrl } from "../src/find-workflow";
-import { readTask, saveTask } from "../src/state";
+import { createTask, readTask, saveTask } from "../src/state";
 import {
 	demoProject,
 	git,
 	initRepo,
 	marketplace,
+	restoreEnv,
 	tmp,
 	writeTree,
 } from "./helpers";
@@ -186,7 +187,7 @@ describe("factory workflow", () => {
 describe("finding a workflow by its name", () => {
 	const before = process.env.FACTORY_MARKETPLACE_URL;
 	afterEach(() => {
-		process.env.FACTORY_MARKETPLACE_URL = before;
+		restoreEnv("FACTORY_MARKETPLACE_URL", before);
 	});
 	const STEPS = "steps:\n  - id: draw\n    agent: spec\n";
 	const repo = (name = "factory-workflow-web", files = {}) =>
@@ -245,6 +246,16 @@ describe("finding a workflow by its name", () => {
 		market({ "acme/factory-workflow-web": repo() });
 		const out = start({ cwd: root, home }, "request", "feat/x");
 		expect(out).toContain("step: draw\n");
+	});
+
+	// Review fix: a clone named default could never be chosen by name.
+	test("a git repo named default is refused: the name is the built-in workflow's", () => {
+		const { root, home } = demoProject();
+		const url = `file://${initRepo(join(tmp(), "default"), { "process.yaml": DRAW })}`;
+		expect(() => workflow({ cwd: root, home }, url)).toThrow(
+			/default always names the built-in workflow/,
+		);
+		expect(existsSync(join(home, "workflows/default"))).toBe(false);
 	});
 
 	test("a task started with a git URL keeps the installed workflow", () => {
@@ -451,4 +462,193 @@ test("starting a task with another workflow shows the worktrees to clean up too"
 	expect(out).toContain("\ncleanup: 1\n");
 	expect(out).toContain("## Worktrees to clean up");
 	expect(out).toContain("feat/old");
+});
+
+const DRAW = "steps:\n  - id: draw\n    agent: spec\n";
+
+// Spec: AC-15 (--global makes it the machine default; output says so and gives the file).
+describe("factory workflow --global", () => {
+	test("writes the machine default; the output says so and names the file", () => {
+		const { root, home } = demoProject();
+		writeTree(home, { "workflows/web/process.yaml": DRAW });
+		const out = workflow({ cwd: root, home }, "web", { makeGlobal: true });
+		const file = join(home, "config.yaml");
+		expect(readFileSync(file, "utf8")).toBe("workflow: web\n");
+		expect(out).toContain("global: true\n");
+		expect(out).toContain("default: false\n");
+		expect(out).toContain(`machine_config: ${file}\n`);
+		expect(out).toContain(
+			`Selected for this machine in ${file}: \`workflow: web\`.`,
+		);
+	});
+
+	test("with --default too, both files are written and named", () => {
+		const { root, home } = demoProject();
+		writeTree(home, { "workflows/web/process.yaml": DRAW });
+		const out = workflow({ cwd: root, home }, "web", {
+			makeDefault: true,
+			makeGlobal: true,
+		});
+		expect(readFileSync(join(home, "config.yaml"), "utf8")).toBe(
+			"workflow: web\n",
+		);
+		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
+			"workflow: web\n",
+		);
+		expect(out).toContain("Selected in .factory/config.yaml: `workflow: web`.");
+		expect(out).toContain(
+			`Selected for this machine in ${join(home, "config.yaml")}: \`workflow: web\`.`,
+		);
+	});
+
+	// Spec: AC-4c, AC-15 (plan T26): one target that fails names its file; the other is still written.
+	test("with --default too, a project config that cannot be written: the error names it, the machine default is written", () => {
+		const { root, home } = demoProject();
+		writeTree(home, {
+			"workflows/web/process.yaml": DRAW,
+			"config.yaml": "workflow: default\n",
+		});
+		const file = join(root, ".factory/config.yaml");
+		chmodSync(file, 0o444);
+		try {
+			expect(() =>
+				workflow({ cwd: root, home }, "web", {
+					makeDefault: true,
+					makeGlobal: true,
+				}),
+			).toThrow(file);
+		} finally {
+			chmodSync(file, 0o644);
+		}
+		expect(readFileSync(join(home, "config.yaml"), "utf8")).toBe(
+			"workflow: web\n",
+		);
+		expect(readFileSync(file, "utf8")).toBe("base_branch: main\n");
+	});
+
+	// Spec: AC-7, AC-15: the workflow is checked once, before either file is written.
+	test("with --default too, an invalid workflow writes neither file", () => {
+		const { root, home } = demoProject();
+		writeTree(home, { "workflows/bad/process.yaml": "steps: []\n" });
+		const file = join(root, ".factory/config.yaml");
+		const before = readFileSync(file, "utf8");
+		expect(() =>
+			workflow({ cwd: root, home }, "bad", {
+				makeDefault: true,
+				makeGlobal: true,
+			}),
+		).toThrow(/bad\/process\.yaml: the process must have at least one step/);
+		expect(existsSync(join(home, "config.yaml"))).toBe(false);
+		expect(readFileSync(file, "utf8")).toBe(before);
+	});
+
+	// Review round 2: the machine refusal fails only the machine, and does not advise --default.
+	test("with --default too, a project's own workflow is written for the project and refused for the machine", () => {
+		const { root, home } = demoProject({
+			"workflows/house/process.yaml": DRAW,
+		});
+		const file = join(root, ".factory/config.yaml");
+		let error = "";
+		try {
+			workflow({ cwd: root, home }, "house", {
+				makeDefault: true,
+				makeGlobal: true,
+			});
+		} catch (e) {
+			error = (e as Error).message;
+		}
+		expect(error).toContain("cannot be the machine default");
+		expect(error).not.toContain("with --default");
+		expect(error).toContain(
+			`${file} was written: \`workflow: ./workflows/house\`.`,
+		);
+		expect(readFileSync(file, "utf8")).toBe(
+			"workflow: ./workflows/house\nbase_branch: main\n",
+		);
+		expect(existsSync(join(home, "config.yaml"))).toBe(false);
+	});
+
+	test("without it, the header says global: false and the machine config is untouched", () => {
+		const { root, home } = demoProject();
+		writeTree(home, { "workflows/web/process.yaml": DRAW });
+		const out = workflow({ cwd: root, home }, "web", { makeDefault: true });
+		expect(out).toContain("global: false\n");
+		expect(existsSync(join(home, "config.yaml"))).toBe(false);
+	});
+
+	// Spec: AC-14 (pins the open tasks before writing a new default, from the CLI too).
+	test("an open task without workflow_ref keeps its workflow", () => {
+		const { root, home } = demoProject();
+		writeTree(home, { "workflows/web/process.yaml": DRAW });
+		createTask(home, {
+			project: "demo",
+			project_root: root,
+			branch: "feat/old",
+			request: "x",
+			workflow: "default",
+			progress: { step: "spec", status: "active", failed_reviews: 0 },
+			task_dir: join(home, "worktrees/demo/feat/old"),
+			worktrees: [],
+			last_report: null,
+		});
+		workflow({ cwd: root, home }, "web", { makeGlobal: true });
+		expect(readTask(home, "demo", "feat/old")?.workflow_ref).toBe("default");
+	});
+});
+
+// Spec: AC-13 (factory workflow <name> --uninstall: same checks, Markdown with a YAML header).
+describe("factory workflow --uninstall", () => {
+	test("says what was deleted", () => {
+		const { root, home } = demoProject();
+		writeTree(home, { "workflows/web/process.yaml": DRAW });
+		const out = uninstall({ cwd: root, home }, "web");
+		expect(out).toStartWith("---\ntype: workflow\nuninstalled: web\n");
+		expect(out).toContain(`folder: ${join(home, "workflows/web")}\n`);
+		expect(out).not.toContain("## Warnings");
+		expect(existsSync(join(home, "workflows/web"))).toBe(false);
+	});
+
+	test("lists the warnings, such as a project config it could not read", () => {
+		const { root, home } = demoProject({
+			".factory/config.yaml": "workflow: [web\n",
+		});
+		writeTree(home, { "workflows/web/process.yaml": DRAW });
+		createTask(home, {
+			project: "demo",
+			project_root: root,
+			branch: "feat/old",
+			request: "x",
+			workflow: "web",
+			progress: { step: "draw", status: "done", failed_reviews: 0 },
+			task_dir: join(home, "worktrees/demo/feat/old"),
+			worktrees: [],
+			last_report: null,
+		});
+		const out = uninstall({ cwd: home, home }, "web");
+		expect(out).toContain("## Warnings");
+		expect(out).toContain(join(root, ".factory/config.yaml"));
+	});
+
+	test("refused for the default of the project it runs in, even without a task", () => {
+		const { root, home } = demoProject({
+			".factory/config.yaml": "workflow: web\n",
+		});
+		writeTree(home, { "workflows/web/process.yaml": DRAW });
+		const file = join(root, ".factory/config.yaml");
+		expect(() => uninstall({ cwd: root, home }, "web")).toThrow(
+			`web is the default of demo (${file}): change the default of demo in ${file} first`,
+		);
+		expect(existsSync(join(home, "workflows/web"))).toBe(true);
+	});
+
+	test("a refusal says why, with the same message as the dashboard", () => {
+		const { root, home } = demoProject();
+		writeTree(home, {
+			"config.yaml": "workflow: web\n",
+			"workflows/web/process.yaml": DRAW,
+		});
+		expect(() => uninstall({ cwd: root, home }, "web")).toThrow(
+			`web is the machine default (${join(home, "config.yaml")}): clear or change the machine default first`,
+		);
+	});
 });

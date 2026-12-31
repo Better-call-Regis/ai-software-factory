@@ -1,28 +1,37 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join, relative } from "node:path";
-import { type Config, setWorkflowInConfig } from "../config";
+import type { Config } from "../config";
+import { chooseDefaults } from "../defaults";
 import {
 	type Ask,
 	type FoundWorkflow,
 	findWorkflow,
 	updateChoice,
 } from "../find-workflow";
+import { machineConfigFile } from "../machine-config";
 import { render } from "../output";
 import { type Ctx, loadProcess, requireConfig } from "../task";
+import { uninstallWorkflow } from "../uninstall-workflow";
 import { validateWorkflow } from "../validate-workflow";
-import { defaultDir, resolveWorkflow } from "../workflow";
+import { defaultDir, resolveWorkflow, WorkflowError } from "../workflow";
 import { agentsUsed } from "./run";
 
 /**
  * Finds a workflow (see findWorkflow), checks it and says how to run it. The project's
- * workflow changes only with `makeDefault`.
+ * workflow changes only with `makeDefault`, the machine's only with `makeGlobal`.
  */
 export function workflow(
 	ctx: Ctx,
 	value: string,
-	options: { makeDefault?: boolean; ask?: Ask; update?: boolean } = {},
+	options: {
+		makeDefault?: boolean;
+		makeGlobal?: boolean;
+		ask?: Ask;
+		update?: boolean;
+	} = {},
 ): string {
 	const makeDefault = options.makeDefault ?? false;
+	const makeGlobal = options.makeGlobal ?? false;
 	const config = requireConfig(ctx.cwd);
 	const found = findWorkflow(ctx, config.root, value, {
 		ask: options.ask,
@@ -32,22 +41,59 @@ export function workflow(
 	if (origin === "local") validateWorkflow(dir, config.root, ctx.home);
 
 	const configRel = relative(config.root, config.file);
-	if (makeDefault) setWorkflowInConfig(config.file, ref);
+	const machineFile = machineConfigFile(ctx.home);
+	// Checked once, then each file written; one that fails does not stop the other.
+	const results =
+		makeDefault || makeGlobal
+			? chooseDefaults(
+					ctx,
+					{
+						value: ref,
+						machine: makeGlobal,
+						roots: makeDefault ? [config.root] : [],
+						from: config.root,
+					},
+					{ update: "no" },
+				)
+			: [];
+	const failed = results.filter((r) => !r.written);
+	if (failed.length > 0) {
+		const written = results
+			.filter((r) => r.written)
+			.map((r) => `${r.file} was written: \`workflow: ${r.ref}\`.`);
+		throw new WorkflowError(
+			[
+				...failed.map((r) => r.error ?? `${r.file}: not written`),
+				...written,
+			].join("\n"),
+		);
+	}
+	const machineRef = results.find((r) => r.scope === "machine")?.ref ?? null;
+	const projectRef = results.find((r) => r.scope === "project")?.ref ?? null;
 	const files = listFiles(dir).map((f) =>
 		existsSync(join(defaultDir(), f)) && dir !== defaultDir()
 			? `- ${f} (replaces the default workflow's)`
 			: `- ${f}`,
 	);
-	const selection = makeDefault
-		? `Selected in ${configRel}: \`workflow: ${ref}\`.`
-		: `The project's workflow is unchanged. To make this one the project's workflow: \`factory workflow ${ref} --default\`.`;
+	const selection = [
+		makeDefault
+			? `Selected in ${configRel}: \`workflow: ${projectRef}\`.`
+			: `The project's workflow is unchanged. To make this one the project's workflow: \`factory workflow ${ref} --default\`.`,
+		...(makeGlobal
+			? [
+					`Selected for this machine in ${machineFile}: \`workflow: ${machineRef}\`. Projects without a workflow of their own use it.`,
+				]
+			: []),
+	].join("\n\n");
 	return render(
 		{
 			workflow: basename(dir),
 			origin,
 			source,
 			default: makeDefault,
+			global: makeGlobal,
 			config: configRel,
+			machine_config: machineFile,
 		},
 		[
 			`# Workflow ${basename(dir)} ready`,
@@ -89,4 +135,21 @@ function listFiles(dir: string, prefix = ""): string[] {
 				? listFiles(dir, rel)
 				: [rel];
 		});
+}
+
+/** Output of `factory workflow <name> --uninstall`. */
+export function uninstall(ctx: Ctx, name: string): string {
+	const { dir, warnings } = uninstallWorkflow(ctx.home, name, { cwd: ctx.cwd });
+	const folder = basename(dir);
+	const body = [
+		`# Workflow ${folder} uninstalled`,
+		`Deleted ${dir} and everything in it, its skills included.`,
+		...(warnings.length > 0
+			? [`## Warnings\n\n${warnings.map((w) => `- ${w}`).join("\n")}`]
+			: []),
+	];
+	return render(
+		{ type: "workflow", uninstalled: folder, folder: dir },
+		body.join("\n\n"),
+	);
 }

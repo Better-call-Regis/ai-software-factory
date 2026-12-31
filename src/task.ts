@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { type Config, loadConfig } from "./config";
+import { resolveEffective } from "./defaults";
 import { type Process, parseProcess } from "./process";
 import { listTasks, readTask, type Task } from "./state";
 import { resolveWorkflow, type Workflow } from "./workflow";
@@ -105,10 +106,8 @@ function assertWorktrees(task: Task): void {
 
 export function load(task: Task, home: string): Loaded {
 	const config = requireConfig(task.project_root);
-	const workflow = resolveWorkflow(
-		task.workflow_ref ?? config.workflow,
-		config.root,
-		home,
-	);
+	const workflow = task.workflow_ref
+		? resolveWorkflow(task.workflow_ref, config.root, home)
+		: resolveEffective(config, home);
 	return { home, task, config, workflow, process: loadProcess(workflow) };
 }

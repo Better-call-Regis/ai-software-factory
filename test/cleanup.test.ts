@@ -593,8 +593,9 @@ describe("ghPrState", () => {
 	// Spec: Edge cases (slow gh: a call that runs out of time counts as not checked);
 	// plan, Risks: no more gh calls after the first timeout.
 	test("a call that runs out of time gives null, and gh is not asked again", () => {
+		// The budget leaves time for the shell to start and log the call under load.
 		const gh = fakeGh("sleep 5\necho MERGED");
-		const state = ghPrState(gh.env, 200);
+		const state = ghPrState(gh.env, 1500);
 		expect(state("https://github.com/o/r/pull/1")).toBeNull();
 		expect(state("https://github.com/o/r/pull/2")).toBeNull();
 		expect(gh.calls()).toHaveLength(1);

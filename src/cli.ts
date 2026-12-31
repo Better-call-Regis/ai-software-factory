@@ -20,7 +20,7 @@ import { status } from "./commands/status";
 import { step } from "./commands/step";
 import { realUpdateDeps, update } from "./commands/update";
 import { wait } from "./commands/wait";
-import { workflow } from "./commands/workflow";
+import { uninstall, workflow } from "./commands/workflow";
 import { loadConfig } from "./config";
 import { installedApp } from "./desktop-app";
 import type { Ask } from "./find-workflow";
@@ -43,9 +43,10 @@ const USAGE = `Usage:
                                                  creates a task and its worktrees
   factory workflow <name|folder|git URL> "<request>" --branch <name> --title "<title>"
                                                  the same with another workflow, downloaded from the marketplace when it is not on this machine
-  factory workflow <name|folder|git URL> [--default]
-                                                 finds and checks a workflow without starting a task (--default: makes it the project's workflow)
+  factory workflow <name|folder|git URL> [--default] [--global]
+                                                 finds and checks a workflow without starting a task (--default: makes it the project's workflow, --global: the machine's, in <FACTORY_HOME>/config.yaml; run inside a project)
              [--update|--no-update]              a downloaded workflow with a newer version: updates it, or keeps the installed one (asked when missing)
+  factory workflow <name> --uninstall             deletes an installed workflow, unless a default or an open task uses it
   factory step [--branch <name>]                 returns the step to do now
   factory done [--branch <name>] [--pr <url>…]   closes the step, runs scripts and reviews
   factory wait [--branch <name>]                 waits for the developer's answer (in factory ui), then returns the next step
@@ -102,6 +103,8 @@ function args(argv: string[]) {
 			"no-open": { type: "boolean" },
 			"exit-on-stdin-close": { type: "boolean" },
 			default: { type: "boolean" },
+			global: { type: "boolean" },
+			uninstall: { type: "boolean" },
 			update: { type: "boolean" },
 			"no-update": { type: "boolean" },
 		},
@@ -250,7 +253,9 @@ export async function main(argv: string[]): Promise<number | null> {
 			);
 		if (command === "--init")
 			return runInit(ctx, args(rest).values.project ?? false);
-		if (NEED_CONFIG.includes(command) && needsInit(ctx)) {
+		// Uninstalling a workflow needs no project.
+		const uninstalling = command === "workflow" && rest.includes("--uninstall");
+		if (NEED_CONFIG.includes(command) && !uninstalling && needsInit(ctx)) {
 			return runInit(ctx, false, "no factory config found");
 		}
 		switch (command) {
@@ -263,6 +268,22 @@ export async function main(argv: string[]): Promise<number | null> {
 				const { values, positionals } = args(rest);
 				const [value, ...request] = positionals;
 				if (!value) throw new Error(`give the workflow: ${WORKFLOW_USAGE}`);
+				if (values.uninstall) {
+					const clash = [
+						values.default && "--default",
+						values.global && "--global",
+						(values.update || values["no-update"]) &&
+							(values.update ? "--update" : "--no-update"),
+						request.length > 0 && "a request",
+						values.branch && "--branch",
+						values.title && "--title",
+					].find(Boolean);
+					if (clash)
+						throw new Error(
+							`--uninstall does not go with ${clash}: run factory workflow <name> --uninstall alone`,
+						);
+					return print(uninstall(ctx, value));
+				}
 				if (values.update && values["no-update"])
 					throw new Error("--update and --no-update do not go together");
 				const update = values["no-update"] ? false : values.update;
@@ -270,14 +291,16 @@ export async function main(argv: string[]): Promise<number | null> {
 					return print(
 						workflow(ctx, value, {
 							makeDefault: values.default ?? false,
+							makeGlobal: values.global ?? false,
 							ask,
 							update,
 						}),
 					);
-				if (values.default)
-					throw new Error(
-						`--default does not go with a request: run ${WORKFLOW_USAGE} --default first`,
-					);
+				for (const flag of ["default", "global"] as const)
+					if (values[flag])
+						throw new Error(
+							`--${flag} does not go with a request: run ${WORKFLOW_USAGE} --${flag} first`,
+						);
 				return print(
 					start(ctx, request.join(" "), values.branch, values.title, value, {
 						ask,

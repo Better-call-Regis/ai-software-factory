@@ -284,13 +284,41 @@ export function repoBaseBranch(config: Config, repo: string): string {
 
 /**
  * Sets the workflow in the config file and leaves the rest of the file untouched.
+ * An invalid config is refused, naming the file, and left unchanged.
  */
 export function setWorkflowInConfig(file: string, value: string): void {
-	const text = readFileSync(file, "utf8");
+	const text = readChecked(file);
 	const line = `workflow: ${value}`;
 	const current = /^workflow:.*$/m;
 	const next = current.test(text)
 		? text.replace(current, line)
 		: `${line}\n${text}`;
-	writeFileSync(file, next);
+	writeChecked(file, next);
+}
+
+/** Removes the workflow line from the config file and leaves the rest of the file untouched. */
+export function clearWorkflowInConfig(file: string): void {
+	const text = readChecked(file);
+	const next = text.replace(/^workflow:.*(\r?\n|$)/m, "");
+	if (next !== text) writeChecked(file, next);
+}
+
+/** The config file's text, once checked: an invalid config is not rewritten. */
+function readChecked(file: string): string {
+	let text: string;
+	try {
+		text = readFileSync(file, "utf8");
+	} catch (e) {
+		throw new ConfigError(`${file}: cannot read (${(e as Error).message})`);
+	}
+	parseConfig(dirname(file), file, text);
+	return text;
+}
+
+function writeChecked(file: string, text: string): void {
+	try {
+		writeFileSync(file, text);
+	} catch (e) {
+		throw new ConfigError(`${file}: cannot write (${(e as Error).message})`);
+	}
 }

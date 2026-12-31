@@ -31,7 +31,7 @@ The CLI looks for the workflow on this machine, then on the marketplace, and dow
 - If it answers that the workflow `has an update`, nothing was started. Ask the developer whether to update it, showing the link it gives so they can see the changes, then run the same command with `--update`, or with `--no-update` to keep the installed version. Never choose for them.
 - If it lists several workflows of the same name, ask the developer which one, then run the same command with its URL. Never pick one yourself, and never look for a URL elsewhere.
 
-`/factory workflow <name>` without a request: run `factory workflow <name>`. It finds and checks the workflow without starting a task; show the developer what it needs. Add `--default` only when they want it for the whole project.
+`/factory workflow <name>` without a request: run `factory workflow <name>`. It finds and checks the workflow without starting a task; show the developer what it needs. Add `--default` only when they want it for the whole project, `--global` only when they want it for every project of their machine that has no workflow of its own; `factory workflow <name> --uninstall` deletes an installed workflow.
 
 ## The loop
 

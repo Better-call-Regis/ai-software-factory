@@ -1,5 +1,5 @@
 import { processGraph } from "../../src/graph";
-import { TOPIC, workflowTitle } from "../../src/marketplace";
+import { marketplaceItem, TOPIC } from "../../src/marketplace";
 import { type Process, parseProcess } from "../../src/process";
 
 /** One workflow of the marketplace. Every text comes from its repo: escape it. */
@@ -121,20 +121,25 @@ export async function findWorkflows(
 		if (found.length < 100) break;
 	}
 
+	// Titles as marketplaceItem gives them: from full_name when an item has no name.
 	const titles = items
-		.filter((i) => !i.archived)
-		.map((i) => workflowTitle(i.name).toLowerCase());
+		.map((i) => marketplaceItem(i)?.title.toLowerCase())
+		.filter((t): t is string => t !== undefined);
 	// The name is enough unless another repo, or the built-in workflow, has it too.
-	const unique = (item: SearchItem) => {
-		const title = workflowTitle(item.name).toLowerCase();
-		return title !== "default" && titles.filter((t) => t === title).length < 2;
+	const unique = (title: string) => {
+		const lower = title.toLowerCase();
+		return lower !== "default" && titles.filter((t) => t === lower).length < 2;
 	};
 	const entries: WorkflowEntry[] = [];
 	const skipped: { repo: string; reason: string }[] = [];
 	for (const item of items) {
 		const repo = item.full_name;
-		if (item.archived) {
-			skipped.push({ repo, reason: "archived" });
+		const mapped = marketplaceItem(item);
+		if (!mapped) {
+			skipped.push({
+				repo,
+				reason: item.archived ? "archived" : "no repo name",
+			});
 			continue;
 		}
 		const base = `${API}/repos/${repo}`;
@@ -163,15 +168,15 @@ export async function findWorkflows(
 		);
 		entries.push(
 			entryFrom(process, {
-				title: workflowTitle(item.name),
+				title: mapped.title,
 				repo,
-				url: item.html_url,
-				description: item.description ?? "",
-				stars: item.stargazers_count,
-				updated: item.pushed_at,
+				url: mapped.url,
+				description: mapped.description,
+				stars: mapped.stars,
+				updated: mapped.updated,
 				files,
 				readme: excerpt || item.description || "",
-				command: `factory workflow ${unique(item) ? workflowTitle(item.name) : item.clone_url}`,
+				command: `factory workflow ${unique(mapped.title) ? mapped.title : mapped.clone_url}`,
 			}),
 		);
 	}

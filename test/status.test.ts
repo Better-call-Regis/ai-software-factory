@@ -4,6 +4,7 @@ import { status } from "../src/commands/status";
 import { loadConfig } from "../src/config";
 import { readTask, updateTask } from "../src/state";
 import { j3 } from "./fixture-j3";
+import { demoProject, writeTree } from "./helpers";
 
 test("factory status says when a subagent waits for the developer's answer", () => {
 	const { ctx, task } = j3();
@@ -36,4 +37,17 @@ test("factory status still lists an open task whose worktrees were removed", () 
 	const out = status(loadConfig(ctx.cwd), ctx.home);
 	expect(out).toContain("tasks: 1\n");
 	expect(out).toContain("| feat/x |");
+});
+
+// Spec: AC-16 (factory status resolves the machine default for a project without workflow:).
+test("factory status shows the machine default of a project without workflow:", () => {
+	const { root, home } = demoProject();
+	writeTree(home, {
+		"config.yaml": "workflow: web\n",
+		"workflows/factory-workflow-web/process.yaml":
+			"steps:\n  - id: draw\n    agent: spec\n",
+	});
+	expect(status(loadConfig(root), home)).toContain(
+		"workflow: factory-workflow-web\n",
+	);
 });

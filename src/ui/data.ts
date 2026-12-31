@@ -21,9 +21,10 @@ import {
 	readTask,
 	type Task,
 } from "../state";
-import { type Loaded, load } from "../task";
+import { type Loaded, load, requireConfig } from "../task";
 import { taskTitle } from "../title";
 import { compareVersions } from "../update";
+import { WorkflowError } from "../workflow";
 import type { AgentApp } from "./apps";
 
 /** What a task waits for: the developer at a human step, an agent, or the developer after too many failed reviews. */
@@ -76,6 +77,15 @@ export interface UiState {
 	finished: number;
 	/** Coding agents the page can open on a new session. */
 	apps: AgentApp[];
+	/** Open tasks that cannot be shown, each with its project, branch and why. */
+	problems?: Problem[];
+}
+
+/** An open task that cannot be shown. */
+export interface Problem {
+	project: string;
+	branch: string;
+	error: string;
 }
 
 export interface Document {
@@ -246,10 +256,12 @@ export function uiState(
 	},
 ): UiState {
 	const all = listTasks(home);
+	const problems: Problem[] = [];
 	const tasks = summaries(
 		all.filter((t) => t.progress.status !== "done"),
 		home,
 		info.claudeDir,
+		problems,
 	);
 	const done = pastTasks(home, { all, claudeDir: info.claudeDir });
 	const projects = [...new Set(all.map((t) => t.project))].sort();
@@ -260,6 +272,50 @@ export function uiState(
 		recent: done.slice(0, 5),
 		finished: done.length,
 		apps: info.apps ?? [],
+		problems,
+	};
+}
+
+/**
+ * Loads a task to show it. A done task whose workflow is gone (uninstalled), or no
+ * longer the one it ran (a default changed by hand before it was pinned), still shows:
+ * its steps are those of its history, in the order they first ran.
+ */
+function loadForUi(task: Task, home: string): Loaded {
+	let loaded: Loaded;
+	try {
+		loaded = load(task, home);
+	} catch (e) {
+		if (task.progress.status !== "done" || !(e instanceof WorkflowError))
+			throw e;
+		return fromHistory(task, home);
+	}
+	if (
+		task.progress.status === "done" &&
+		!loaded.process.steps.some((s) => s.id === task.progress.step)
+	)
+		return fromHistory(task, home);
+	return loaded;
+}
+
+function fromHistory(task: Task, home: string): Loaded {
+	const config = requireConfig(task.project_root);
+	const ids = [
+		...new Set([...task.history.map((h) => h.step), task.progress.step]),
+	];
+	return {
+		home,
+		task,
+		config,
+		workflow: {
+			name: task.workflow,
+			dir: "",
+			process: "",
+			reviews: "",
+			agents: {},
+		},
+		// The step types are not recorded: shown as plain steps.
+		process: { steps: ids.map((id) => ({ id, type: "agent", target: "" })) },
 	};
 }
 
@@ -267,13 +323,19 @@ function summaries(
 	tasks: Task[],
 	home: string,
 	claudeDir?: string,
+	problems?: Problem[],
 ): TaskSummary[] {
 	const out: TaskSummary[] = [];
 	for (const task of tasks) {
 		try {
-			out.push(summary(load(task, home), claudeDir));
-		} catch {
-			// a task whose project or workflow can no longer be read is left out
+			out.push(summary(loadForUi(task, home), claudeDir));
+		} catch (e) {
+			// a task whose project or workflow can no longer be read is left out, and named
+			problems?.push({
+				project: task.project,
+				branch: task.branch,
+				error: (e as Error).message,
+			});
 		}
 	}
 	return out;
@@ -568,7 +630,7 @@ export function taskReport(
 ): Report | null {
 	const task = readTask(home, project, branch);
 	if (!task) return null;
-	const dir = reportsDir(home, load(task, home).config, task);
+	const dir = reportsDir(home, requireConfig(task.project_root), task);
 	// Only a name found in the folder: the request never makes a path.
 	if (!existsSync(dir) || !readdirSync(dir).includes(name)) return null;
 	if (!/^(\d+|review)-.*\.md$/.test(name)) return null;
@@ -586,7 +648,7 @@ export function taskDetail(
 ): TaskDetail | null {
 	const task = readTask(home, project, branch);
 	if (!task) return null;
-	const loaded = load(task, home);
+	const loaded = loadForUi(task, home);
 	const { process, config, workflow } = loaded;
 	const current = process.steps.find((s) => s.id === task.progress.step);
 	if (!current) return null;

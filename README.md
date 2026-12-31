@@ -84,6 +84,8 @@ To use a workflow for every task of the project:
 factory workflow web --default
 ```
 
+`--global` makes it the workflow of every project of your machine that has none of its own. The dashboard's **Workflows** button does the same in a click: it shows your project's workflow and your machine's, the installed workflows, and the marketplace, where you can discover and install new ones.
+
 > **Check before you run.** A workflow holds instructions and scripts that run on your machine, and anyone can publish one. Look at its repo before you use a workflow you do not know.
 
 ### Make your own

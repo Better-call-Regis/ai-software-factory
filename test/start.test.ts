@@ -4,7 +4,15 @@ import { join } from "node:path";
 import { start } from "../src/commands/start";
 import { readTask, saveTask, taskFile } from "../src/state";
 import { load } from "../src/task";
-import { demoProject, git, tmp, writeTree } from "./helpers";
+import {
+	demoProject,
+	git,
+	initRepo,
+	marketplace,
+	restoreEnv,
+	tmp,
+	writeTree,
+} from "./helpers";
 
 describe("factory start", () => {
 	test("creates the task and its worktree on the branch, and returns the first step", () => {
@@ -127,7 +135,8 @@ describe("factory start", () => {
 			start({ cwd: root, home }, "request", "feat/a");
 			const task = readTask(home, "demo", "feat/a");
 			expect(task?.workflow).toBe("team");
-			expect(task?.workflow_ref).toBeUndefined();
+			// Spec AC-14: the project's workflow is recorded too, so a later default change does not move the task.
+			expect(task?.workflow_ref).toBe("team");
 			expect(task?.progress.step).toBe("draft");
 		});
 
@@ -239,5 +248,116 @@ describe("factory start", () => {
 			expect(after).not.toContain("Worktrees to clean up");
 			expect(readTask(home, "demo", "feat/b")).not.toBeNull();
 		});
+	});
+});
+
+const MACHINE_STEPS = "steps:\n  - id: draw\n    agent: spec\n";
+
+// Spec: AC-16 (a project without workflow: uses the machine default, else default).
+describe("factory start with a machine default", () => {
+	test("a project without workflow: uses the machine default", () => {
+		const { root, home } = demoProject();
+		writeTree(home, {
+			"config.yaml": "workflow: web\n",
+			"workflows/factory-workflow-web/process.yaml": MACHINE_STEPS,
+		});
+		start({ cwd: root, home }, "request", "feat/a");
+		expect(readTask(home, "demo", "feat/a")).toMatchObject({
+			workflow: "factory-workflow-web",
+			progress: { step: "draw" },
+		});
+	});
+
+	test("loading a task without workflow_ref follows the machine default", () => {
+		const { root, home } = demoProject();
+		start({ cwd: root, home }, "request", "feat/a");
+		const task = readTask(home, "demo", "feat/a");
+		if (!task) throw new Error("missing task");
+		// As a task started before workflow_ref was always recorded.
+		const { workflow_ref: _, ...old } = task;
+		saveTask(home, old);
+		writeTree(home, {
+			"config.yaml": "workflow: web\n",
+			"workflows/factory-workflow-web/process.yaml": MACHINE_STEPS,
+		});
+		expect(load(old, home).workflow.dir).toBe(
+			join(home, "workflows/factory-workflow-web"),
+		);
+	});
+
+	// Spec: AC-16, edge case "the machine default names a workflow that was deleted by hand".
+	test("a machine default no longer on the machine fails, naming <FACTORY_HOME>/config.yaml", () => {
+		const { root, home } = demoProject();
+		writeTree(home, { "config.yaml": "workflow: ghost\n" });
+		expect(() => start({ cwd: root, home }, "request", "feat/a")).toThrow(
+			/workflow not found: ghost/,
+		);
+		expect(() => start({ cwd: root, home }, "request", "feat/b")).toThrow(
+			join(home, "config.yaml"),
+		);
+		expect(readTask(home, "demo", "feat/a")).toBeNull();
+	});
+
+	// Spec: AC-16: the marketplace is never searched for a machine default.
+	test("a machine default no longer on the machine is not downloaded from the marketplace", () => {
+		const { root, home } = demoProject();
+		writeTree(home, { "config.yaml": "workflow: ghost\n" });
+		const url = `file://${initRepo(join(tmp(), "factory-workflow-ghost"), {
+			"process.yaml": "steps:\n  - id: draw\n    agent: spec\n",
+		})}`;
+		const before = process.env.FACTORY_MARKETPLACE_URL;
+		process.env.FACTORY_MARKETPLACE_URL = marketplace({
+			"someone/factory-workflow-ghost": url,
+		});
+		try {
+			expect(() => start({ cwd: root, home }, "request", "feat/a")).toThrow(
+				`${join(home, "config.yaml")}: machine default: workflow not found: ghost`,
+			);
+		} finally {
+			restoreEnv("FACTORY_MARKETPLACE_URL", before);
+		}
+		expect(existsSync(join(home, "workflows/factory-workflow-ghost"))).toBe(
+			false,
+		);
+		expect(readTask(home, "demo", "feat/a")).toBeNull();
+	});
+
+	// Spec: edge case "<FACTORY_HOME>/config.yaml invalid".
+	test("an invalid machine config fails, naming it", () => {
+		const { root, home } = demoProject();
+		writeTree(home, { "config.yaml": "workflow: [web\n" });
+		expect(() => start({ cwd: root, home }, "request", "feat/a")).toThrow(
+			`${join(home, "config.yaml")}: invalid YAML`,
+		);
+	});
+});
+
+// Spec: AC-14 (factory start always records the task's workflow_ref).
+describe("factory start records the workflow of the task", () => {
+	test("from the project default", () => {
+		const { root, home } = demoProject({
+			".factory/config.yaml": "workflow: web\n",
+		});
+		writeTree(home, {
+			"workflows/factory-workflow-web/process.yaml": MACHINE_STEPS,
+		});
+		start({ cwd: root, home }, "request", "feat/a");
+		expect(readTask(home, "demo", "feat/a")?.workflow_ref).toBe("web");
+	});
+
+	test("from the machine default", () => {
+		const { root, home } = demoProject();
+		writeTree(home, {
+			"config.yaml": "workflow: web\n",
+			"workflows/factory-workflow-web/process.yaml": MACHINE_STEPS,
+		});
+		start({ cwd: root, home }, "request", "feat/a");
+		expect(readTask(home, "demo", "feat/a")?.workflow_ref).toBe("web");
+	});
+
+	test("the built-in one is recorded as default", () => {
+		const { root, home } = demoProject();
+		start({ cwd: root, home }, "request", "feat/a");
+		expect(readTask(home, "demo", "feat/a")?.workflow_ref).toBe("default");
 	});
 });

@@ -519,9 +519,82 @@ describe("home and history views", () => {
 		expect(html).toContain('/factory "your request"');
 		expect(html).toContain('data-branch="feat/x"');
 		expect(html.match(/class="seg[ "]/g)).toHaveLength(6);
-		expect(html).toContain("step 2 of 6");
+		expect(html).not.toContain("step 2 of 6");
 		expect(html).toContain("Old &lt;one&gt;");
 		expect(html).toContain("See all 8 finished tasks");
+	});
+
+	test("a session's card shows its step in a box, then its title over its progress", () => {
+		const { home, moveTo } = j3();
+		moveTo("spec-validation");
+		const state = uiState(home, { version: "1", latest: null, skills: [] });
+		const task = state.tasks[0];
+		if (!task) throw new Error("missing task");
+		const card = (extra: Partial<typeof task>) =>
+			homeView({ ...state, tasks: [{ ...task, ...extra }] }, "").match(
+				/<div class="card">[\s\S]*?<\/button>/,
+			)?.[0] ?? "";
+		const html = card({ title: "PDF <export>" });
+		const order = ['class="at"', "PDF &lt;export&gt;", 'class="segs"'].map(
+			(x) => html.indexOf(x),
+		);
+		expect(order).not.toContain(-1);
+		expect(order).toEqual([...order].sort((a, b) => a - b));
+		expect(html).toContain("<b>spec-validation</b>");
+		// The project and the branch are read on hover, not in the card.
+		const text = html.replace(/<[^>]*>/g, " ");
+		expect(text).not.toContain("feat/x");
+		expect(text).not.toContain("demo");
+		expect(html).toContain('title="demo / feat/x"');
+		// The box says what is expected of the developer, and nothing while the factory works.
+		expect(card({ waiting: "human" })).toContain("<span>your turn</span>");
+		expect(card({ waiting: "blocked" })).toContain(
+			"<span>continue or stop</span>",
+		);
+		expect(card({ waiting: "question" })).toContain(
+			"<span>answer a question</span>",
+		);
+		expect(card({ waiting: "claude" })).toContain(
+			"<span>answer in Claude Code</span>",
+		);
+		expect(card({ waiting: "agent" })).not.toContain("your turn");
+	});
+
+	// Review fix: tasks that cannot be read are named on the home, not dropped silently.
+	test("the home lists the open tasks that cannot be shown, with their error", () => {
+		const { home } = j3();
+		const state = uiState(home, { version: "1", latest: null, skills: [] });
+		const html = homeView(
+			{
+				...state,
+				problems: [
+					{
+						project: "demo",
+						branch: "feat/y",
+						error: "workflow not found: <ghost>",
+					},
+				],
+			},
+			"",
+		);
+		expect(html).toContain("demo feat/y: workflow not found: &lt;ghost&gt;");
+		expect(homeView(state, "")).not.toContain('class="alert error"');
+	});
+
+	// Review round 3: the alert can be dismissed by removing the session it names.
+	test("an open task that cannot be shown can be removed from its alert", () => {
+		const { home } = j3();
+		const state = uiState(home, { version: "1", latest: null, skills: [] });
+		const html = homeView(
+			{
+				...state,
+				problems: [{ project: "demo", branch: "feat/y", error: "gone" }],
+			},
+			"",
+		);
+		expect(html).toMatch(
+			/class="alert error"[\s\S]*<button[^>]*data-remove="demo\/feat\/y"[^>]*>Remove this session<\/button>/,
+		);
 	});
 
 	test("a button per installed app starts a session in the last project used", () => {
