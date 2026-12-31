@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why an AI software factory · factory</title>
+<meta name="description" content="Better work from the same agent, safer changes, and quality code that costs you no extra time.">
+<link rel="stylesheet" href="../../site.css">
+<link rel="stylesheet" href="../../github-link.css">
+<script src="../../mockup-state.js"></script>
+<script src="../../site.js" defer></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Why an AI software factory","description":"Better work from the same agent, safer changes, and quality code that costs you no extra time.","datePublished":"2026-12-18","author":{"@type":"Organization","name":"Bettercallregis"},"publisher":{"@type":"Organization","name":"Bettercallregis"}}</script>
+</head>
+<body>
+<header class="masthead">
+<nav class="nav">
+<a href="../../index.html" class="logo m"><span class="accent">&gt;</span><span class="roll" aria-hidden="true"><span class="roll-in"><span>AI</span><span>Open</span><span>Agnostic</span><span>Augmented</span><span>Local</span><span>AI</span></span></span><span class="sr">AI</span><span>Software factory</span><span class="cur caret"></span></a>
+<div class="links"><a href="../../marketplace/index.html">Workflow marketplace</a><a href="../../docs/index.html">Docs</a><a href="../../blog/index.html" aria-current="page">Blog</a><a href="https://github.com/Better-call-Regis/ai-software-factory" class="gh"><svg class="gh-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a></div>
+<a href="../../index.html#install" class="btn-install"><span class="long">Install the best open-source software factory</span><span class="short">Install</span></a>
+</nav>
+</header>
+<div class="top">
+<section class="hero wrap slim"><div class="hero-text"><p class="m back"><a href="../index.html">← Blog</a></p><h1 class="m">Why an AI software factory</h1>
+<p class="lead"><time datetime="2026-12-18">2026-12-18</time></p></div></section>
+</div>
+<main>
+<div class="wrap narrow"><article class="prose"><blockquote>
+<p><strong>In short.</strong> factory is an open-source AI software factory: a CLI and a Claude Code skill that take a feature request from spec to pull request on your own machine.</p>
+<ul>
+<li><strong>Better work:</strong> the agent writes a spec and a plan you approve, then the failing tests, then the code, and must pass your checks and a code review.</li>
+<li><strong>Safer changes:</strong> each task runs in its own git worktree, your repos are never touched, and every change ends in a pull request you test and merge.</li>
+<li><strong>No time lost:</strong> checks and reviews run on their own, round after round; you only approve the spec, the plan and the result.</li>
+</ul>
+</blockquote>
+<p>A coding agent alone writes code fast. Getting code you can merge is another matter: you check what it understood, you ask for the tests it skipped, you rerun the linter, you ask for a review, you send it back, and you do it again on the next feature. The agent is fast, but you do the process by hand.</p>
+<p>factory runs that process for you. You type <code>/factory &quot;add a PDF export&quot;</code> in Claude Code, and the same steps run every time: spec, plan, failing tests, code, your checks, reviews, a test plan for you, pull requests.</p>
+<h2 id="better-work-from-the-same-agent">Better work from the same agent</h2>
+<p>The agent does better work when it follows a process than when it gets one prompt.</p>
+<ul>
+<li><strong>It knows what to build.</strong> The spec and the plan come first, and you approve them before any code. A wrong idea costs you a paragraph to fix, not a branch to throw away.</li>
+<li><strong>The tests come before the code.</strong> One agent writes the failing tests from the plan, then another writes the code until they pass. The tests check what you asked for, not what the code happens to do.</li>
+<li><strong>Nothing passes on a promise.</strong> Your control script runs your lint and unit tests after each build. The full test suite and a code review run after that. When one fails, the agent goes back to the code with the report.</li>
+<li><strong>Several features at once.</strong> Each task gets its own branch and its own git worktree in each repo, and with a setup script its own database. Tasks run side by side without stepping on each other.</li>
+</ul>
+<h2 id="safer-changes">Safer changes</h2>
+<ul>
+<li><strong>Your repos are never touched.</strong> All the work happens in the task's worktrees. What reaches your code is a pull request you review and merge yourself.</li>
+<li><strong>Everything stays on your machine.</strong> The CLI, the state and the worktrees are local. The dashboard listens on <code>127.0.0.1</code> and nowhere else.</li>
+<li><strong>Reviews run on every change, not when someone thinks of it.</strong> Add a security review to the workflow's <code>reviews.yaml</code>, and no change reaches a pull request without it:</li>
+</ul>
+<pre><code class="language-yaml">reviews:
+  - id: security
+    agent: claude-code
+    command: /security-review
+</code></pre>
+<ul>
+<li><strong>You test before anyone merges.</strong> Before the pull requests, the agent writes a test plan and starts the task's stack. You try the feature, then approve it or send it back.</li>
+</ul>
+<h2 id="quality-without-the-time">Quality without the time</h2>
+<p>The checks and reviews that make code good are the ones nobody has time to run by hand on every change. In factory they run on their own: a failing test, a failed check or a review comment sends the agent back to work, round after round, without you. The code review is strict on the first round and less picky on the next ones, so the loop ends.</p>
+<p>You come in at three moments: approve the spec, approve the plan, test the result. The rest of the time a panel on the dashboard tells you when a task waits for you. If a task fails its reviews too many times in a row (15 by default), the agent stops and asks you whether to continue.</p>
+<p>So quality is no longer a trade-off with speed. The process is the same on a Friday evening as on a Monday morning, and it is yours: change the steps, the agents and the reviews in a workflow, or take one from the <a href="../../marketplace/index.html">workflow marketplace</a>.</p>
+<p>To try it, <a href="../../index.html#install">install factory</a> and type <code>/factory init</code> in Claude Code.</p>
+</article></div>
+</main>
+<footer class="footer"><div class="wrap">
+<span class="m logo-foot"><span>&gt;</span> AI Software factory</span>
+<span><a href="https://github.com/Better-call-Regis/ai-software-factory">GitHub</a> · Apache-2.0 · by Bettercallregis</span>
+</div></footer>
+</body>
+</html>

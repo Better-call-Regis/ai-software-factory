@@ -1,0 +1,148 @@
+/* Pages around the mockup (index, states): the site's light style */
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+	background: #f2f8f5;
+	font-family: Nunito, system-ui, sans-serif;
+	color: #1f4237;
+	font-size: 16px;
+	line-height: 1.6;
+}
+a {
+	color: #13744d;
+}
+a:hover {
+	color: #0b4a33;
+}
+:focus-visible {
+	outline: 3px solid #13744d;
+	outline-offset: 2px;
+}
+.m,
+kbd {
+	font-family: "JetBrains Mono", ui-monospace, monospace;
+	font-size: 0.9em;
+}
+kbd {
+	padding: 1px 6px;
+	border: 1px solid #b9d6c9;
+	border-radius: 4px;
+	background: #fff;
+}
+.doc {
+	max-width: 1200px;
+	margin: 0 auto;
+	padding: 32px 32px 72px;
+}
+.doc h1 {
+	margin: 0 0 8px;
+	font-size: 34px;
+	line-height: 1.2;
+	color: #093026;
+}
+.doc h2 {
+	margin: 40px 0 8px;
+	font-size: 22px;
+	color: #093026;
+}
+.doc p,
+.doc li {
+	max-width: 760px;
+}
+.back {
+	margin: 0 0 16px;
+	font-size: 14px;
+}
+.screens {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: 16px;
+	padding: 0;
+	list-style: none;
+}
+.screens li {
+	padding: 18px 20px;
+	border: 1px solid #cfe5da;
+	border-radius: 14px;
+	background: #fff;
+}
+.screens a {
+	font-weight: 800;
+	font-size: 18px;
+}
+.screens p {
+	margin: 6px 0 0;
+	font-size: 15px;
+}
+.swatches {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	padding: 0;
+	list-style: none;
+}
+.swatches li {
+	padding: 10px 16px;
+	border-radius: 10px;
+	background: #061a15;
+	font-family: "JetBrains Mono", ui-monospace, monospace;
+	font-weight: 800;
+}
+.swatches small {
+	display: block;
+	font-weight: 400;
+	color: #d6f6e7;
+}
+/* The states page: each frame shows a page at its real width, shrunk */
+.frames {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
+	gap: 28px;
+	margin-top: 24px;
+}
+.frame {
+	margin: 0;
+}
+.frame.phone {
+	max-width: 300px;
+}
+.viewport {
+	position: relative;
+	width: 100%;
+	aspect-ratio: var(--w) / var(--h);
+	overflow: hidden;
+	border: 1px solid #b9d6c9;
+	border-radius: 12px;
+	background: #093026;
+}
+.viewport iframe {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: calc(var(--w) * 1px);
+	height: calc(var(--h) * 1px);
+	border: 0;
+	transform-origin: 0 0;
+	/* scaled by states.html to the frame's width */
+}
+.frame figcaption {
+	margin-top: 10px;
+	font-size: 15px;
+}
+.replay {
+	font: inherit;
+	font-size: 14px;
+	padding: 2px 10px;
+	border: 1px solid #13744d;
+	border-radius: 999px;
+	background: #fff;
+	color: #13744d;
+	cursor: pointer;
+}
+@media (max-width: 800px) {
+	.doc {
+		padding: 24px 20px 56px;
+	}
+}

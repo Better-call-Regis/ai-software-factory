@@ -6,8 +6,10 @@ import { blogPost, parsePost, readmeDocs, siteDocs } from "../site/lib/content";
 import type { WorkflowEntry } from "../site/lib/marketplace";
 import {
 	ASKS,
+	blogIndexPage,
 	blogPostPage,
 	coloredGraph,
+	docsPage,
 	escapeHtml,
 	homePage,
 	marketplacePage,
@@ -523,6 +525,105 @@ describe("menu", () => {
 	});
 });
 
+describe("menu: the GitHub link", () => {
+	const REPO_URL = "https://github.com/Better-call-Regis/ai-software-factory";
+	const root = join(import.meta.dir, "..");
+	/** The `.links` div of a page, up to its closing tag. */
+	const menu = (html: string) => {
+		const start = html.indexOf('<div class="links">');
+		return html.slice(start, html.indexOf("</div>", start) + "</div>".length);
+	};
+	/** The last `<a>…</a>` of the menu. */
+	const lastLink = (html: string) => {
+		const m = menu(html);
+		const start = m.lastIndexOf("<a ");
+		return m.slice(start, m.indexOf("</a>", start) + "</a>".length);
+	};
+	const openTag = (a: string) => a.slice(0, a.indexOf(">") + 1);
+	const post = parsePost(
+		"hello.md",
+		"---\ntitle: Hello\ndate: 2026-12-18\nsummary: First.\n---\n\nHi.\n",
+	);
+	const pages: [string, string, string | null][] = [
+		["home", homePage(), null],
+		[
+			"marketplace",
+			marketplacePage([entry()], new Date("2026-12-18T06:00:00Z")),
+			"marketplace/",
+		],
+		["docs", docsPage({ toc: [], html: "<p>x</p>" }), "docs/"],
+		["blog index", blogIndexPage([post]), "blog/"],
+		["blog post", blogPostPage(post, blogPost(post)), "blog/"],
+	];
+
+	test("comes after the blog, last in the menu, before the Install button", () => {
+		const m = menu(homePage());
+		expect(m).toContain(`href="${REPO_URL}"`);
+		expect(m.indexOf(`href="${REPO_URL}"`)).toBeGreaterThan(
+			m.indexOf('href="blog/"'),
+		);
+		expect(openTag(lastLink(homePage()))).toContain(`href="${REPO_URL}"`);
+		expect(m).not.toContain("btn-install");
+		const html = homePage();
+		expect(html.indexOf('class="btn-install"')).toBeGreaterThan(
+			html.indexOf(`href="${REPO_URL}" class="gh"`),
+		);
+	});
+
+	test("reads GitHub, with a decorative inline mark", () => {
+		const a = lastLink(homePage());
+		expect(a.replace(/<[^>]*>/g, "")).toBe("GitHub");
+		const svg = a.slice(a.indexOf("<svg"), a.indexOf(">", a.indexOf("<svg")));
+		expect(svg).toContain('aria-hidden="true"');
+		expect(svg).toContain('focusable="false"');
+		expect(a).toContain('fill="currentColor"');
+		expect(menu(homePage())).not.toContain("<img");
+	});
+
+	test("opens in the same tab and is never the current page", () => {
+		const tag = openTag(lastLink(homePage()));
+		expect(tag).not.toContain("target=");
+		expect(tag).not.toContain("aria-current");
+	});
+
+	for (const [name, html, current] of pages) {
+		test(`is on the ${name} page, the current section still marked`, () => {
+			const tag = openTag(lastLink(html));
+			expect(tag).toContain(`href="${REPO_URL}"`);
+			expect(tag).not.toContain("aria-current");
+			if (current) {
+				expect(menu(html)).toMatch(
+					new RegExp(`href="(\\.\\./)+${current}" aria-current="page"`),
+				);
+				expect(menu(html).match(/aria-current="page"/g)).toHaveLength(1);
+			}
+		});
+	}
+
+	test("writes the repo URL once in the source, and keeps the footer link", () => {
+		const src = readFileSync(join(root, "site/lib/pages.ts"), "utf8");
+		const repoUrls = src.match(
+			/https:\/\/github\.com\/Better-call-Regis\/ai-software-factory"/g,
+		);
+		expect(repoUrls).toHaveLength(1);
+		const html = homePage();
+		const footer = html.slice(html.indexOf("<footer"));
+		expect(footer).toContain(`<a href="${REPO_URL}">GitHub</a>`);
+	});
+
+	test("sizes the mark to the text and hides it on phones", () => {
+		const css = readFileSync(join(root, "site/assets/site.css"), "utf8");
+		const mark = css.match(/\.links a\.gh \.gh-mark \{([^}]*)\}/);
+		expect(mark?.[1]).toMatch(/width:\s*1em/);
+		expect(mark?.[1]).toMatch(/height:\s*1em/);
+		expect(css).toMatch(
+			/@media \(max-width: 480px\) \{\s*\.links a\.gh \.gh-mark \{\s*display: none;/,
+		);
+		expect(css).not.toContain(".no-mark");
+		expect(css).toMatch(/\.links a \{[^}]*color: #d6f6e7;/);
+	});
+});
+
 describe("marketplacePage", () => {
 	test("escapes what comes from the repos", () => {
 		const html = marketplacePage(
@@ -711,6 +812,20 @@ describe("buildSite", () => {
 		expect(readFileSync(join(out, "blog/hello/index.html"), "utf8")).toContain(
 			'href="../../site.css"',
 		);
+		const gh =
+			'<a href="https://github.com/Better-call-Regis/ai-software-factory" class="gh">';
+		for (const f of [
+			"index.html",
+			"marketplace/index.html",
+			"blog/hello/index.html",
+		]) {
+			const page = readFileSync(join(out, f), "utf8");
+			const links = page.slice(
+				page.indexOf('<div class="links">'),
+				page.indexOf("</div>", page.indexOf('<div class="links">')),
+			);
+			expect(links).toContain(gh);
+		}
 		expect(result.pages).toBe(5);
 	});
 });

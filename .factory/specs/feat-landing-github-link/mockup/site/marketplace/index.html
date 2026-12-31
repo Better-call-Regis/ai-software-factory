@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workflow marketplace · factory</title>
+<meta name="description" content="Workflows for factory shared on GitHub: run one by its name.">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="../github-link.css">
+<script src="../mockup-state.js"></script>
+<script src="../site.js" defer></script>
+</head>
+<body>
+<header class="masthead">
+<nav class="nav">
+<a href="../index.html" class="logo m"><span class="accent">&gt;</span><span class="roll" aria-hidden="true"><span class="roll-in"><span>AI</span><span>Open</span><span>Agnostic</span><span>Augmented</span><span>Local</span><span>AI</span></span></span><span class="sr">AI</span><span>Software factory</span><span class="cur caret"></span></a>
+<div class="links"><a href="../marketplace/index.html" aria-current="page">Workflow marketplace</a><a href="../docs/index.html">Docs</a><a href="../blog/index.html">Blog</a><a href="https://github.com/Better-call-Regis/ai-software-factory" class="gh"><svg class="gh-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a></div>
+<a href="../index.html#install" class="btn-install"><span class="long">Install the best open-source software factory</span><span class="short">Install</span></a>
+</nav>
+</header>
+<div class="top">
+<section class="hero wrap market-hero">
+<div class="hero-text"><h1 class="m">Workflow marketplace</h1>
+<p class="lead">Workflows shared on GitHub by teams who use factory. Pick one and run it by its name, there is nothing to install, or start from it to write yours.</p></div>
+<div class="facts"><span><b class="m count">0</b> workflows</span>
+<span>Found on GitHub by the topic <span class="m accent">software-factory-workflow</span></span>
+<span>Refreshed twice a day · last refresh 31 Dec 2026, 08:22 UTC</span></div>
+</section>
+</div>
+<main>
+<section class="wrap market">
+<aside class="filters">
+<label class="search"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><input type="search" id="q" placeholder="Search workflows" aria-label="Search workflows"></label>
+<fieldset class="fl"><legend class="label">Sort</legend>
+<label><input type="radio" name="sort" value="stars" checked> Most stars</label>
+<label><input type="radio" name="sort" value="updated"> Recently updated</label></fieldset>
+</aside>
+<div class="cards" id="cards">
+
+<p class="empty muted" id="empty" hidden>No workflow matches your search.</p>
+</div>
+</section>
+
+<dialog id="wf" aria-label="Workflow details">
+<button type="button" class="close" data-close aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<div class="dlg-text">
+<h2 class="m" data-f="title"></h2>
+<span class="m repo" data-f="repo"></span>
+<p data-f="readme"></p>
+<div class="fl"><span class="label">Files</span><span class="m small-text" data-f="files"></span></div>
+<span class="muted small-text"><span data-f="steps"></span> steps</span>
+<div class="copy m small" data-f="command-box"><span class="prompt">$</span><span class="txt" data-f="command"></span><button type="button" data-copy="">Copy</button></div>
+<a data-f="url" href="#" class="strong-link">View on GitHub</a>
+</div>
+<figure class="dlg-graph"><p class="m prompt-line">$ factory graph process.yaml</p><pre class="m graph" data-f="graph"></pre></figure>
+</dialog>
+<script type="application/json" id="workflows">[]</script>
+
+<section class="wrap section">
+<div class="share">
+<div class="share-text"><h2 class="m">Share your workflow</h2>
+<p>Ask Claude Code. It checks your workflow, puts it in a public GitHub repo of its own with a README, and adds the topic <span class="m white">software-factory-workflow</span>. Nothing goes public before you say yes.</p>
+<p class="small-text">Your workflow shows up here at the next refresh, within 12 hours. Push to the repo to update it.</p></div>
+<div class="share-cmd"><span class="label light">In Claude Code</span>
+<div class="prompt-box m"><span class="accent">&gt;</span><span class="txt">/factory-process publish my workflow to the marketplace</span><button type="button" data-copy="/factory-process publish my workflow to the marketplace">Copy</button></div>
+<span class="small-text">No workflow yet? <span class="m white">/factory-process</span> builds one with you, step by step.</span></div>
+</div>
+</section>
+</main>
+<footer class="footer"><div class="wrap">
+<span class="m logo-foot"><span>&gt;</span> AI Software factory</span>
+<span><a href="https://github.com/Better-call-Regis/ai-software-factory">GitHub</a> · Apache-2.0 · by Bettercallregis</span>
+</div></footer>
+</body>
+</html>

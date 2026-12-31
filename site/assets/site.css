@@ -303,6 +303,23 @@ a:hover {
 	color: #fff;
 	border-bottom: 2px solid #44d895;
 }
+/* The GitHub link: the mark beside its label, sized to the text */
+.links a.gh {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4em;
+}
+.links a.gh .gh-mark {
+	width: 1em;
+	height: 1em;
+	flex: none;
+}
+/* On phones the four links must fit on one line at 375 px: only the label stays */
+@media (max-width: 480px) {
+	.links a.gh .gh-mark {
+		display: none;
+	}
+}
 .btn-install {
 	font-weight: 700;
 	font-size: 14px;

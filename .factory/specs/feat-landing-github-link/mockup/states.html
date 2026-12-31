@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · GitHub link, every state</title>
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<main class="doc">
+<p class="back"><a href="index.html">← Mockup index</a></p>
+<h1>GitHub link: every width and state</h1>
+<p>Each frame is the real page at its real width, shrunk to fit. Only the top of the page matters here: the menu.</p>
+
+<h2 id="widths">Widths (AC-8, AC-9)</h2>
+<div class="frames">
+<figure class="frame"><div class="viewport" style="--w:1280;--h:160"><iframe title="Home page at 1280 px" src="site/index.html" tabindex="-1"></iframe></div>
+<figcaption><b>1280 px.</b> One line: logo, four links, Install (its short label from 1280 px down).</figcaption></figure>
+<figure class="frame"><div class="viewport" style="--w:961;--h:160"><iframe title="Home page at 961 px" src="site/index.html" tabindex="-1"></iframe></div>
+<figcaption><b>961 px.</b> The narrowest one-line menu: GitHub still clear of Install, no wrap.</figcaption></figure>
+<figure class="frame"><div class="viewport" style="--w:960;--h:180"><iframe title="Home page at 960 px" src="site/index.html" tabindex="-1"></iframe></div>
+<figcaption><b>960 px.</b> Two lines: logo and Install, then the four links on their own line.</figcaption></figure>
+<figure class="frame phone"><div class="viewport" style="--w:375;--h:200"><iframe title="Home page at 375 px" src="site/index.html" tabindex="-1"></iframe></div>
+<figcaption><b>375 px.</b> The four links on one line. The mark is hidden at 480 px and below; with it, GitHub would drop to a third line.</figcaption></figure>
+<figure class="frame phone"><div class="viewport" style="--w:320;--h:200"><iframe title="Home page at 320 px" src="site/index.html" tabindex="-1"></iframe></div>
+<figcaption><b>320 px.</b> GitHub wraps to the next line (allowed by AC-9). The page doesn't scroll sideways.</figcaption></figure>
+</div>
+
+<h2 id="states">States</h2>
+<div class="frames">
+<figure class="frame"><div class="viewport" style="--w:1100;--h:160"><iframe title="Header at the top of the page" src="site/index.html" tabindex="-1"></iframe></div>
+<figcaption><b>Top of the page:</b> the header blends into the hero, links in #d6f6e7.</figcaption></figure>
+<figure class="frame"><div class="viewport" style="--w:1100;--h:160"><iframe title="Header once the page scrolls" src="site/index.html?state=scrolled" tabindex="-1"></iframe></div>
+<figcaption><b>Scrolled:</b> the green the header takes once the page scrolls (<span class="m">.masthead.scrolled</span>) and GitHub stays readable, like the other links.</figcaption></figure>
+<figure class="frame"><div class="viewport" style="--w:1100;--h:160"><iframe title="GitHub link with keyboard focus" src="site/index.html?state=focus" tabindex="-1"></iframe></div>
+<figcaption><b>Keyboard focus</b> (AC-10): the browser's focus ring on GitHub. Tab order: Blog, GitHub, Install. To try it, open the <a href="site/index.html">home page</a> and press Tab.</figcaption></figure>
+<figure class="frame"><div class="viewport" style="--w:1100;--h:160"><iframe title="Marketplace page, Workflow marketplace current" src="site/marketplace/index.html" tabindex="-1"></iframe></div>
+<figcaption><b>Another section is current:</b> GitHub never gets the underline (AC-5).</figcaption></figure>
+<figure class="frame"><div class="viewport" style="--w:1100;--h:160"><iframe title="Label only, no GitHub mark" src="site/index.html?mark=off" tabindex="-1"></iframe></div>
+<figcaption><b>Label only:</b> the version without the mark, also allowed by AC-2.</figcaption></figure>
+<figure class="frame"><div class="viewport" style="--w:1100;--h:160"><iframe title="Home page with JavaScript off" src="site/index-nojs.html" tabindex="-1"></iframe></div>
+<figcaption><b>JavaScript off:</b> the link is plain HTML and still works.</figcaption></figure>
+</div>
+</main>
+<script>
+// Shrinks each page to its frame's width.
+const fit = () => {
+	for (const v of document.querySelectorAll(".viewport")) {
+		const w = Number(getComputedStyle(v).getPropertyValue("--w"));
+		v.querySelector("iframe").style.transform = `scale(${v.clientWidth / w})`;
+	}
+};
+addEventListener("resize", fit);
+fit();
+</script>
+</body>
+</html>

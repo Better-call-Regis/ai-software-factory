@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · GitHub link in the top menu</title>
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<main class="doc">
+<h1>Mockup: GitHub link in the top menu</h1>
+<p>Spec: <a href="../spec.md">feat-landing-github-link/spec.md</a>. The site's top menu now ends with <b>GitHub</b>, after Workflow marketplace, Docs and Blog. It links to <span class="m">https://github.com/Better-call-Regis/ai-software-factory</span> and opens in the same tab. Like the other links, it shows on every page.</p>
+
+<h2>Screens</h2>
+<ul class="screens">
+<li><a href="site/index.html">Home page (landing)</a><p>The real home page with the new link. Make the window narrower to see the menu move to two lines below 960 px.</p></li>
+<li><a href="site/marketplace/index.html">Workflow marketplace</a><p>Marketplace is the current section and is underlined. GitHub is never underlined.</p></li>
+<li><a href="site/docs/index.html">Docs</a><p>Same menu, Docs current.</p></li>
+<li><a href="site/blog/index.html">Blog</a><p>Same menu, Blog current. GitHub comes right after it.</p></li>
+<li><a href="site/blog/why-an-ai-software-factory/index.html">A blog post</a><p>Two levels deep: GitHub's link is absolute, so it's the same on every page.</p></li>
+<li><a href="states.html">Every width and state</a><p>1280, 961, 960, 375 and 320 px. Top of the page, scrolled, keyboard focus, label only, JavaScript off.</p></li>
+</ul>
+
+<h2>Choices in this mockup</h2>
+<ul>
+<li><b>Style:</b> the site's own. The pages are the current site built by <span class="m">site/build.ts</span>, with only the new link added. The one new style is in <span class="m">site/github-link.css</span>.</li>
+<li><b>Mark:</b> the GitHub mark as an inline SVG, 1em, in <span class="m">currentColor</span>, before the label. It is <span class="m">aria-hidden</span>, so the accessible name stays "GitHub". To see the label-only version, open <a href="site/index.html?mark=off">?mark=off</a>.</li>
+<li><b>Phones:</b> at 480 px and below the mark is hidden and only the label stays. With the mark, the four links need about 343 px, but only 335 px are free at 375 px, so GitHub would go to a third line (AC-9).</li>
+<li><b>Fonts:</b> to load nothing from outside, the mockup drops the Google Fonts link, so the text uses system fonts instead of Nunito and JetBrains Mono. Widths may differ slightly from the live site. Check AC-9 again at 375 px with Nunito.</li>
+<li><b>Hero waves:</b> the home hero's animated waves load three.js from a CDN, so the mockup's copy of <span class="m">site.js</span> turns them off. The hero keeps its plain green gradient, which is also what the live site shows when a visitor asks for less motion.</li>
+<li><b>Links between pages</b> point to <span class="m">index.html</span> so they work when opened from disk. The live site keeps its folder links.</li>
+</ul>
+
+<h2>Left open by the spec</h2>
+<ul>
+<li>Mark or label only (AC-2 allows both). This mockup proposes the mark, hidden on phones.</li>
+<li>The spec doesn't say what to do with the mark on narrow screens. Hiding it is the only way to keep AC-9 at 375 px without changing the other links' spacing, which the non-goals forbid.</li>
+</ul>
+</main>
+</body>
+</html>
