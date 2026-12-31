@@ -182,16 +182,23 @@ function local(dir: string, root: string, value: string): FoundWorkflow {
 	};
 }
 
-/** Clones the repo into `<home>/workflows/<name>`, or pulls it there. */
-function fromGit(ctx: Ctx, root: string, url: string): FoundWorkflow {
-	const name =
+/** The repo's name in a git URL: the folder it is cloned into under `<home>/workflows/`. */
+export function gitRepoName(url: string): string {
+	return (
 		url
 			.replace(/\/+$/, "")
 			.replace(/\.git$/, "")
 			.split(/[/:]/)
-			.at(-1) ?? "";
+			.at(-1) ?? ""
+	);
+}
+
+/** Clones the repo into `<home>/workflows/<name>`, or pulls it there. */
+function fromGit(ctx: Ctx, root: string, url: string): FoundWorkflow {
+	const name = gitRepoName(url);
 	if (!/^\w[\w.-]*$/.test(name))
 		throw new WorkflowError(`no repo name in this git URL: ${url}`);
+	if (name === "default") throw new WorkflowError(defaultRepoRefusal(url));
 	const parent = join(ctx.home, "workflows");
 	const dir = join(parent, name);
 	const update = existsSync(dir);
@@ -223,6 +230,11 @@ function fromGit(ctx: Ctx, root: string, url: string): FoundWorkflow {
 		source: url,
 		skills,
 	};
+}
+
+/** Why a repo named `default` cannot be installed: its folder could never be chosen by name. */
+export function defaultRepoRefusal(source: string): string {
+	return `${source} cannot be installed: its folder would be ${"`default`"}, and default always names the built-in workflow. Rename the repo, for example factory-workflow-<name>`;
 }
 
 /** The same for the https and ssh addresses of a repo. */

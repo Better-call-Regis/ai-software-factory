@@ -3,9 +3,15 @@ import { basename, join, resolve } from "node:path";
 import { type BootstrapResult, bootstrap } from "../bootstrap";
 import { cleanupSection, findCandidates, type PrState } from "../cleanup";
 import { type Config, repoBaseBranch } from "../config";
+import { type Effective, effectiveWorkflow, machineRefIn } from "../defaults";
 import { describeStep } from "../describe";
 import { taskEnv } from "../env";
-import { type Ask, findWorkflow, updateChoice } from "../find-workflow";
+import {
+	type Ask,
+	type FoundWorkflow,
+	findWorkflow,
+	updateChoice,
+} from "../find-workflow";
 import {
 	addWorktree,
 	assertValidBranch,
@@ -18,7 +24,7 @@ import { runScript } from "../runner";
 import { createTask, deleteTask, type Task, type Worktree } from "../state";
 import { type Ctx, load, loadProcess, requireConfig, TaskError } from "../task";
 import { checkTitle } from "../title";
-import { resolveWorkflow } from "../workflow";
+import { isWorkflowPath, resolveWorkflow, WorkflowError } from "../workflow";
 
 interface StackRepo {
 	repo: string;
@@ -74,15 +80,38 @@ export function start(
 	}
 	if (workflowName !== undefined && workflowName.trim() === "")
 		throw new TaskError("the workflow name is empty");
-	const wanted = workflowName ?? config.workflow;
-	const found =
-		wanted === null
-			? null
-			: findWorkflow(ctx, config.root, wanted, {
-					ask: options.ask,
-					// Asked only for a workflow named in the command, not for the project's.
-					update: workflowName ? updateChoice(options.update) : "no",
-				});
+	const effective: Effective = workflowName
+		? { ref: workflowName, from: "project" }
+		: effectiveWorkflow(config, ctx.home);
+	// The machine's workflow is an installed one, even when the project has a folder of that name.
+	const wanted =
+		effective.from === "machine" && effective.ref !== null
+			? machineRefIn(effective.ref, config.root, ctx.home)
+			: effective.ref;
+	let found: FoundWorkflow | null = null;
+	try {
+		// A machine default is an installed workflow: never searched on the marketplace.
+		if (
+			effective.from === "machine" &&
+			effective.ref !== null &&
+			!isWorkflowPath(effective.ref)
+		)
+			resolveWorkflow(effective.ref, ctx.home, ctx.home);
+		found =
+			wanted === null
+				? null
+				: findWorkflow(ctx, config.root, wanted, {
+						ask: options.ask,
+						// Asked only for a workflow named in the command, not for the project's.
+						update: workflowName ? updateChoice(options.update) : "no",
+					});
+	} catch (e) {
+		if (effective.from === "machine" && e instanceof WorkflowError)
+			throw new WorkflowError(
+				`${effective.file}: machine default: ${e.message}`,
+			);
+		throw e;
+	}
 	const workflow = resolveWorkflow(found?.ref ?? null, config.root, ctx.home);
 	const process = loadProcess(workflow);
 
@@ -103,7 +132,8 @@ export function start(
 		request: request.trim(),
 		...(checked ? { title: checked } : {}),
 		workflow: workflow.name,
-		...(workflowName ? { workflow_ref: found?.ref } : {}),
+		// Recorded whatever chose it: changing a default never moves a started task.
+		workflow_ref: found?.ref ?? "default",
 		progress: firstStep(process),
 		task_dir: taskDir,
 		worktrees,

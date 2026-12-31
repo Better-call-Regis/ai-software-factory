@@ -1,6 +1,10 @@
 // What the dashboard shows, as HTML strings: served to the browser by `factory ui` as /view.js.
 // Pure functions of the server's data, so the tests call them directly; page.html holds the styles and the events.
 
+import type { DefaultResult } from "../defaults";
+import type { MarketplaceEntry } from "../marketplace";
+import type { MarketplaceList } from "../marketplace-cache";
+import type { WorkflowRow, WorkflowsData } from "../workflows-list";
 import type {
 	Report,
 	StepInfo,
@@ -10,6 +14,7 @@ import type {
 } from "./data";
 import { logo } from "./logos.js";
 import { esc, markdown } from "./markdown.js";
+import { type DefaultTarget, defaultTargets, targetKey } from "./targets.js";
 
 /** What the developer opened in a session; null: the tab and the step that fit where the task is. */
 export interface View {
@@ -81,6 +86,14 @@ function status(t: TaskSummary): { text: string; tone: string } {
 			return { text: `● ${t.step}`, tone: "work" };
 	}
 }
+
+/** What a session's card asks of the developer, under its step. */
+const EXPECTED: Partial<Record<TaskSummary["waiting"], string>> = {
+	human: "your turn",
+	blocked: "continue or stop",
+	question: "answer a question",
+	claude: "answer in Claude Code",
+};
 
 /** Sessions that wait for the developer first, then the most recently active. */
 const byTurn = (tasks: TaskSummary[]) =>
@@ -627,17 +640,24 @@ export function homeView(state: UiState, project: string): string {
 	const recent = inProject(state.recent, project);
 	const bars = tasks.map((t) => {
 		const s = status(t);
+		const expected = EXPECTED[t.waiting];
 		const segs = Array.from({ length: t.step_count }, (_, i) => {
 			const cls =
 				i < t.step_index - 1 ? " done" : i === t.step_index - 1 ? " now" : "";
 			return `<span class="seg${cls}"></span>`;
 		}).join("");
-		return `<div class="card"><button type="button" class="bar big ${s.tone}" ${target(t)}><span class="line"><b title="${esc(t.request)}">/factory "${esc(t.title)}"</b><span class="state">${esc(s.text)}</span></span>
-<span class="segs" aria-hidden="true">${segs}</span>
-<span class="line small"><span>${esc(t.project)} / ${esc(t.branch)}</span><span>step ${t.step_index} of ${t.step_count}</span></span></button>
+		return `<div class="card"><button type="button" class="bar big ${s.tone}" ${target(t)} title="${esc(t.project)} / ${esc(t.branch)}"><span class="at"><b>${esc(t.step)}</b>${expected ? `<span>${expected}</span>` : ""}</span>
+<span class="about"><b title="${esc(t.request)}">${esc(t.title)}</b><span class="segs" aria-hidden="true">${segs}</span></span></button>
 <button type="button" class="remove" data-remove="${esc(t.project)}/${esc(t.branch)}" ${target(t)} aria-label="Remove ${esc(t.title)}" title="Remove this session" aria-haspopup="dialog">×</button></div>`;
 	});
+	const problems = (state.problems ?? [])
+		.map(
+			(p) =>
+				`<div class="alert error" role="alert"><p>Cannot show this session: ${esc(p.project)} ${esc(p.branch)}: ${esc(p.error)}</p><button type="button" class="btn" data-remove="${esc(p.project)}/${esc(p.branch)}" data-project="${esc(p.project)}" data-branch="${esc(p.branch)}" aria-haspopup="dialog">Remove this session</button></div>`,
+		)
+		.join("\n");
 	return `<div class="home"><h1>Your sessions</h1>
+${problems}
 ${startCard(state, project)}
 ${bars.join("\n") || '<p class="empty">No open session</p>'}
 ${recent.length ? `<h2>Finished</h2>${finishedRows(recent)}` : ""}
@@ -649,4 +669,344 @@ export function historyView(past: TaskSummary[], project: string): string {
 	const tasks = inProject(past, project);
 	return `<div class="home"><button type="button" class="link" data-view="">← All sessions</button><h1>Finished tasks</h1>
 ${tasks.length ? finishedRows(tasks) : '<p class="empty">No finished task yet</p>'}</div>`;
+}
+
+// ---------- Workflows ----------
+
+/** What the developer has open in the Workflows view. */
+export interface WorkflowsUi {
+	tab: "defaults" | "installed" | "marketplace";
+	/** Text of the marketplace filter. */
+	filter: string;
+	/** Workflow row name, or marketplace owner/repo, whose drawing is shown. */
+	open: string | null;
+	/** The process of the opened marketplace workflow, once fetched. */
+	process: {
+		repo: string;
+		graph: string | null;
+		types: string[];
+		error: string | null;
+	} | null;
+	/** owner/repo being installed. */
+	installing: string | null;
+}
+
+/** The marketplace list as GET /api/marketplace answers it. */
+export type MarketView = MarketplaceList & { installed: string[] };
+
+/** The marketplace's page on the website. */
+export const MARKETPLACE_SITE =
+	"https://augmented-software-factory.com/marketplace/";
+
+const WORKFLOW_TABS: [WorkflowsUi["tab"], string][] = [
+	["defaults", "Defaults"],
+	["installed", "Installed"],
+	["marketplace", "Marketplace"],
+];
+
+/** An ISO date as 2026-12-29 10:00, the same wherever the page runs. */
+const isoMinute = (iso: string) => esc(iso.slice(0, 16).replace("T", " "));
+
+/** The Workflows view: tabs Defaults, Installed, Marketplace. */
+export function workflowsView(
+	data: WorkflowsData | null,
+	market: MarketView | null,
+	ui: WorkflowsUi,
+): string {
+	const tabs = WORKFLOW_TABS.map(
+		([id, label]) =>
+			`<button type="button" role="tab" data-wtab="${id}" aria-selected="${ui.tab === id}">${label}</button>`,
+	).join("");
+	const loading = '<p class="empty">Loading the workflows…</p>';
+	const section =
+		ui.tab === "marketplace"
+			? marketplaceSection(market, ui)
+			: !data
+				? loading
+				: ui.tab === "installed"
+					? installedSection(data, ui)
+					: defaultsSection(data);
+	return `<div class="home workflows"><button type="button" class="link" data-view="">← All sessions</button><h1>Workflows</h1>
+<div class="tabs wtabs" role="tablist">${tabs}</div>
+<section class="wsection" role="tabpanel">${section}</section></div>`;
+}
+
+/** The line shown in place of the project parts when the factory knows no project yet. */
+function noProject(): string {
+	return '<p class="note">Start a task in a project to set its default here: the factory lists the projects it has a task for.</p>';
+}
+
+/** How a target is named to the developer. */
+const targetLabel = (t: Pick<DefaultTarget, "scope" | "target">) =>
+	t.scope === "machine" ? "This machine" : esc(t.target);
+
+/** Key of a row for its drawing: a project's own workflow can share its name with an installed one. */
+const rowKey = (r: WorkflowRow) =>
+	r.project === undefined ? r.name : `${r.project}:${r.name}`;
+
+/**
+ * The Change menu of a default: the workflows that target can take (defaultTargets read
+ * the other way), and Not set. A project's own workflow carries its owner.
+ */
+function changeMenu(
+	data: WorkflowsData,
+	scope: "machine" | "project",
+	target: string,
+): string {
+	const options = data.rows
+		.filter(
+			(r) =>
+				r.error === null &&
+				defaultTargets(data, { name: r.name, project: r.project }).some(
+					(t) =>
+						t.scope === scope && t.target === target && t.state !== "disabled",
+				),
+		)
+		.map(
+			(r) =>
+				`<option value="${esc(r.name)}"${r.project === undefined ? "" : ` data-owner="${esc(r.project)}"`}>${esc(r.short)}${r.short === r.name ? "" : ` (${esc(r.name)})`} · ${r.kind}</option>`,
+		)
+		.join("");
+	const attrs =
+		scope === "machine"
+			? 'data-default="machine" aria-label="Change the machine default"'
+			: `data-default="project" data-project="${esc(target)}" aria-label="Change the default of ${esc(target)}"`;
+	return `<select ${attrs}><option value="" selected disabled>Change…</option><option value="-">Not set</option>${options}</select>`;
+}
+
+const USES_DEFAULT = "not set: uses <code>default</code>";
+
+/** The machine default, then one card per known project with its default and effective workflow (spec AC-3). */
+export function defaultsSection(data: WorkflowsData): string {
+	const { machine, projects } = data;
+	const machineValue = machine.error
+		? `<span class="alert error">${esc(machine.error)}</span>`
+		: machine.value !== null
+			? `<code>${esc(machine.value)}</code>${machine.missing ? ' <span class="warn">not found on this machine: change it or install it</span>' : ""}`
+			: USES_DEFAULT;
+	const parts = [
+		`<div class="wcard"><div class="line"><b>Default of this machine</b>${changeMenu(data, "machine", "machine")}</div>
+<div>${machineValue}</div><div class="path">${esc(machine.file)}</div><div class="note">Used by every project without a workflow of its own.</div></div>`,
+	];
+	if (projects.length === 0) parts.push(noProject());
+	for (const project of projects) {
+		const name = esc(project.name);
+		if (project.error !== null) {
+			parts.push(
+				`<div class="wcard"><div class="line"><b>Default of ${name}</b></div><div class="alert error">${esc(project.error)}</div></div>`,
+			);
+			continue;
+		}
+		const value =
+			project.value !== null
+				? `<code>${esc(project.value)}</code>`
+				: machine.value !== null && machine.error === null
+					? "not set: uses the machine default"
+					: USES_DEFAULT;
+		const effective = project.effective;
+		let outcome = "";
+		if (effective) {
+			const from =
+				effective.from === "built-in"
+					? "the built-in workflow"
+					: `the ${effective.from} default`;
+			outcome = `<div>Effective: <code>${esc(effective.name)}</code> <span class="badge">${effective.from}</span> <span class="note">from ${from}</span></div>${
+				effective.missing
+					? `<div class="alert error">${esc(effective.name)} is not found on this machine: new tasks of ${name} cannot start until it is installed or the default is changed.</div>`
+					: `<div class="note">New tasks of ${name} start with it; tasks already started keep theirs.</div>`
+			}`;
+		}
+		parts.push(`<div class="wcard"><div class="line"><b>Default of ${name}</b>${changeMenu(data, "project", project.name)}</div>
+<div>${value}</div>${project.file ? `<div class="path">${esc(project.file)}</div>` : ""}${outcome}</div>`);
+	}
+	return parts.join("\n");
+}
+
+/** The built-in workflow, each project's own, then the installed ones (spec AC-8 to AC-11). */
+export function installedSection(data: WorkflowsData, ui: WorkflowsUi): string {
+	const rows = data.rows.map((r) => {
+		const key = rowKey(r);
+		const badges = [
+			`<span class="badge">${r.kind === "project" ? `project · ${esc(r.project ?? "")}` : r.kind}</span>`,
+			...r.default_of.map(
+				(p) => `<span class="badge on">default of ${esc(p)}</span>`,
+			),
+			r.machine_default ? '<span class="badge on">machine default</span>' : "",
+		].join("");
+		const info =
+			r.error !== null
+				? `<div class="alert error">${esc(r.error)}</div>`
+				: `<div class="small">${plural(r.steps ?? 0, "step")}</div>`;
+		const shadow =
+			r.shadowed_in.length > 0
+				? `<div class="note">Shadowed in ${r.shadowed_in.map(esc).join(", ")} by a folder of the same name in the project: it cannot be the default there</div>`
+				: "";
+		const open = ui.open === key && r.graph !== null;
+		const actions = [
+			r.graph !== null
+				? `<button type="button" class="btn small-btn" data-graph="${esc(key)}" aria-expanded="${open}">${open ? "Hide the drawing" : "Drawing"}</button>`
+				: "",
+			r.error === null
+				? `<button type="button" class="btn small-btn" data-use-default="${esc(r.name)}"${r.project === undefined ? "" : ` data-project="${esc(r.project)}"`}>Use as default…</button>`
+				: "",
+			r.kind === "installed"
+				? `<button type="button" class="btn small-btn danger-line" data-uninstall="${esc(r.name)}">Uninstall</button>`
+				: "",
+		].join("");
+		return `<li class="wrow" data-row="${esc(key)}"><div class="line"><b>${esc(r.name)}</b><span>${badges}</span></div>
+<div class="path">${esc(r.source)}</div>${info}${shadow}
+<div class="wactions">${actions}</div>${open ? `<pre class="wgraph">${esc(r.graph)}</pre>` : ""}</li>`;
+	});
+	return `${data.projects.length > 0 ? "" : noProject()}<ul class="wlist">${rows.join("\n")}</ul>`;
+}
+
+export function marketplaceSection(
+	market: MarketView | null,
+	ui: WorkflowsUi,
+): string {
+	const site = `<a href="${MARKETPLACE_SITE}" target="_blank" rel="noopener">the marketplace website</a>`;
+	const tools = `<div class="wtools"><input type="search" id="wfilter" data-filter value="${esc(ui.filter)}" placeholder="Filter by name or description" aria-label="Filter the marketplace"><button type="button" class="btn small-btn" data-refresh>Refresh</button>${market?.fetched_at ? `<span class="small">list of ${isoMinute(market.fetched_at)}</span>` : ""}</div>`;
+	if (!market) return `${tools}<p class="empty">Loading the marketplace…</p>`;
+	const error = !market.error
+		? ""
+		: market.partial
+			? `<div class="alert error" role="alert">Only the first ${market.entries.length} workflows could be fetched: ${esc(market.error)}. See ${site}.</div>`
+			: `<div class="alert error" role="alert">The marketplace cannot be reached: ${esc(market.error)}${market.fetched_at ? `<br>Showing the list of ${isoMinute(market.fetched_at)}.` : ""} See ${site}.</div>`;
+	const words = ui.filter.trim().toLowerCase();
+	const entries = market.entries.filter(
+		(e) =>
+			!words ||
+			`${e.title} ${e.repo} ${e.description}`.toLowerCase().includes(words),
+	);
+	const busy = ui.installing !== null;
+	const rows = entries.map((e) => {
+		const installed = market.installed.includes(e.title);
+		const open = ui.open === e.repo;
+		const repo = esc(e.repo);
+		const disabled = busy ? " disabled" : "";
+		const install = installed
+			? '<span class="badge on">Installed</span>'
+			: `<button type="button" class="btn small-btn primary" data-install="${repo}"${disabled}>${ui.installing === e.repo ? "Installing…" : "Install"}</button><button type="button" class="btn small-btn" data-install-use="${repo}"${disabled}>Install and use as default…</button>`;
+		let drawing = "";
+		if (open) {
+			const p = ui.process?.repo === e.repo ? ui.process : null;
+			drawing = !p
+				? '<p class="note">Reading its steps…</p>'
+				: p.graph !== null
+					? `<pre class="wgraph">${esc(p.graph)}</pre>`
+					: `<p class="note">Its steps could not be read${p.error ? `: ${esc(p.error)}` : ""}. See <a href="${esc(e.url)}" target="_blank" rel="noopener">its repo</a>.</p>`;
+		}
+		return `<li class="wrow" data-entry="${repo}"><div class="line"><b>${esc(e.title)}</b><span class="small">★ ${esc(e.stars)} · ${e.updated ? `updated ${isoMinute(e.updated).slice(0, 10)}` : ""}</span></div>
+<div class="path"><a href="${esc(e.url)}" target="_blank" rel="noopener">${repo}</a></div>${e.description ? `<div>${esc(e.description)}</div>` : ""}
+<div class="wactions"><button type="button" class="btn small-btn" data-graph="${repo}" aria-expanded="${open}">${open ? "Hide the steps" : "Steps"}</button>${install}</div>${drawing}</li>`;
+	});
+	const list =
+		rows.length > 0
+			? `<ul class="wlist">${rows.join("\n")}</ul>`
+			: `<p class="empty">${market.entries.length ? "No workflow matches the filter." : `No workflow found. See ${site}.`}</p>`;
+	return `${tools}${error}${list}`;
+}
+
+/** What the developer confirms before a default changes. */
+export function confirmDefaultView(choice: {
+	scope: "project" | "machine";
+	/** null: Not set. */
+	name: string | null;
+	file: string;
+	project?: string;
+}): string {
+	const whose =
+		choice.scope === "project"
+			? `the default of ${esc(choice.project ?? "this project")}`
+			: "the machine default";
+	const what =
+		choice.name === null
+			? `<b>Not set</b>: removes the <code>workflow:</code> line from`
+			: `Sets the default to <b>${esc(choice.name)}</b> in`;
+	return `<h2 id="confirm-title">Change ${whose}?</h2>
+<p>${what} <span class="path">${esc(choice.file)}</span></p>
+<p>Tasks already started keep their workflow.</p>
+<div class="choices"><button type="button" class="btn" data-close autofocus>Cancel</button><button type="button" class="btn primary" data-confirm>Change</button></div>`;
+}
+
+/** The warning shown before a marketplace workflow is installed. */
+const INSTALL_WARNING =
+	"A workflow holds instructions and scripts that run on your machine, and anyone can publish one. Look at its repo before you install it.";
+
+/** The targets of a default, each with its file. */
+function targetList(targets: DefaultTarget[]): string {
+	return `<ul class="wtargets">${targets
+		.map(
+			(t) =>
+				`<li><b>${targetLabel(t)}</b>${t.file ? ` <span class="path">${esc(t.file)}</span>` : ""}</li>`,
+		)
+		.join("")}</ul>`;
+}
+
+/** What the developer confirms before a marketplace workflow is installed; with targets, it is then made their default. */
+export function confirmInstallView(
+	entry: MarketplaceEntry,
+	targets: DefaultTarget[] | null,
+): string {
+	const use = targets !== null && targets.length > 0;
+	return `<h2 id="confirm-title">Install ${esc(entry.title)}${use ? " and use it as the default of…" : "?"}</h2>
+${use ? targetList(targets) : ""}<p><a href="${esc(entry.url)}" target="_blank" rel="noopener">${esc(entry.repo)}</a></p>
+<p class="alert error">${INSTALL_WARNING}</p>
+<div class="choices"><button type="button" class="btn" data-close autofocus>Cancel</button><button type="button" class="btn primary" data-confirm>Install</button></div>`;
+}
+
+/** What the developer confirms before an installed workflow is deleted. */
+export function confirmUninstallView(row: WorkflowRow): string {
+	return `<h2 id="confirm-title">Uninstall ${esc(row.name)}?</h2>
+<p>Deletes <span class="path">${esc(row.dir)}</span> and everything in it, its skills included. This cannot be undone.</p>
+<div class="choices"><button type="button" class="btn" data-close autofocus>Cancel</button><button type="button" class="btn danger" data-confirm>Uninstall</button></div>`;
+}
+
+/** The popup "Use <name> as the default of…": the machine and every known project, to tick (spec AC-4b). */
+export function useAsDefaultView(
+	name: string,
+	targets: DefaultTarget[],
+	ticked: string[],
+): string {
+	const chosen = targets.filter(
+		(t) => t.state === "available" && ticked.includes(targetKey(t)),
+	);
+	const items = targets.map((t) => {
+		const checked =
+			t.state === "already" ||
+			(t.state === "available" && ticked.includes(targetKey(t)));
+		const current =
+			t.current === null ? "not set" : `now <code>${esc(t.current)}</code>`;
+		const note =
+			t.state === "already"
+				? '<span class="note">already its default</span>'
+				: t.state === "disabled"
+					? `<span class="note">${esc(t.reason ?? "cannot take it")}</span>`
+					: "";
+		return `<li><label><input type="checkbox" data-target="${esc(targetKey(t))}"${checked ? " checked" : ""}${t.state === "available" ? "" : " disabled"}> <b>${targetLabel(t)}</b> <span class="small">${current}</span></label>${t.file ? `<div class="path">${esc(t.file)}</div>` : ""}${note}</li>`;
+	});
+	const n = chosen.length;
+	return `<h2 id="confirm-title">Use <b>${esc(name)}</b> as the default of…</h2>
+<ul class="wtargets">${items.join("")}</ul>
+<p>Tasks already started keep their workflow.</p>
+<div class="choices"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" data-confirm${n === 0 ? " disabled" : ""}>${n === 0 ? "Use as the default of…" : `Use as the default of ${n}`}</button></div>`;
+}
+
+/** What happened to each ticked target (spec AC-4c). Each outcome is one element: a row stacks its children. */
+export function defaultResultsView(results: DefaultResult[]): string {
+	const items = results.map((r) => {
+		const outcome = r.written
+			? `<span><span class="ok">written</span>${r.ref === null ? ": Not set" : `: <code>${esc(r.ref)}</code>`}</span>`
+			: r.error === "already its default"
+				? '<span class="note">already its default, unchanged</span>'
+				: `<span class="alert error">not written: ${esc(r.error ?? "unknown error")}</span>`;
+		return `<li><b>${targetLabel(r)}</b>${r.file ? ` <span class="path">${esc(r.file)}</span>` : ""} ${outcome}</li>`;
+	});
+	const failed = results.some(
+		(r) => !r.written && r.error !== "already its default",
+	);
+	return `<h2 id="confirm-title">${failed ? "Some defaults could not be changed" : "Defaults changed"}</h2>
+<ul class="wtargets">${items.join("")}</ul>
+<p>Tasks already started keep their workflow.</p>
+<div class="choices"><button type="button" class="btn primary" data-close autofocus>OK</button></div>`;
 }

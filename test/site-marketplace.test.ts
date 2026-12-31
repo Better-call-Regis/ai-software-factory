@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { findWorkflows, readmeExcerpt } from "../site/lib/marketplace";
-import { workflowTitle } from "../src/marketplace";
+import { marketplaceItem, workflowTitle } from "../src/marketplace";
 
 const PROCESS = `steps:
   - id: build
@@ -22,6 +22,8 @@ interface FakeRepo {
 	process?: string;
 	readme?: string;
 	files?: string[];
+	/** The search item has no `name`, only its full_name. */
+	noName?: boolean;
 }
 
 /** A fake GitHub API, answering only the calls findWorkflows makes. */
@@ -35,7 +37,7 @@ function fakeGitHub(repos: FakeRepo[]) {
 			return Response.json({
 				items: repos.map((r) => ({
 					full_name: r.full_name,
-					name: r.full_name.split("/")[1],
+					...(r.noName ? {} : { name: r.full_name.split("/")[1] }),
 					html_url: `https://github.com/${r.full_name}`,
 					clone_url: `https://github.com/${r.full_name}.git`,
 					description: r.description ?? null,
@@ -173,6 +175,32 @@ describe("findWorkflows", () => {
 		expect(gh.calls.every((c) => c.auth === null)).toBe(true);
 	});
 
+	// Review fix: the reason says why the item was skipped.
+	test("an item without a repo name is skipped as such, not as archived", async () => {
+		const gh = fakeGitHub([
+			{ full_name: "", process: PROCESS },
+			{ full_name: "a/old", archived: true, process: PROCESS },
+		]);
+		const { skipped } = await findWorkflows(gh.fetcher);
+		expect(skipped.map((s) => s.reason)).toEqual(["no repo name", "archived"]);
+	});
+
+	// Review: an item without `name` is listed (marketplaceItem takes it from full_name), command included.
+	test("an item without a name gets its command from its full_name", async () => {
+		const gh = fakeGitHub([
+			{ full_name: "a/factory-workflow-web", noName: true, process: PROCESS },
+			{ full_name: "b/factory-workflow-api", process: PROCESS },
+			{ full_name: "c/factory-workflow-api", noName: true, process: PROCESS },
+		]);
+		const { entries, skipped } = await findWorkflows(gh.fetcher);
+		expect(skipped).toEqual([]);
+		expect(entries.map((e) => e.command)).toEqual([
+			"factory workflow web",
+			"factory workflow https://github.com/b/factory-workflow-api.git",
+			"factory workflow https://github.com/c/factory-workflow-api.git",
+		]);
+	});
+
 	test("falls back to the description when the README has no text", async () => {
 		const gh = fakeGitHub([
 			{ full_name: "a/b", description: "Short one", process: PROCESS },
@@ -184,5 +212,42 @@ describe("findWorkflows", () => {
 	test("fails when the search itself fails", async () => {
 		const fetcher = async () => new Response("rate limited", { status: 403 });
 		expect(findWorkflows(fetcher)).rejects.toThrow(/GitHub search failed: 403/);
+	});
+});
+
+// Spec: constraint "the marketplace list search is shared with site/lib/marketplace.ts".
+describe("shared marketplace mapper", () => {
+	test("the website's entry fields are those of marketplaceItem", async () => {
+		const gh = fakeGitHub([
+			{
+				full_name: "team-a/factory-workflow-strict-review",
+				description: null,
+				stargazers_count: 3,
+				pushed_at: "2026-12-10T08:00:00Z",
+				process: PROCESS,
+			},
+		]);
+		const { entries } = await findWorkflows(gh.fetcher);
+		const mapped = marketplaceItem({
+			full_name: "team-a/factory-workflow-strict-review",
+			name: "factory-workflow-strict-review",
+			html_url: "https://github.com/team-a/factory-workflow-strict-review",
+			clone_url: "https://github.com/team-a/factory-workflow-strict-review.git",
+			description: null,
+			stargazers_count: 3,
+			pushed_at: "2026-12-10T08:00:00Z",
+			archived: false,
+		});
+		const site = entries[0];
+		if (!site) throw new Error("no entry");
+		expect(mapped).toEqual({
+			title: site.title,
+			repo: site.repo,
+			url: site.url,
+			clone_url: "https://github.com/team-a/factory-workflow-strict-review.git",
+			description: site.description,
+			stars: site.stars,
+			updated: site.updated,
+		});
 	});
 });

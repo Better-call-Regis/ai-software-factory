@@ -4,6 +4,7 @@ import { advance, parseProcess, returnTo } from "../src/process";
 import {
 	defaultDir,
 	installedWorkflows,
+	localWorkflow,
 	resolveWorkflow,
 	WorkflowError,
 } from "../src/workflow";
@@ -176,5 +177,19 @@ describe("default workflow", () => {
 			expect(meta.name).toBe(name);
 			expect(meta.role).toBeString();
 		}
+	});
+});
+
+// Spec: edge case "a marketplace repo whose short name is default": `default` always
+// names the built-in workflow, whatever is installed.
+describe("localWorkflow(default)", () => {
+	test("is the built-in workflow even with factory-workflow-default installed", () => {
+		const home = tmp();
+		writeTree(home, {
+			"workflows/factory-workflow-default/process.yaml":
+				"steps:\n  - id: draw\n    agent: spec\n",
+		});
+		expect(localWorkflow("default", "/project", home)).toBe(defaultDir());
+		expect(resolveWorkflow("default", "/project", home).dir).toBe(defaultDir());
 	});
 });

@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { ConfigError, loadConfig } from "../src/config";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+	ConfigError,
+	clearWorkflowInConfig,
+	loadConfig,
+	setWorkflowInConfig,
+} from "../src/config";
 import { tmp, writeTree } from "./helpers";
 
 describe("loadConfig", () => {
@@ -176,5 +183,51 @@ describe("loadConfig", () => {
 				);
 			},
 		);
+	});
+});
+
+// Spec: AC-5 (clearing the project default removes only the workflow line), edge case
+// "the project config cannot be written": nothing changed, the error names the file.
+describe("clearWorkflowInConfig", () => {
+	test("removes the workflow line and leaves the rest of the file untouched", () => {
+		const dir = tmp();
+		const file = join(dir, "c.yaml");
+		writeTree(dir, {
+			"c.yaml": "# my config\nworkflow: web   # team\nbase_branch: main\n",
+		});
+		clearWorkflowInConfig(file);
+		expect(readFileSync(file, "utf8")).toBe("# my config\nbase_branch: main\n");
+	});
+
+	test("a config without a workflow line is left as it is", () => {
+		const dir = tmp();
+		const file = join(dir, "c.yaml");
+		writeTree(dir, { "c.yaml": "base_branch: main\n" });
+		clearWorkflowInConfig(file);
+		expect(readFileSync(file, "utf8")).toBe("base_branch: main\n");
+	});
+
+	test("an invalid config is refused, naming the file, and left unchanged", () => {
+		const dir = tmp();
+		const file = join(dir, "c.yaml");
+		const broken = "workflow: web\nbase_branch: [main\n";
+		writeTree(dir, { "c.yaml": broken });
+		expect(() => clearWorkflowInConfig(file)).toThrow(
+			new RegExp(`${file}: invalid YAML`),
+		);
+		expect(readFileSync(file, "utf8")).toBe(broken);
+	});
+});
+
+describe("setWorkflowInConfig on an invalid config", () => {
+	test("is refused, naming the file, and leaves it unchanged", () => {
+		const dir = tmp();
+		const file = join(dir, "c.yaml");
+		const broken = "base_branch: [main\n";
+		writeTree(dir, { "c.yaml": broken });
+		expect(() => setWorkflowInConfig(file, "web")).toThrow(
+			new RegExp(`${file}: invalid YAML`),
+		);
+		expect(readFileSync(file, "utf8")).toBe(broken);
 	});
 });

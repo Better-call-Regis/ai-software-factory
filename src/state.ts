@@ -91,8 +91,9 @@ export interface Task {
 	/** Name of the workflow the task started with. */
 	workflow: string;
 	/**
-	 * Workflow chosen with `factory start --workflow`: the task keeps it to the end.
-	 * Absent: the task follows the project's workflow.
+	 * Workflow of the task, recorded by `factory start` whatever chose it (the command,
+	 * the project default, the machine default, or `default`): the task keeps it to the
+	 * end. Absent on tasks started before: they follow the project's effective workflow.
 	 */
 	workflow_ref?: string;
 	progress: Progress;

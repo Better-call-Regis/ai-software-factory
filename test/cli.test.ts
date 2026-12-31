@@ -190,6 +190,127 @@ describe("factory", () => {
 		expect(r.err).toContain("Installed: team.");
 	});
 
+	// Spec: AC-13 (factory workflow <name> --uninstall, same checks and messages as the dashboard).
+	test("workflow --uninstall deletes an installed workflow, in Markdown with a YAML header", () => {
+		const { root, home } = demoProject();
+		writeTree(home, {
+			"workflows/web/process.yaml": "steps:\n  - id: draw\n    agent: spec\n",
+		});
+		const r = run(["workflow", "web", "--uninstall"], root, home);
+		expect(r.err).toBe("");
+		expect(r.code).toBe(0);
+		expect(r.out).toStartWith("---\ntype: workflow\nuninstalled: web\n");
+		expect(r.out).toContain(join(home, "workflows/web"));
+		expect(existsSync(join(home, "workflows/web"))).toBe(false);
+	});
+
+	// Review round 2: the short name finds the folder, and the output names the folder deleted.
+	test("workflow <short name> --uninstall deletes the installed folder it names", () => {
+		const home = tmp();
+		writeTree(home, {
+			"workflows/factory-workflow-web/process.yaml":
+				"steps:\n  - id: draw\n    agent: spec\n",
+		});
+		const r = run(["workflow", "web", "--uninstall"], tmp(), home);
+		expect(r.code).toBe(0);
+		expect(r.out).toContain("uninstalled: factory-workflow-web\n");
+		expect(r.out).toContain("# Workflow factory-workflow-web uninstalled");
+		expect(existsSync(join(home, "workflows/factory-workflow-web"))).toBe(
+			false,
+		);
+	});
+
+	// Beyond the plan: uninstalling needs no project, so it does not start the init.
+	test("workflow --uninstall works outside a project", () => {
+		const home = tmp();
+		writeTree(home, {
+			"workflows/web/process.yaml": "steps:\n  - id: draw\n    agent: spec\n",
+		});
+		const r = run(["workflow", "web", "--uninstall"], tmp(), home);
+		expect(r.code).toBe(0);
+		expect(r.out).toContain("uninstalled: web\n");
+		expect(existsSync(join(home, "workflows/web"))).toBe(false);
+	});
+
+	test("workflow --uninstall of the machine default is refused with the reason, exit code 1", () => {
+		const { root, home } = demoProject();
+		writeTree(home, {
+			"config.yaml": "workflow: web\n",
+			"workflows/web/process.yaml": "steps:\n  - id: draw\n    agent: spec\n",
+		});
+		const r = run(["workflow", "web", "--uninstall"], root, home);
+		expect(r.code).toBe(1);
+		expect(r.err).toContain(
+			`web is the machine default (${join(home, "config.yaml")}): clear or change the machine default first`,
+		);
+		expect(existsSync(join(home, "workflows/web"))).toBe(true);
+	});
+
+	test.each([
+		[["--uninstall", "--default"], /--uninstall does not go with --default/],
+		[["--uninstall", "--global"], /--uninstall does not go with --global/],
+		[["--uninstall", "--update"], /--uninstall does not go with --update/],
+		[["a request", "--uninstall"], /--uninstall does not go with a request/],
+	])("workflow web %p is refused, nothing deleted", (extra, message) => {
+		const { root, home } = demoProject();
+		writeTree(home, {
+			"workflows/web/process.yaml": "steps:\n  - id: draw\n    agent: spec\n",
+		});
+		const r = run(["workflow", "web", ...extra], root, home);
+		expect(r.code).toBe(1);
+		expect(r.err).toMatch(message);
+		expect(existsSync(join(home, "workflows/web"))).toBe(true);
+	});
+
+	// Spec: AC-15 (factory workflow <name> --global makes it the machine default).
+	test("workflow --global writes the machine default and names the file", () => {
+		const { root, home } = demoProject();
+		writeTree(home, {
+			"workflows/web/process.yaml": "steps:\n  - id: draw\n    agent: spec\n",
+		});
+		const before = readFileSync(join(root, ".factory/config.yaml"), "utf8");
+		const r = run(["workflow", "web", "--global"], root, home);
+		expect(r.err).toBe("");
+		expect(r.out).toContain("global: true\n");
+		expect(r.out).toContain(`machine_config: ${join(home, "config.yaml")}\n`);
+		expect(readFileSync(join(home, "config.yaml"), "utf8")).toBe(
+			"workflow: web\n",
+		);
+		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toBe(
+			before,
+		);
+	});
+
+	test("workflow --default --global writes both defaults", () => {
+		const { root, home } = demoProject();
+		writeTree(home, {
+			"workflows/web/process.yaml": "steps:\n  - id: draw\n    agent: spec\n",
+		});
+		const r = run(["workflow", "web", "--default", "--global"], root, home);
+		expect(r.err).toBe("");
+		expect(readFileSync(join(home, "config.yaml"), "utf8")).toBe(
+			"workflow: web\n",
+		);
+		expect(readFileSync(join(root, ".factory/config.yaml"), "utf8")).toContain(
+			"workflow: web\n",
+		);
+	});
+
+	test("workflow --global with a request is refused", () => {
+		const { root, home } = demoProject();
+		writeTree(home, {
+			"workflows/web/process.yaml": "steps:\n  - id: draw\n    agent: spec\n",
+		});
+		const r = run(
+			["workflow", "web", "a request", "--branch", "feat/x", "--global"],
+			root,
+			home,
+		);
+		expect(r.code).toBe(1);
+		expect(r.err).toContain("--global does not go with a request");
+		expect(existsSync(join(home, "config.yaml"))).toBe(false);
+	});
+
 	test("start keeps the --title", () => {
 		const { root, home } = demoProject();
 		const r = run(

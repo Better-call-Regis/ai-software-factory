@@ -83,21 +83,22 @@ export function isWorkflowPath(value: string): boolean {
 /**
  * Folder of the workflow with this name on this machine: the project's own
  * `workflows/<name>`, then `<home>/workflows/<name>`, with or without the factory
- * prefix, then the default workflow for `default`. Null when there is none.
+ * prefix. `default` is always the built-in workflow. Null when there is none.
  */
 export function localWorkflow(
 	name: string,
 	projectRoot: string,
 	home: string,
 ): string | null {
+	// `default` always names the built-in workflow, whatever is installed.
+	if (name === "default") return defaultDir();
 	const own = join(projectRoot, "workflows", name);
-	if (name !== "default" && isDir(own)) return own;
+	if (isDir(own)) return own;
 	const installed = installedWorkflows(home);
 	const found = installed.includes(name)
 		? name
 		: installed.find((n) => workflowTitle(n) === name);
-	if (found) return join(home, "workflows", found);
-	return name === "default" ? defaultDir() : null;
+	return found ? join(home, "workflows", found) : null;
 }
 
 /** Installed workflows: the folders of `<home>/workflows`, sorted. */

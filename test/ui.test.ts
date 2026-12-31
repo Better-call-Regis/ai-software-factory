@@ -6,13 +6,16 @@ import { ask } from "../src/commands/ask";
 import { signal } from "../src/commands/signal";
 import { start } from "../src/commands/start";
 import { projectDir } from "../src/cost";
+import { chooseDefaults } from "../src/defaults";
+import { reportsDir } from "../src/reports";
 import { createTask, readTask, saveTask } from "../src/state";
+import { requireConfig } from "../src/task";
 import type { AgentApp } from "../src/ui/apps";
-import { pastTasks, taskDetail, uiState } from "../src/ui/data";
+import { pastTasks, taskDetail, taskReport, uiState } from "../src/ui/data";
 import { markdown } from "../src/ui/markdown";
 import { createHandler, type UiDeps } from "../src/ui/server";
 import { j3 } from "./fixture-j3";
-import { git, writeTree } from "./helpers";
+import { demoProject, git, writeTree } from "./helpers";
 
 const SPEC = "# Export notes as PDF\n\n## Acceptance criteria\n\n- AC-1: ...\n";
 const PLAN = `# Plan
@@ -656,10 +659,12 @@ describe("ui server", () => {
 		const imports = [...js.matchAll(/from\s*"([^"]+)"/g)].map(
 			(m) => m[1] ?? "",
 		);
-		expect(imports).toEqual(["./logos.js", "./markdown.js"]);
+		expect(imports).toEqual(["./logos.js", "./markdown.js", "./targets.js"]);
 		for (const path of imports) {
 			const module = await createHandler(deps(home))(get(path.slice(1)));
 			expect(module.headers.get("content-type")).toContain("text/javascript");
+			// Each module is served alone: it imports nothing the browser cannot follow.
+			expect(await module.text()).not.toMatch(/from\s*"\.\.\//);
 		}
 	});
 });
@@ -878,4 +883,212 @@ test("the task screen of a task whose worktree folder is gone loads without erro
 	rmSync(worktree, { recursive: true, force: true });
 	const detail = taskDetail(home, "demo", "feat/x");
 	expect(detail).toMatchObject({ branch: "feat/x", documents: [] });
+});
+
+// Spec: edge case "uninstalling the workflow of a done task: allowed; the task stays in
+// the history, its detail page shows its steps as recorded".
+describe("a done task whose workflow was uninstalled", () => {
+	function doneWithGoneWorkflow() {
+		const { root, home } = demoProject();
+		writeTree(home, {
+			"workflows/web/process.yaml":
+				"steps:\n  - id: draw\n    agent: spec\n  - id: check\n    script: sh c.sh\n    on_fail: draw\n  - id: ship\n    agent: pr\n",
+		});
+		start({ cwd: root, home }, "a request", "feat/old", undefined, "web");
+		const task = readTask(home, "demo", "feat/old");
+		if (!task) throw new Error("missing task");
+		const at = "2026-12-01T10:00:00.000Z";
+		saveTask(home, {
+			...task,
+			progress: { step: "ship", status: "done", failed_reviews: 1 },
+			history: [
+				{ at, step: "draw", outcome: "done" },
+				{ at, step: "check", outcome: "fail" },
+				{ at, step: "draw", outcome: "done" },
+				{ at, step: "check", outcome: "pass" },
+				{ at, step: "ship", outcome: "done" },
+			],
+		});
+		rmSync(join(home, "workflows/web"), { recursive: true, force: true });
+		return home;
+	}
+
+	test("stays in the history", () => {
+		const home = doneWithGoneWorkflow();
+		expect(pastTasks(home).map((t) => t.branch)).toEqual(["feat/old"]);
+	});
+
+	test("its detail lists its steps from its history, in the order they first ran", () => {
+		const home = doneWithGoneWorkflow();
+		const detail = taskDetail(home, "demo", "feat/old");
+		expect(detail?.steps.map((s) => s.id)).toEqual(["draw", "check", "ship"]);
+		expect(detail?.waiting).toBe("done");
+	});
+
+	// Review: its reports still open (history, review popup).
+	test("its reports still open", () => {
+		const home = doneWithGoneWorkflow();
+		const task = readTask(home, "demo", "feat/old");
+		if (!task) throw new Error("missing task");
+		const dir = reportsDir(home, requireConfig(task.project_root), task);
+		writeTree(dir, { "02-check.md": "# Report: check\n" });
+		const report = taskReport(home, "demo", "feat/old", "02-check.md");
+		expect(report?.content).toContain("# Report: check");
+	});
+});
+
+// Spec: AC-14 and the edge case "a done task's detail page keeps working".
+// Review round 3: a done task started before workflow_ref existed.
+describe("a done task when a default changes", () => {
+	function doneOld() {
+		const { root, home } = demoProject();
+		writeTree(home, {
+			"workflows/web/process.yaml": "steps:\n  - id: draw\n    agent: spec\n",
+		});
+		start({ cwd: root, home }, "a request", "feat/old");
+		const task = readTask(home, "demo", "feat/old");
+		if (!task) throw new Error("missing task");
+		const { workflow_ref: _, ...rest } = task;
+		const at = "2026-12-01T10:00:00.000Z";
+		saveTask(home, {
+			...rest,
+			progress: { step: "pr", status: "done", failed_reviews: 0 },
+			history: [
+				{ at, step: "spec", outcome: "done" },
+				{ at, step: "pr", outcome: "done" },
+			],
+		});
+		return { root, home };
+	}
+
+	test("its detail still shows its workflow after the machine default changes", () => {
+		const { root, home } = doneOld();
+		const [result] = chooseDefaults(
+			{ cwd: root, home },
+			{ value: "web", machine: true, roots: [], from: root },
+		);
+		expect(result?.written).toBe(true);
+		const detail = taskDetail(home, "demo", "feat/old");
+		expect(detail).not.toBeNull();
+		expect(detail?.steps.map((s) => s.id)).toContain("pr");
+		expect(detail?.steps.map((s) => s.id)).not.toContain("draw");
+	});
+
+	test("a default changed by hand: its detail falls back to its history", () => {
+		const { root, home } = doneOld();
+		writeTree(root, {
+			".factory/config.yaml": "workflow: web\nbase_branch: main\n",
+		});
+		const detail = taskDetail(home, "demo", "feat/old");
+		expect(detail?.steps.map((s) => s.id)).toEqual(["spec", "pr"]);
+		expect(detail?.waiting).toBe("done");
+	});
+});
+
+// Spec: AC-1 (a Workflows button in the header), AC-25 (same page in the desktop app).
+// Review: the tab click and the 3 s refresh must not fetch the marketplace twice at once.
+test("the page loads the marketplace list once at a time", async () => {
+	const { home } = j3();
+	const page = await (await createHandler(deps(home))(get("/"))).text();
+	const from = page.indexOf("let marketLoading");
+	const to = page.indexOf("// ---------- Render");
+	expect(from).toBeGreaterThan(-1);
+	const calls: string[] = [];
+	const make = new Function(
+		"api",
+		`let wfMarket = null;\n${page.slice(from, to)}\nreturn { loadMarket, market: () => wfMarket };`,
+	);
+	const { loadMarket, market } = make(async (path: string) => {
+		calls.push(path);
+		await Bun.sleep(20);
+		return { entries: [], fetched_at: null, installed: [] };
+	});
+	await Promise.all([loadMarket(false), loadMarket(false)]);
+	expect(calls).toEqual(["/api/marketplace"]);
+	expect(market()).not.toBeNull();
+	await Promise.all([loadMarket(false), loadMarket(true)]);
+	expect(calls).toEqual([
+		"/api/marketplace",
+		"/api/marketplace",
+		"/api/marketplace/refresh",
+	]);
+});
+
+// Review round 3: Back or Forward into the Workflows view must not show the data of its
+// last visit.
+test("Back or Forward into the Workflows view loads it again", async () => {
+	const { home } = j3();
+	const page = await (await createHandler(deps(home))(get("/"))).text();
+	const from = page.indexOf("function readHash");
+	const to = page.indexOf("function writeHash");
+	expect(from).toBeGreaterThan(-1);
+	const make = new Function(
+		"location",
+		`const WTABS = ["defaults", "installed", "marketplace"];
+let page = "", selected, filter = "", wfStale = false, wfMarket = { entries: [] };
+let wf = { tab: "defaults", open: "x", process: {} };
+${page.slice(from, to)}
+return {
+	readHash,
+	state: () => ({ page, wfStale, wfMarket, open: wf.open }),
+	settle: () => { wfStale = false; wfMarket = { entries: [] }; wf.open = "x"; },
+};`,
+	);
+	const location = { hash: "" };
+	const { readHash, state, settle } = make(location);
+	location.hash = "#view=workflows";
+	readHash();
+	expect(state()).toEqual({
+		page: "workflows",
+		wfStale: true,
+		wfMarket: null,
+		open: null,
+	});
+	// Moving within the view keeps what it loaded.
+	settle();
+	location.hash = "#view=workflows&tab=marketplace";
+	readHash();
+	expect(state().wfStale).toBe(false);
+	expect(state().wfMarket).not.toBeNull();
+	// Leaving, then coming back with Forward, loads it again.
+	location.hash = "";
+	readHash();
+	location.hash = "#view=workflows";
+	readHash();
+	expect(state().wfStale).toBe(true);
+	expect(state().wfMarket).toBeNull();
+});
+
+test("the page has the Workflows button, and view.js the workflows views", async () => {
+	const { home } = j3();
+	const handle = createHandler(deps(home));
+	const page = await (await handle(get("/"))).text();
+	expect(page).toMatch(/<button[^>]*data-view="workflows"[^>]*>[^<]*Workflows/);
+	const js = await (await handle(get("/view.js"))).text();
+	for (const name of [
+		"workflowsView",
+		"confirmDefaultView",
+		"confirmInstallView",
+		"confirmUninstallView",
+	])
+		expect(js).toContain(`export function ${name}`);
+	expect(js).not.toContain('throw new Error("not implemented")');
+});
+
+// Spec: AC-2 (the view does not follow the header menu), AC-4b, AC-4c, AC-25 (same page in the app).
+test("the page reads the workflows for every project and uses the Use as default… popup", async () => {
+	const { home } = j3();
+	const handle = createHandler(deps(home));
+	const page = await (await handle(get("/"))).text();
+	// No project query: the view covers every known project, whatever the menu shows.
+	expect(page).not.toMatch(/\/api\/workflows(\$\{|\?project)/);
+	expect(page).toContain("useAsDefaultView");
+	expect(page).toContain("defaultResultsView");
+	expect(page).not.toContain("chooseUseView");
+	expect(page).not.toContain("data-use=");
+	const js = await (await handle(get("/view.js"))).text();
+	for (const name of ["useAsDefaultView", "defaultResultsView"])
+		expect(js).toContain(`export function ${name}`);
+	expect(js).not.toContain("export function chooseUseView");
+	expect(js).toContain("Use as the default of");
 });

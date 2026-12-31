@@ -155,10 +155,16 @@ button.doc-row:hover{border-color:var(--green)}
 .home>h2{margin-top:20px;font-size:13px;color:var(--muted)}
 .home>.you{align-self:center;margin:10px 0 18px}
 .home>.link{align-self:flex-start;color:var(--green);font-weight:700}
-.big{padding:14px 16px;border-radius:14px;flex-direction:column;flex-wrap:nowrap;gap:10px}
+.big{padding:0;border-radius:12px;flex-wrap:nowrap;justify-content:flex-start;gap:0;overflow:hidden}
+/* the step at work, in a box as high as the card */
+.at{flex:none;width:176px;padding:8px 12px;display:flex;flex-direction:column;justify-content:center;background:var(--green-tint);color:var(--green-dark);font-size:11px;overflow-wrap:anywhere}
+.at b{color:inherit;font-size:13px}
+.yours .at{background:var(--orange-tint);color:var(--orange-text)}
+.about{flex:1;min-width:0;padding:9px 14px;display:flex;flex-direction:column;justify-content:center;gap:7px}
+.about b{font-size:14px;overflow-wrap:anywhere}
 .card{position:relative}
-.card .big{padding-right:52px}
-.remove{position:absolute;top:8px;right:8px;width:32px;height:32px;padding:0;border:none;border-radius:8px;background:none;color:var(--muted);font-size:18px;line-height:1}
+.card .big{padding-right:38px}
+.remove{position:absolute;top:calc(50% - 16px);right:8px;width:32px;height:32px;padding:0;border:none;border-radius:8px;background:none;color:var(--muted);font-size:18px;line-height:1}
 .remove:hover{background:var(--red-tint);color:var(--red)}
 .line{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px}
 .line b{font-size:14px;font-weight:700}
@@ -171,6 +177,23 @@ button.doc-row:hover{border-color:var(--green)}
 .finished{display:flex;flex-direction:column;gap:6px}
 .past{padding:8px 14px;border:1px solid var(--line-soft);border-radius:9px;background:#fff;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;color:var(--muted)}
 
+/* workflows */
+.wbutton{min-height:32px;padding:0 12px;font-size:12px}
+.wtabs{padding:0;justify-content:center}
+.wtabs button[aria-selected=true]{background:var(--green-tint);color:var(--green-dark)}
+.wsection{display:flex;flex-direction:column;gap:10px}
+.wcard,.wrow{padding:12px 16px;border:1px solid var(--line-soft);border-radius:12px;background:#fff;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
+.wlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.wactions,.wtools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.wtools input{flex:1 1 220px;min-width:0;height:36px;padding:0 12px;border:1px solid var(--line-strong);border-radius:10px;background:#fff;color:var(--ink);font:inherit}
+.btn.small-btn{min-height:30px;padding:0 10px;font-size:12px}
+.btn.danger-line{border-color:var(--red);color:var(--red)}
+.badge{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:var(--sunken);color:var(--muted);font-size:11px;font-weight:700}
+.badge.on{background:var(--green-tint);color:var(--green-dark)}
+.warn{color:var(--orange-text);font-weight:700}
+.wgraph{padding:10px;border-radius:8px;background:var(--page);white-space:pre;overflow-x:auto;font-size:12px}
+.wcard .alert,.wrow .alert{padding:4px 10px}
+
 /* a document */
 dialog{width:min(860px,calc(100vw - 48px));max-height:calc(100vh - 64px);padding:0;border:none;border-radius:16px;background:#fff;color:var(--text);box-shadow:0 24px 60px #09302640;overflow:hidden}
 dialog[open]{display:flex;flex-direction:column}
@@ -180,6 +203,10 @@ dialog::backdrop{background:#09302673}
 #confirm h2{font-size:16px}
 #confirm p{margin:0;overflow-wrap:anywhere}
 .choices{display:flex;justify-content:flex-end;gap:8px}
+.wtargets{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto}
+.wtargets li{display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.wtargets label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.wtargets input:disabled+b{color:var(--muted)}
 .btn.danger{border-color:var(--red);background:var(--red);color:#fff}
 .doc-head{flex:none;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 14px 14px 24px;border-bottom:1px solid var(--line-soft)}
 .doc-head h2{font-size:16px;overflow-wrap:anywhere}
@@ -210,6 +237,7 @@ dialog>.act{flex:none;padding:14px 24px;border-top:1px solid var(--line-soft);ba
 <a class="brand" href="/"><b>&gt;</b> factory<span class="cursor" aria-hidden="true"></span></a>
 <div id="headline" role="status"></div>
 <label>project <select id="project"></select></label>
+<button type="button" class="btn wbutton" data-view="workflows" id="workflows">Workflows</button>
 <div class="updates"><span id="update-status"></span><button type="button" class="link" id="check">Check for updates</button></div>
 </header>
 <main id="main"></main>
@@ -217,7 +245,8 @@ dialog>.act{flex:none;padding:14px 24px;border-top:1px solid var(--line-soft);ba
 <dialog id="confirm" aria-labelledby="confirm-title"></dialog>
 <script type="module">
 import { esc } from "/markdown.js";
-import { documentView, headline, historyView, homeView, removeView, sessionView, stepDocument } from "/view.js";
+import { defaultTargets, targetKey } from "/targets.js";
+import { confirmDefaultView, confirmInstallView, confirmUninstallView, defaultResultsView, documentView, headline, historyView, homeView, removeView, sessionView, stepDocument, useAsDefaultView, workflowsView } from "/view.js";
 
 const $ = (id) => document.getElementById(id);
 const doc = $("doc");
@@ -242,6 +271,14 @@ let message = null;
 let draft = "";
 let lastMain = "";
 let lastDoc = "";
+/** The Workflows view: what is open in it, and its data, read when it opens and after an action (not when the project menu changes: it covers every project). */
+const WTABS = ["defaults", "installed", "marketplace"];
+let wf = { tab: "defaults", filter: "", open: null, process: null, installing: null };
+let wfData = null;
+let wfError = null;
+/** The workflows data is to be read again. */
+let wfStale = true;
+let wfMarket = null;
 
 // ---------- Data ----------
 async function api(path, body) {
@@ -262,7 +299,16 @@ async function api(path, body) {
 function readHash() {
 	const p = new URLSearchParams(location.hash.slice(1));
 	selected = { project: p.get("project") || "", branch: p.get("branch") || "" };
+	const before = page;
 	page = p.get("view") || "";
+	const tab = p.get("tab");
+	wf.tab = WTABS.includes(tab) ? tab : "defaults";
+	// Back or Forward into the Workflows view loads it again, as its button does.
+	if (page === "workflows" && before !== "workflows") {
+		wfStale = true;
+		wfMarket = null;
+		wf = { ...wf, open: null, process: null };
+	}
 	if (!selected.branch) filter = selected.project;
 }
 function writeHash(push) {
@@ -271,6 +317,7 @@ function writeHash(push) {
 	if (project) p.set("project", project);
 	if (selected.branch) p.set("branch", selected.branch);
 	else if (page) p.set("view", page);
+	if (!selected.branch && page === "workflows" && wf.tab !== "defaults") p.set("tab", wf.tab);
 	const h = p.toString();
 	// A move the developer makes gets its own history entry, so Back returns to the list.
 	if (location.hash.slice(1) !== h) history[push ? "pushState" : "replaceState"](null, "", h ? `#${h}` : location.pathname);
@@ -289,6 +336,11 @@ function leave() {
 }
 function go(to) {
 	leave();
+	if (to.page === "workflows" && page !== "workflows") {
+		wfStale = true;
+		wfMarket = null;
+		wf = { ...wf, tab: to.tab || "defaults", open: null, process: null };
+	}
 	selected = { project: to.project || "", branch: to.branch || "" };
 	page = to.page || "";
 	writeHash(true);
@@ -312,6 +364,10 @@ async function refresh() {
 			}
 		}
 		const finished = page === "history" && !branch ? (await api("/api/history")).tasks : past;
+		if (page === "workflows" && !branch) {
+			if (wfStale) await loadWorkflows();
+			if (wf.tab === "marketplace" && !wfMarket) await loadMarket(false);
+		}
 		if (mine !== turn) return;
 		state = next;
 		detail = found;
@@ -323,6 +379,37 @@ async function refresh() {
 		message = { kind: "offline", text: `Cannot reach factory ui: ${e.message}` };
 	}
 	render();
+}
+
+/** Reads the Workflows view's data, for every known project: not on the 3 s tick, it reads every workflow folder. */
+async function loadWorkflows() {
+	wfStale = false;
+	try {
+		wfData = await api("/api/workflows");
+		wfError = null;
+	} catch (e) {
+		wfData = null;
+		wfError = e.message;
+	}
+}
+// One load at a time: the tab click and the 3 s refresh would otherwise both fetch the
+// list while it is empty. A Refresh waits for the load under way, then asks again.
+let marketLoading = null;
+function loadMarket(force) {
+	if (marketLoading && !force) return marketLoading;
+	const run = (marketLoading ?? Promise.resolve())
+		.then(async () => {
+			try {
+				wfMarket = force ? await api("/api/marketplace/refresh", {}) : await api("/api/marketplace");
+			} catch (e) {
+				wfMarket = { entries: wfMarket?.entries ?? [], fetched_at: wfMarket?.fetched_at ?? null, error: e.message, partial: false, installed: wfMarket?.installed ?? [] };
+			}
+		})
+		.finally(() => {
+			if (marketLoading === run) marketLoading = null;
+		});
+	marketLoading = run;
+	return run;
 }
 
 // ---------- Render ----------
@@ -348,6 +435,8 @@ function renderHeader() {
 }
 
 function mainHtml() {
+	if (!selected.branch && page === "workflows")
+		return (wfError ? `<div class="alert error" role="alert">${esc(wfError)}</div>` : "") + workflowsView(wfData, wfMarket, wf);
 	if (!selected.branch) return page === "history" ? historyView(past, filter) : homeView(state, filter);
 	if (detail) return sessionView(detail, view, filter ? state.tasks.filter((t) => t.project === filter) : state.tasks);
 	const back = '<button type="button" class="btn" data-view="">All sessions</button>';
@@ -361,8 +450,8 @@ function replace(root, html, fresh) {
 	const at = {};
 	for (const el of root.querySelectorAll("[data-keep]")) at[el.dataset.keep] = [el.scrollLeft, el.scrollTop, el.scrollHeight - el.clientHeight - el.scrollTop < 8];
 	const active = root.contains(document.activeElement) ? document.activeElement : null;
-	const key = active && (active.id ? `#${active.id}` : ["tab", "step", "act", "open", "doc", "remove", "branch"].filter((k) => active.dataset[k]).map((k) => `[data-${k}="${CSS.escape(active.dataset[k])}"]`)[0]);
-	const range = active?.tagName === "TEXTAREA" ? [active.selectionStart, active.selectionEnd] : null;
+	const key = active && (active.id ? `#${active.id}` : ["tab", "step", "act", "open", "doc", "remove", "branch", "wtab", "graph", "name", "uninstall", "install", "default"].filter((k) => active.dataset[k]).map((k) => `[data-${k}="${CSS.escape(active.dataset[k])}"]`)[0]);
+	const range = active?.tagName === "TEXTAREA" || active?.type === "search" ? [active.selectionStart, active.selectionEnd] : null;
 	root.innerHTML = html;
 	for (const el of root.querySelectorAll("[data-draft]")) el.value = draft;
 	for (const el of root.querySelectorAll("[data-keep]")) {
@@ -439,13 +528,23 @@ async function act(kind) {
 	await refresh();
 }
 
+/** What the confirmation dialog does when the developer confirms. */
+let onConfirm = null;
+function ask(html, confirmed) {
+	onConfirm = confirmed;
+	picking = null;
+	confirmBox.innerHTML = html;
+	if (!confirmBox.open) confirmBox.showModal();
+}
+
 /** The session the confirmation is about. */
 let removing = null;
 function askRemove({ project, branch }) {
-	removing = state.tasks.find((t) => t.project === project && t.branch === branch) ?? null;
+	// A task that cannot be shown is not in the list: its alert names it.
+	removing = state.tasks.find((t) => t.project === project && t.branch === branch)
+		?? ((state.problems ?? []).some((p) => p.project === project && p.branch === branch) ? { project, branch, title: branch } : null);
 	if (!removing) return;
-	confirmBox.innerHTML = removeView(removing);
-	confirmBox.showModal();
+	ask(removeView(removing), removeSession);
 }
 async function removeSession(button) {
 	const { project, branch } = removing;
@@ -496,6 +595,141 @@ async function openApp(button) {
 	render();
 }
 
+// ---------- Workflows ----------
+/** The "Use <name> as the default of…" popup on screen: its targets, what is ticked, and what confirming does. */
+let picking = null;
+/** Runs a workflows action, says how it went, then reads the view's data again. */
+async function wfAct(path, body, said) {
+	let result = null;
+	try {
+		result = await api(path, body);
+		message = { kind: "info", text: said(result) };
+	} catch (e) {
+		message = { kind: "error", text: e.message };
+	}
+	if (confirmBox.open) confirmBox.close();
+	wfStale = true;
+	await refresh();
+	// Each target with its file, written or its error (spec AC-4c).
+	if (result?.results?.length) ask(defaultResultsView(result.results), null);
+	return result;
+}
+const resultsSaid = (results) => {
+	const failed = results.filter((r) => !r.written && r.error !== "already its default").length;
+	return failed ? `${failed} of ${results.length} defaults could not be changed: see why below.` : "Defaults changed. Tasks already started keep their workflow.";
+};
+/** The body of POST /api/workflows/default and of an install's default: the ticked targets. */
+/** Ticked keys are targetKey's: "machine", or "project:<name>" (a project may be named machine). */
+const targetsBody = (ticked) => ({ machine: ticked.includes("machine"), projects: ticked.filter((k) => k.startsWith("project:")).map((k) => k.slice("project:".length)) });
+/** Opens the popup with checkboxes; `then` gets the ticked targets. */
+function askTargets(name, targets, then) {
+	ask(useAsDefaultView(name, targets, []), (b) => {
+		const ticked = picking ? [...picking.ticked] : [];
+		if (!ticked.length) return;
+		b.disabled = true;
+		then(ticked, targets.filter((t) => ticked.includes(targetKey(t))));
+	});
+	picking = { name, targets, ticked: new Set() };
+}
+function onTick(input) {
+	if (!picking || !input.dataset.target) return;
+	if (input.checked) picking.ticked.add(input.dataset.target);
+	else picking.ticked.delete(input.dataset.target);
+	confirmBox.innerHTML = useAsDefaultView(picking.name, picking.targets, [...picking.ticked]);
+	confirmBox.querySelector(`[data-target="${CSS.escape(input.dataset.target)}"]`)?.focus();
+}
+function askUseAsDefault(name, project) {
+	if (!wfData) return;
+	const workflow = project ? { name, project } : { name };
+	askTargets(name, defaultTargets(wfData, workflow), (ticked) =>
+		wfAct("/api/workflows/default", { workflow, ...targetsBody(ticked) }, (r) => resultsSaid(r.results)));
+}
+/** The Change menu of one target: confirm, then write that target only. */
+function askDefault(scope, project, name, owner) {
+	if (!wfData) return;
+	const target = scope === "project" ? wfData.projects.find((p) => p.name === project) : null;
+	if (scope === "project" && (!target || target.error || !target.file)) return;
+	const file = target ? target.file : wfData.machine.file;
+	const workflow = name === null ? null : owner ? { name, project: owner } : { name };
+	ask(confirmDefaultView({ scope, name, file, project }), async (b) => {
+		b.disabled = true;
+		await wfAct("/api/workflows/default", { workflow, machine: scope === "machine", projects: target ? [target.name] : [] }, (r) => resultsSaid(r.results));
+	});
+}
+function askUninstall(name) {
+	const row = wfData?.rows.find((r) => r.kind === "installed" && r.name === name);
+	if (!row) return;
+	ask(confirmUninstallView(row), async (b) => {
+		b.disabled = true;
+		await wfAct("/api/workflows/uninstall", { name }, (r) => `Uninstalled: ${r.dir} deleted.${r.warnings.length ? ` Warnings: ${r.warnings.join(" ")}` : ""}`);
+	});
+}
+/** The folder a marketplace clone will take, as the server names it. */
+const cloneFolder = (url) => url.replace(/\/+$/, "").replace(/\.git$/, "").split(/[/:]/).pop() ?? "";
+function askInstall(repo, useDefault) {
+	const entry = wfMarket?.entries.find((e) => e.repo === repo);
+	if (!entry || wf.installing) return;
+	if (!useDefault) return ask(confirmInstallView(entry, null), () => install(entry, null));
+	if (!wfData) return;
+	askTargets(entry.title, defaultTargets(wfData, { name: cloneFolder(entry.clone_url) }), (ticked, chosen) =>
+		ask(confirmInstallView(entry, chosen), () => install(entry, ticked)));
+}
+async function install(entry, ticked) {
+	confirmBox.close();
+	wf.installing = entry.repo;
+	render();
+	const body = { repo: entry.repo, ...(ticked ? { default: targetsBody(ticked) } : {}) };
+	await wfAct("/api/workflows/install", body, (r) =>
+		`Installed ${r.installed} in ${r.dir}.${r.results ? ` ${resultsSaid(r.results)}` : ""}`);
+	wf.installing = null;
+	await loadMarket(false);
+	render();
+}
+async function toggleGraph(key) {
+	wf.open = wf.open === key ? null : key;
+	if (wf.tab !== "marketplace" || !wf.open) return render();
+	if (wf.process?.repo !== key) wf.process = null;
+	render();
+	if (wf.process) return;
+	let process;
+	try {
+		const r = await api(`/api/marketplace/process?repo=${encodeURIComponent(key)}`);
+		process = { repo: key, graph: r.graph, types: r.types, error: null };
+	} catch (e) {
+		process = { repo: key, graph: null, types: [], error: e.message };
+	}
+	if (wf.open === key) wf.process = process;
+	render();
+}
+function onWorkflowsClick(b) {
+	const d = b.dataset;
+	if (d.wtab) {
+		wf = { ...wf, tab: d.wtab, open: null, process: null };
+		if (d.wtab === "marketplace") wfMarket = null;
+		writeHash(false);
+		render();
+		if (d.wtab === "marketplace") loadMarket(false).then(render);
+	} else if (d.graph) toggleGraph(d.graph);
+	else if (d.useDefault) askUseAsDefault(d.useDefault, d.project);
+	else if (d.uninstall) askUninstall(d.uninstall);
+	else if (d.install) askInstall(d.install, false);
+	else if (d.installUse) askInstall(d.installUse, true);
+	else if ("refresh" in d) {
+		b.disabled = true;
+		loadMarket(true).then(render);
+	} else return false;
+	return true;
+}
+$("main").addEventListener("change", (e) => {
+	const scope = e.target.dataset?.default;
+	if (!scope) return;
+	const value = e.target.value;
+	const owner = e.target.selectedOptions[0]?.dataset.owner;
+	e.target.value = "";
+	if (value) askDefault(scope, e.target.dataset.project, value === "-" ? null : value, owner);
+});
+$("workflows").addEventListener("click", () => go({ page: "workflows" }));
+
 // A smaller window or a late font moves the end of the log: keep it in view, unless the developer scrolled up.
 let atEnd = true;
 $("main").addEventListener("scroll", ({ target: el }) => {
@@ -512,6 +746,7 @@ function onClick(e) {
 	const b = e.target.closest("button");
 	if (!b) return;
 	const { act: action, doc: name, step, tab } = b.dataset;
+	if (page === "workflows" && !selected.branch && onWorkflowsClick(b)) return;
 	if (action) act(action);
 	else if (b.dataset.remove) askRemove(b.dataset);
 	else if (b.dataset.open) openApp(b);
@@ -535,11 +770,19 @@ $("main").addEventListener("click", onClick);
 doc.addEventListener("click", (e) => (e.target === doc ? doc.close() : onClick(e)));
 confirmBox.addEventListener("click", (e) => {
 	const b = e.target.closest("button");
-	if (b && "confirm" in b.dataset) removeSession(b);
+	if (b && "confirm" in b.dataset) onConfirm?.(b);
 	else if (e.target === confirmBox || b) confirmBox.close();
+});
+confirmBox.addEventListener("change", (e) => {
+	if (e.target.matches('input[type="checkbox"]')) onTick(e.target);
 });
 doc.addEventListener("close", () => { openDoc = null; lastDoc = ""; });
 document.addEventListener("input", (e) => {
+	if (e.target.matches("[data-filter]")) {
+		wf.filter = e.target.value;
+		render();
+		return;
+	}
 	if (!e.target.matches("[data-draft]")) return;
 	draft = e.target.value;
 	for (const el of document.querySelectorAll("[data-draft]")) if (el !== e.target) el.value = draft;

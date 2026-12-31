@@ -1,10 +1,10 @@
 import type { Config } from "../config";
+import { resolveEffective } from "../defaults";
 import { render, table } from "../output";
 import type { Progress } from "../process";
 import { pendingQuestions } from "../questions";
 import { listTasks, type Task } from "../state";
 import { taskTitle } from "../title";
-import { resolveWorkflow } from "../workflow";
 
 const STATUS_LABEL: Record<Progress["status"], string> = {
 	active: "in progress",
@@ -23,9 +23,7 @@ export function status(config: Config | null, home: string): string {
 	const tasks = listTasks(home, config?.project).filter(
 		(t) => t.progress.status !== "done",
 	);
-	const workflow = config
-		? resolveWorkflow(config.workflow, config.root, home).name
-		: null;
+	const workflow = config ? resolveEffective(config, home).name : null;
 	const header = {
 		project: config?.project ?? null,
 		workflow: workflow,

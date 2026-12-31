@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadConfig } from "../config";
+import { resolveEffective } from "../defaults";
 import { processGraph } from "../graph";
 import { type HeaderValue, render } from "../output";
 import { ProcessError, parseProcess } from "../process";
@@ -21,11 +22,9 @@ export function graph(
 			throw new ProcessError(`process file not found: ${path}`);
 	} else {
 		const config = options.defaultWorkflow ? null : loadConfig(ctx.cwd);
-		const workflow = resolveWorkflow(
-			config?.workflow ?? null,
-			config?.root ?? ctx.cwd,
-			ctx.home,
-		);
+		const workflow = config
+			? resolveEffective(config, ctx.home)
+			: resolveWorkflow(null, ctx.cwd, ctx.home);
 		header.workflow = workflow.name;
 		path = workflow.process;
 	}

@@ -6,19 +6,44 @@ export function tmp(prefix = "factory-test-"): string {
 	return mkdtempSync(join(tmpdir(), prefix));
 }
 
-/** The marketplace's answer as a local file: no test calls GitHub. Repos are owner/name → clone URL. */
-export function marketplace(repos: Record<string, string>): string {
+/** A marketplace repo's search fields beyond its clone URL. */
+export interface MarketRepo {
+	clone_url: string;
+	description?: string | null;
+	stargazers_count?: number;
+	pushed_at?: string;
+	html_url?: string;
+	archived?: boolean;
+}
+
+/** The marketplace's answer as a local file: no test calls GitHub. Repos are owner/name → clone URL, or its fields. */
+export function marketplace(
+	repos: Record<string, string | MarketRepo>,
+): string {
 	const file = join(tmp("factory-market-"), "search.json");
-	const items = Object.entries(repos).map(([full_name, clone_url]) => ({
-		full_name,
-		name: full_name.split("/")[1],
-		clone_url,
-		archived: false,
-	}));
+	const items = Object.entries(repos).map(([full_name, repo]) => {
+		const fields = typeof repo === "string" ? { clone_url: repo } : repo;
+		return {
+			full_name,
+			name: full_name.split("/")[1],
+			html_url: `https://github.com/${full_name}`,
+			description: null,
+			stargazers_count: 0,
+			pushed_at: "2026-12-01T00:00:00Z",
+			archived: false,
+			...fields,
+		};
+	});
 	writeFileSync(file, JSON.stringify({ items }));
 	return `file://${file}`;
 }
 process.env.FACTORY_MARKETPLACE_URL ??= marketplace({});
+
+/** Puts an environment variable back: deleted when it was unset (assigning undefined would store "undefined"). */
+export function restoreEnv(name: string, value: string | undefined): void {
+	if (value === undefined) delete process.env[name];
+	else process.env[name] = value;
+}
 
 /** Writes a file tree: { "a/b.txt": "content" }. */
 export function writeTree(root: string, files: Record<string, string>): void {
