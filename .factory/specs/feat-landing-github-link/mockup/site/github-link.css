@@ -1,0 +1,23 @@
+/* The only new style of this mockup: the GitHub mark beside its label.
+   The link itself keeps the existing `.links a` rules (AC-7). */
+.links a.gh {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4em;
+}
+.links a.gh .gh-mark {
+	width: 1em;
+	height: 1em;
+	flex: none;
+}
+/* On phones the four links must fit on one line at 375 px (AC-9): the mark
+   (about 22 px with its gap) would push GitHub to a second line, so only the label stays. */
+@media (max-width: 480px) {
+	.links a.gh .gh-mark {
+		display: none;
+	}
+}
+/* Mockup only: the label-only variant on every width (?mark=off) */
+.no-mark .links a.gh .gh-mark {
+	display: none;
+}

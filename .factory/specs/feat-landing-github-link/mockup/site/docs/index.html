@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docs · factory</title>
+<meta name="description" content="How to install factory, use it from Claude Code, configure a project and write a workflow.">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="../github-link.css">
+<script src="../mockup-state.js"></script>
+<script src="../site.js" defer></script>
+</head>
+<body>
+<header class="masthead">
+<nav class="nav">
+<a href="../index.html" class="logo m"><span class="accent">&gt;</span><span class="roll" aria-hidden="true"><span class="roll-in"><span>AI</span><span>Open</span><span>Agnostic</span><span>Augmented</span><span>Local</span><span>AI</span></span></span><span class="sr">AI</span><span>Software factory</span><span class="cur caret"></span></a>
+<div class="links"><a href="../marketplace/index.html">Workflow marketplace</a><a href="../docs/index.html" aria-current="page">Docs</a><a href="../blog/index.html">Blog</a><a href="https://github.com/Better-call-Regis/ai-software-factory" class="gh"><svg class="gh-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>GitHub</a></div>
+<a href="../index.html#install" class="btn-install"><span class="long">Install the best open-source software factory</span><span class="short">Install</span></a>
+</nav>
+</header>
+<div class="top">
+<section class="hero wrap slim"><div class="hero-text"><h1 class="m">Docs</h1>
+<p class="lead">Install factory, run your first task, write your workflow.</p></div></section>
+</div>
+<main>
+<div class="wrap docs"><nav class="toc" aria-label="On this page"><p class="label">On this page</p><ul><li><a href="#install">Install</a></li><li><a href="#your-first-feature">Your first feature</a></li><li><a href="#workflows">Workflows</a></li><li><a href="#follow-the-work">Follow the work</a></li><li><a href="#good-to-know">Good to know</a></li><li><a href="#install-by-hand">Install by hand</a></li><li><a href="#commands">Commands</a></li><li><a href="#configuration">Configuration</a></li><li><a href="#workflow-reference">Workflow reference</a></li><li><a href="#the-default-process">The default process</a></li><li><a href="#feedback-at-any-time">Feedback at any time</a></li><li><a href="#subagents-factory-run">Subagents: factory run</a></li><li><a href="#local-dashboard">Local dashboard</a></li><li><a href="#desktop-app">Desktop app</a></li><li><a href="#specs">Specs</a></li><li><a href="#clean-up-worktrees">Clean up worktrees</a></li><li><a href="#where-files-live">Where files live</a></li><li><a href="#update-and-uninstall">Update and uninstall</a></li><li><a href="#contributing">Contributing</a></li><li><a href="#licence">Licence</a></li></ul></nav><article class="prose"><h2 id="install">Install</h2>
+<p>You need:</p>
+<ul>
+<li>macOS or Linux, and git;</li>
+<li>a coding agent: <a href="https://claude.com/claude-code">Claude Code</a>, <a href="https://opencode.ai">OpenCode</a> or <a href="https://developers.openai.com/codex">Codex</a>;</li>
+<li>the <a href="https://cli.github.com">GitHub CLI</a>, signed in (<code>gh auth login</code>), to open the pull requests.</li>
+</ul>
+<p>Then run this command. It needs no admin rights:</p>
+<pre><code class="language-bash">curl -fsSL https://github.com/Better-call-Regis/ai-software-factory/releases/latest/download/install.sh | sh
+</code></pre>
+<p>This installs the <code>factory</code> command, its skills for your coding agent and the <a href="#follow-the-work">AI Factory desktop app</a>. If the script says that <code>~/.local/bin</code> is not in your <code>PATH</code>, add it. You can also <a href="#install-by-hand">install by hand</a>.</p>
+<h2 id="your-first-feature">Your first feature</h2>
+<p>In your coding agent, from your project:</p>
+<pre><code class="language-text">/factory &quot;add a PDF export to the reports page&quot;
+</code></pre>
+<p>The first time, your agent sets up the project for you: it looks at your repos, asks you a few questions and writes the configuration. Then, with the default workflow:</p>
+<ol>
+<li><strong>Spec, then plan.</strong> The factory writes each one and waits for you. Say &quot;approve&quot;, or say what to change.</li>
+<li><strong>Tests, code, checks, reviews.</strong> It works alone here. When a check or a review fails, it fixes the code and tries again.</li>
+<li><strong>Your test.</strong> It gives you a short test plan. Report a bug and it goes back to work.</li>
+<li><strong>Pull request.</strong> It opens one per repo it changed. You merge.</li>
+</ol>
+<p>Closed your agent in the middle? Open it again and ask it to resume the factory task.</p>
+<p>In Codex, type <code>$factory</code> instead of <code>/factory</code>, and let it run <code>factory</code> commands outside its sandbox when it asks. In OpenCode, you can also ask in plain words: &quot;use the factory skill to add a PDF export&quot;.</p>
+<h2 id="workflows">Workflows</h2>
+<p>A workflow is the path a request follows: its steps, who does each one, and where the work goes back to when something is wrong. A step is one of four things:</p>
+<table>
+<thead>
+<tr><th>Step</th><th>What happens</th></tr>
+</thead>
+<tbody>
+<tr><td>An agent</td><td>A coding agent does the work: write the spec, draw a mockup, write code…</td></tr>
+<tr><td>A script</td><td>Your own command runs: tests, lint…</td></tr>
+<tr><td>Some reviews</td><td>The work is checked: code review, SEO, security…</td></tr>
+<tr><td>You</td><td>You approve, or send the work back with a comment</td></tr>
+</tbody>
+</table>
+<h3 id="ready-to-use">Ready to use</h3>
+<table>
+<thead>
+<tr><th>Workflow</th><th>Use it to</th><th>Its path</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="https://github.com/Better-call-Regis/ai-software-factory/tree/main/workflows/default/"><strong>default</strong></a></td><td>Build any feature</td><td>spec → <strong>you</strong> → plan → <strong>you</strong> → tests → build → checks → reviews → <strong>your test</strong> → PR</td></tr>
+<tr><td><a href="https://github.com/Better-call-Regis/factory-workflow-web"><strong>web</strong></a></td><td>Build web pages</td><td>spec → mockup → UX review → <strong>you</strong> → plan → build → code, SEO and UX/UI reviews → PR</td></tr>
+<tr><td><a href="https://github.com/Better-call-Regis/factory-workflow-regis"><strong>regis</strong></a></td><td>Fix your Regis roadmap</td><td>read the roadmap → <strong>you</strong> → plan → <strong>you</strong> → fix → checks → reviews → PR</td></tr>
+</tbody>
+</table>
+<p>The <a href="https://augmented-software-factory.com/marketplace/">marketplace</a> lists every published workflow, with a drawing of its steps.</p>
+<h3 id="use-a-workflow">Use a workflow</h3>
+<p><code>/factory &quot;…&quot;</code> runs your project's workflow. To pick another one for a task, give its name:</p>
+<pre><code class="language-text">/factory workflow web &quot;add a pricing page&quot;
+</code></pre>
+<p>There is nothing to install first. The factory looks for the workflow on your machine, then on the marketplace, and downloads it. If it finds none, it asks you for its git address.</p>
+<p>To use a workflow for every task of the project:</p>
+<pre><code class="language-bash">factory workflow web --default
+</code></pre>
+<p><code>--global</code> makes it the workflow of every project of your machine that has none of its own. The dashboard's <strong>Workflows</strong> button does the same in a click: it shows your project's workflow and your machine's, the installed workflows, and the marketplace, where you can discover and install new ones.</p>
+<blockquote>
+<p><strong>Check before you run.</strong> A workflow holds instructions and scripts that run on your machine, and anyone can publish one. Look at its repo before you use a workflow you do not know.</p>
+</blockquote>
+<h3 id="make-your-own">Make your own</h3>
+<p>In your coding agent, type:</p>
+<pre><code class="language-text">/factory-process
+</code></pre>
+<p>It asks what each step does and draws the workflow as you go. No need to start from nothing: you can change the default one. When it works well for you, share it:</p>
+<pre><code class="language-text">/factory-process publish my workflow to the marketplace
+</code></pre>
+<p>The file format is in the <a href="#workflow-reference">workflow reference</a>.</p>
+<h2 id="follow-the-work">Follow the work</h2>
+<p>Open the <strong>AI Factory</strong> app, or run <code>factory ui</code> to get the same dashboard in your browser. You see each task's step, documents, code changes, reviews and what it would cost at API prices. You can approve or comment from there, and the app notifies you when a task waits for you.</p>
+<p>The app runs on Macs with Apple Silicon and on Linux x64. <code>factory ui</code> works everywhere the factory does.</p>
+<h2 id="good-to-know">Good to know</h2>
+<p><strong>Which agent does the work?</strong> The one you choose: Claude Code, Codex or OpenCode, for the whole workflow or step by step. If you choose nothing, the workflow decides; the default one uses Claude Code. See <a href="#configuration">Configuration</a>.</p>
+<p><strong>What does it cost?</strong> The factory is free. Your coding agents use your own subscription or API key, and a full workflow uses more than a single prompt.</p>
+<p><strong>What can the agents touch?</strong> They work without asking you to approve each action. On macOS, the factory runs Claude Code and OpenCode in the system's sandbox; Codex uses its own. On Linux, Claude Code and OpenCode have no sandbox yet. The macOS sandbox limits where they write: the task's own copy of your repos, git data, temporary folders, and the folders their tools need, such as caches. They can still read your files and use the network. See <a href="#subagents-factory-run">Subagents</a>.</p>
+<p><strong>How do I update it?</strong> Run <code>factory update</code>. The factory tells you when a new version is out.</p>
+<p><strong>How do I remove it?</strong> See <a href="#update-and-uninstall">Update and uninstall</a>.</p>
+<p>Everything else, such as all the commands, projects with several repos, or a database per task, is in the <a href="#install-by-hand">reference</a>.</p>
+<h2 id="install-by-hand">Install by hand</h2>
+<p>Download the binary for your platform from the <a href="https://github.com/Better-call-Regis/ai-software-factory/releases">releases</a>: <code>factory-darwin-arm64</code> (Apple Silicon), <code>factory-darwin-x64</code> (Intel Mac), <code>factory-linux-x64</code> or <code>factory-linux-arm64</code>. For example:</p>
+<pre><code class="language-bash">mkdir -p /tmp/factory-install &amp;&amp; curl -fsSL -o /tmp/factory-install/factory-darwin-arm64 https://github.com/Better-call-Regis/ai-software-factory/releases/latest/download/factory-darwin-arm64
+</code></pre>
+<pre><code class="language-bash">mkdir -p ~/.local/bin &amp;&amp; mv /tmp/factory-install/factory-darwin-arm64 ~/.local/bin/factory &amp;&amp; chmod +x ~/.local/bin/factory
+</code></pre>
+<p>If macOS refuses to open it, remove the quarantine flag:</p>
+<pre><code class="language-bash">xattr -d com.apple.quarantine ~/.local/bin/factory
+</code></pre>
+<p><code>factory update --app</code> then installs the desktop app. Each release also ships a <code>checksums.txt</code> with the SHA-256 of every CLI binary.</p>
+<h2 id="commands">Commands</h2>
+<p>You rarely type these yourself: your coding agent does, through the skill. They are useful to check on a task.</p>
+<table>
+<thead>
+<tr><th>Command</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>factory --init [--project]</code></td><td>Sets up the project. Runs by itself when no config is found.</td></tr>
+<tr><td><code>factory start &quot;&lt;request&gt;&quot; --branch &lt;name&gt; --title &quot;&lt;title&gt;&quot;</code></td><td>Creates a task and its worktrees; the agent picks the branch and a short title</td></tr>
+<tr><td><code>factory workflow &lt;name&gt; &quot;&lt;request&gt;&quot; --branch &lt;name&gt; --title &quot;&lt;title&gt;&quot;</code></td><td>The same with another workflow, downloaded from the marketplace when it is not on this machine</td></tr>
+<tr><td><code>factory step [--branch &lt;name&gt;]</code></td><td>Shows the step to do now, without changing anything</td></tr>
+<tr><td><code>factory done [--branch &lt;name&gt;] [--pr &lt;url&gt;…]</code></td><td>Closes the step, runs scripts and reviews</td></tr>
+<tr><td><code>factory run [--branch &lt;name&gt;] [--once]</code></td><td>Runs the steps headless, each in a subagent, until you are needed</td></tr>
+<tr><td><code>factory log [--branch &lt;name&gt;] [--lines &lt;n&gt;]</code></td><td>Shows the end of the latest subagent's log</td></tr>
+<tr><td><code>factory ask &quot;&lt;question&gt;&quot;</code></td><td>A subagent asks you something; waits for the answer and prints it</td></tr>
+<tr><td><code>factory answer &quot;&lt;answer&gt;&quot; [--id &lt;n&gt;]</code></td><td>Answers a subagent's pending question</td></tr>
+<tr><td><code>factory wait [--branch &lt;name&gt;]</code></td><td>Waits for your answer in <code>factory ui</code> or a subagent's question, then returns the next step</td></tr>
+<tr><td><code>factory approve [--branch &lt;name&gt;]</code></td><td>Approves a human step, or continues a blocked task</td></tr>
+<tr><td><code>factory feedback &quot;&lt;text&gt;&quot; [--goto &lt;step&gt;] [--branch &lt;name&gt;]</code></td><td>Passes on your feedback, at a human step or <a href="#feedback-at-any-time">while a step is running</a></td></tr>
+<tr><td><code>factory status</code></td><td>Lists open tasks and their workflow, for this project or for all projects</td></tr>
+<tr><td><code>factory clean [&lt;branch&gt;…]</code></td><td>Lists the worktrees to clean up, or removes those of the given branches; branches and tasks stay</td></tr>
+<tr><td><code>factory workflow &lt;name, folder or git URL&gt; [--default] [--global]</code></td><td>Finds and checks a workflow, no task started; <code>--default</code>: project's workflow, <code>--global</code>: machine's</td></tr>
+<tr><td><code>factory workflow &lt;name&gt; --uninstall</code></td><td>Deletes an installed workflow, unless a default or an open task uses it</td></tr>
+<tr><td><code>factory graph [process.yaml] [--default]</code></td><td>Draws a process: the file, the default workflow's or the project's</td></tr>
+<tr><td><code>factory ui [--port &lt;n&gt;] [--no-open]</code></td><td>Opens the local dashboard in the browser</td></tr>
+<tr><td><code>factory update</code></td><td>Updates the CLI and the skills to the latest release</td></tr>
+</tbody>
+</table>
+<p>Every command prints Markdown with a YAML header, readable by you and by your coding agent.</p>
+<h2 id="configuration">Configuration</h2>
+<p><code>.factory/config.yaml</code> (or <code>factory.yaml</code> at the repo root, with <code>factory --init --project</code>):</p>
+<pre><code class="language-yaml">base_branch: main # branch the worktrees start from, and the PRs target
+repos: # the repos of your stack; the first one holds the config
+  - path: .
+    copy: [.env] # git-ignored files to copy into each new worktree
+  - path: ../api
+    copy: [.env]
+    base_branch: develop # optional: this repo starts from and targets another branch
+specs_dir: specs/ # where specs, plans and test plans go
+plans_dir: null # optional: where plans go, when not with the specs (e.g. tasks/)
+reports_dir: null # default: ~/.factory/reports/&lt;project&gt;/&lt;branch&gt;/
+max_failed_reviews: 15 # failed reviews in a row before asking you
+workflow: null # default workflow; see below
+setup: .factory/setup.sh # optional: run once per task, after its worktrees are created
+stack: .factory/stack.sh # optional: started by the agent for the human test
+cleanup_after_days: 14 # days without activity before a task's worktrees are proposed for cleanup
+run: # optional: the coding agent and model of factory run's subagents
+  coding_agent: opencode # every workflow agent, and the agent reviews that name no agent
+  model: opencode/deepseek-v4.1-flash-free
+  permissions: auto # Claude Code subagents: auto (default) or bypass (no permission check)
+  sandbox: true # macOS: subagents write only in the task's worktrees (default)
+  writable: [] # more folders they may write in, e.g. [~/.wdm]
+  max_parallel_agents: 4 # agent reviews of one step that run at the same time (default)
+  agents: # per workflow agent or review id: wins over the rest
+    spec: { coding_agent: claude-code, model: sonnet }
+</code></pre>
+<p>Without a <code>run</code> section, each subagent uses the <code>coding_agent</code> and <code>model</code> of its workflow agent's header, <code>claude-code</code> when it gives none. When the <code>run</code> section changes an agent's coding agent, the workflow's model no longer applies: give one in <code>run</code>, or the coding agent uses its own default. An agent review that names its <code>agent:</code> in <code>reviews.yaml</code> keeps it (<code>/code-review</code> is a Claude Code command) unless <code>run.agents.&lt;review id&gt;</code> changes it; one that names none runs with the <code>run</code> section's coding agent and model, <code>claude-code</code> and its default model without one.</p>
+<p><code>.factory/control.sh</code> is your control script: it runs your fast checks (lint, unit tests) and gets <code>--all</code> for the full test suite at the review step. It runs in the main worktree with these variables: <code>FACTORY_PROJECT</code>, <code>FACTORY_BRANCH</code>, <code>FACTORY_STEP</code>, <code>FACTORY_TASK_DIR</code>, <code>FACTORY_WORKTREES</code> (colon-separated) and <code>FACTORY_SLUG</code>.</p>
+<p><code>.factory/setup.sh</code>, when <code>setup</code> names it, prepares the task's own resources so that parallel tasks share nothing, typically a local database per task. <code>factory start</code> runs it once in the main worktree, after the worktrees are created and the <code>copy</code> files copied, with <code>FACTORY_PROJECT</code>, <code>FACTORY_BRANCH</code>, <code>FACTORY_TASK_DIR</code>, <code>FACTORY_WORKTREES</code> and <code>FACTORY_SLUG</code> (project and branch, lowercase, <code>[a-z0-9_]</code>, e.g. <code>demo_feat_pdf_export</code>). If it fails, the task is not created. <code>factory --init</code> offers to write it. Example:</p>
+<pre><code class="language-sh">#!/bin/sh
+set -e
+createdb &quot;$FACTORY_SLUG&quot; 2&gt;/dev/null || true   # already there: keep it
+echo &quot;DATABASE_URL=postgres://localhost/$FACTORY_SLUG&quot; &gt;&gt; .env
+bun run db:migrate
+</code></pre>
+<p>factory does not drop the database when it removes a task's worktrees (see <a href="#clean-up-worktrees">Clean up worktrees</a>): <code>dropdb &lt;slug&gt;</code> when you clean them up.</p>
+<p><code>.factory/stack.sh</code>, when <code>stack</code> names it, starts the task's local stack for the human test: before showing you the test plan, the agent runs it in the background from the task's main worktree, with the same variables, gives you the URLs it prints, and stops it once you have answered. It starts the services from the worktrees in <code>FACTORY_WORKTREES</code>, never from your main repo, on ports no other task uses. Without it, the agent still starts the project from the worktrees when it runs locally. <code>factory --init</code> offers to write it.</p>
+<h2 id="workflow-reference">Workflow reference</h2>
+<p>A workflow changes the process, the reviews or the agent prompts. It is a folder with any of <code>process.yaml</code>, <code>reviews.yaml</code> and <code>agents/&lt;name&gt;.md</code>; every missing file falls back to the default workflow. It can also bring the skills it needs (see <a href="#skills-a-workflow-needs">Skills a workflow needs</a>).</p>
+<p>There is nothing to install beforehand. To run a task with a workflow, type its name in your coding agent (<code>$factory</code> in place of <code>/factory</code> in Codex):</p>
+<pre><code>/factory workflow web &quot;Add a pricing page&quot;
+</code></pre>
+<p>factory looks for <code>web</code>:</p>
+<ol>
+<li>on your machine: the project's <code>workflows/web/</code> folder, then the workflows already downloaded in <code>~/.factory/workflows/</code>;</li>
+<li>on the <a href="https://augmented-software-factory.com/marketplace/">marketplace</a>: the public GitHub repo named <code>factory-workflow-web</code> (or <code>factory-web</code>, or <code>web</code>) with the topic <code>software-factory-workflow</code>. It is downloaded, checked and used right away, and factory says which repo it comes from. When several repos have that name, factory lists them and downloads none. GitHub limits searches made without an account: when it refuses one, factory asks again with the GitHub CLI if you are signed in;</li>
+<li>otherwise, it asks you for the workflow's git URL.</li>
+</ol>
+<p>The task keeps that workflow to the end, whatever the project's workflow is; <code>factory status</code> and the dashboard show each task's workflow. In place of a name, you can give a folder or a git URL, and <code>default</code> is the default workflow.</p>
+<p>A workflow holds instructions and scripts that run on your machine, and anyone can publish one on the marketplace: check the repo factory names before you use a workflow you do not know.</p>
+<p>Without a request, the same command finds and checks a workflow, and says what it needs, without starting a task:</p>
+<pre><code class="language-bash">factory workflow web                                                 # by its name
+factory workflow ./workflows/house                                   # a folder in your repo
+factory workflow git@github.com:my-team/factory-workflow-house.git   # a git repo, public or private
+factory workflow web --default                                       # and make it the project's workflow
+factory workflow web --global                                        # and make it the machine's workflow
+factory workflow web --uninstall                                     # delete an installed workflow
+</code></pre>
+<p>At each <code>factory workflow &lt;name&gt;</code>, factory checks whether the repo of a downloaded workflow has a newer version. If so, your agent asks you whether to update it, with a link to the changes, before it starts anything; <code>--update</code> and <code>--no-update</code> answer in advance. Open tasks that use the workflow follow the new version. When the repo cannot be reached, factory uses the installed version. A task started with the project's workflow (<code>/factory &quot;&lt;request&gt;&quot;</code>) does not check. Giving the git URL again pulls the latest version without asking. The default workflow is in <a href="https://github.com/Better-call-Regis/ai-software-factory/tree/main/workflows/default/"><code>workflows/default/</code></a>: start from a copy.</p>
+<p>The project's workflow is the <code>workflow:</code> line of <code>.factory/config.yaml</code>, which <code>--default</code> writes (the workflow's short name when it names the same folder). Without it, the project uses the machine's workflow: the <code>workflow:</code> line of <code>~/.factory/config.yaml</code>, which <code>--global</code> writes, and which holds nothing else for now. Both are run inside a project, <code>--global</code> too, since the workflow is checked against the project's config (outside one, factory offers to set the project up first). With both, the workflow is checked once, then each file is written: when one cannot be (a read-only file, for example), the command fails naming it, and says the other was written. Without either, it uses the default workflow. The machine's workflow can only be the default workflow or an installed one, never a project's own folder, even in a project with a <code>workflows/&lt;name&gt;</code> of the same name; when it names a workflow no longer on the machine, the commands that need it fail with &quot;workflow not found&quot;, naming <code>~/.factory/config.yaml</code>. <code>factory status</code> and <code>factory graph</code> give the workflow in use in their header. Commit <code>.factory/config.yaml</code> so the team uses the same workflow: a developer who does not have it gets it from the marketplace at their first task. If it is not on the marketplace, each developer runs <code>factory workflow &lt;git URL&gt;</code> once.</p>
+<p><code>factory start</code> records the workflow of every task, whatever chose it (the command, the project, the machine or <code>default</code>): changing a default never changes the workflow of a task already started. Before it writes a new default, <code>--default</code> and <code>--global</code> also record their current workflow in the tasks, open or done, started before this rule, when the change would move them.</p>
+<p><code>factory workflow &lt;name&gt; --uninstall</code> deletes <code>~/.factory/workflows/&lt;name&gt;</code>, its skills included; <code>&lt;name&gt;</code> is the folder name or its short name (<code>web</code> for <code>factory-workflow-web</code>), and when two installed folders share that short name, or none matches, it says which folders are installed. Only installed workflows go: not the default workflow, nor a project's own <code>workflows/&lt;name&gt;</code>. It refuses, deleting nothing, when the workflow is the machine's workflow, the workflow of a project factory knows (a project with a task) or of the project it runs in, or the workflow of an open task, whether named by its name, its folder or its git URL: it says which, and what to change first. A project config it cannot read is reported as a warning and does not block. The workflow of a finished task can go: the task stays in the dashboard's history, with its steps as its history recorded them.</p>
+<p>To build a process, type <code>/factory-process</code> in your coding agent (<code>$factory-process</code> in Codex). It asks you what each step does, where it goes back to on failure, and which agent or review it runs; after each step it shows the whole process, drawn by <code>factory graph</code>:</p>
+<pre><code>┌─────────────────────────────────────┐◄──┐
+│ build    agent builder              │   │
+└──────────────────┬──────────────────┘   │
+                   ▼                      │
+┌─────────────────────────────────────┐   │
+│ control  script .factory/control.sh ├───┘  on fail → build
+└──────────────────┬──────────────────┘
+                   ▼
+                  done
+</code></pre>
+<p>An agent review can lower its level round after round. In <code>reviews.yaml</code>, <code>{level}</code> in the command takes one value of <code>levels</code> per round of the reviews step, and the last value stays for the rounds after; the count starts again after your feedback. The default workflow does:</p>
+<pre><code class="language-yaml">- id: code-review
+  agent: claude-code
+  command: /code-review {level}
+  levels: [high, high, medium, medium, medium, low]
+  repos: changed
+</code></pre>
+<p>To keep one level, write it in the command and leave out <code>levels</code> (<code>command: /code-review high</code>); to change the steps, give your own list (<code>levels: [xhigh, high, medium]</code>).</p>
+<p>With <code>repos: changed</code>, an agent review runs once in each repo the task changed, from that repo's folder, and one <code>fail</code> fails the step. factory gives the reviewer the list of changed files, committed or not, new files included. The report's header must list the files it reviewed:</p>
+<pre><code class="language-yaml">verdict: pass
+reviewed:
+  - src/export.ts
+  - test/export.test.ts
+</code></pre>
+<p>A pass that leaves a changed file out is refused: <code>factory run</code> asks the reviewer once more, then stops and names the files. The list is what the reviewer declares: it catches a forgotten repo or file, not a careless reading. Without <code>repos</code>, an agent review runs once, in the main worktree, whatever the task changed elsewhere: keep that for a review that does not read the changes.</p>
+<p>The agent reviews of one <code>reviews</code> step run side by side, 4 at most per task: set <code>run.max_parallel_agents</code> in the config to change it, <code>1</code> to run them one after the other. With <code>repos: changed</code>, each repo counts as one. The script reviews run after them, one at a time. The step waits for every verdict, then writes one report. The reviewers share the task's worktrees: if yours change files or start a server on a fixed port, use <code>1</code>. Two <code>reviews</code> steps in <code>process.yaml</code> still follow each other; to run their reviews together, put them in one <code>reviews.yaml</code>.</p>
+<p>A workflow meant to run with any coding agent leaves out <code>coding_agent</code> and <code>model</code> in its agents' headers, and <code>agent:</code> in its agent reviews, with a command written as plain instructions rather than a Claude Code command: each developer's <code>run</code> section then picks the coding agent, <code>claude-code</code> without one.</p>
+<h3 id="skills-a-workflow-needs">Skills a workflow needs</h3>
+<p>A workflow lists the skills its agents and reviews use in <code>skills-lock.json</code>, the lock file of <a href="https://github.com/vercel-labs/skills"><code>npx skills</code></a>, which pins each skill to a commit. To add one, in the workflow's folder:</p>
+<pre><code class="language-bash">npx skills add coreyhaines31/marketingskills --skill seo-audit --agent codex -y
+</code></pre>
+<p>Commit <code>skills-lock.json</code> and add <code>.agents/</code> to the folder's <code>.gitignore</code>. factory installs the skills in the workflow's own folder (<code>.agents/skills/</code>), never in <code>~/.claude</code>, when it finds the workflow, and again at <code>factory run</code> when one is missing or changed since. <code>factory workflow &lt;name&gt;</code> lists what the workflow needs: its skills, and whether its coding agents are installed. Each agent and review step gives the subagent the path of the skills, so they work with Claude Code, Codex and OpenCode.</p>
+<p>This needs Node.js (<code>npx</code>; <code>FACTORY_NPX_BIN</code> points to another one) and access to the skills' repos. factory refuses a skill whose content does not match the lock file. A skill's instructions run with the subagents' permissions: read the skills of a workflow before you add it.</p>
+<h2 id="the-default-process">The default process</h2>
+<table>
+<thead>
+<tr><th>Step</th><th>Type</th><th>What happens</th></tr>
+</thead>
+<tbody>
+<tr><td><code>spec</code></td><td>agent</td><td>Writes the spec in your specs folder</td></tr>
+<tr><td><code>spec-validation</code></td><td>human</td><td>You approve or give feedback</td></tr>
+<tr><td><code>plan</code></td><td>agent</td><td>Writes the implementation plan</td></tr>
+<tr><td><code>plan-validation</code></td><td>human</td><td>You approve or give feedback</td></tr>
+<tr><td><code>tests</code></td><td>agent</td><td>Writes the failing tests of the plan, before any code (TDD)</td></tr>
+<tr><td><code>build</code></td><td>agent</td><td>Writes the code until the failing tests pass</td></tr>
+<tr><td><code>control</code></td><td>script</td><td>Runs <code>.factory/control.sh</code>; on failure, back to <code>build</code> with the report</td></tr>
+<tr><td><code>reviews</code></td><td>reviews</td><td>Runs the full tests and <code>/code-review</code> in each changed repo, at <code>high</code> on the first two rounds, <code>medium</code> on the next three, <code>low</code> after; on failure, back to <code>build</code></td></tr>
+<tr><td><code>test-plan</code></td><td>agent</td><td>Writes the test plan you will follow by hand</td></tr>
+<tr><td><code>human-test</code></td><td>human</td><td>You test; feedback goes back to <code>build</code> or <code>spec</code></td></tr>
+<tr><td><code>pr</code></td><td>agent</td><td>Commits what is not committed yet, then opens one PR per changed repo; closes without a PR only if nothing changed</td></tr>
+</tbody>
+</table>
+<h2 id="feedback-at-any-time">Feedback at any time</h2>
+<p>You do not have to wait for a human step to ask for a change: tell your coding agent, which runs <code>factory feedback &quot;&lt;text&gt;&quot; --goto &lt;step&gt;</code>. The rules, when the current step is not a human one:</p>
+<ul>
+<li><strong>Nothing is interrupted.</strong> The subagent at work finishes and its work is kept; then the task goes to the step <code>--goto</code> names, which gets your feedback. A script finishes too.</li>
+<li><strong>No review first.</strong> Agent reviews not started yet do not start. Those at work finish, but their verdict does not count as a failed review, nor does a script review that fails in the meantime, and the next round reviews everything again.</li>
+<li><strong>Findings are passed on.</strong> When reviews failed in the meantime, the step gets their findings with your feedback, in a <code>report</code> that says they were written before it; where the two disagree, your feedback wins. A step before the one that fixes failed reviews (<code>on_fail</code>), such as <code>spec</code>, gets your feedback alone: the code is built and reviewed again after it. The findings stay in the reports folder, in <code>NN-reviews-before-feedback.md</code> or <code>NN-reviews.md</code>.</li>
+<li><strong><code>--goto</code> is required</strong> and names an agent step of the process. If the task has not reached that step yet, the feedback waits for it: no step is skipped.</li>
+<li><strong>Several feedbacks</strong> for the same step are handed over together, in the order you gave them. For different steps, the task goes to the earliest one first; the others wait until the task reaches theirs.</li>
+<li><strong>When no <code>factory run</code> is at work</strong>, the next one hands the feedback over before anything else.</li>
+<li><strong>On a blocked task</strong>, feedback means that you want to go on: the task resumes at the step <code>--goto</code> names and the count of failed reviews goes back to zero. For a step the task has not reached yet, the feedback is kept and the task stays blocked.</li>
+<li><strong>A done task</strong> takes no feedback: start a new one.</li>
+</ul>
+<p>Until it is handed over, <code>factory step</code> shows where it goes, in <code>queued_feedback</code>. At a human step, feedback works as before: it goes to the previous agent step at a validation, and to one of the steps listed in <code>goto</code> where the step has them.</p>
+<h2 id="subagents-factory-run">Subagents: <code>factory run</code></h2>
+<p>The session you talk to is the orchestrator: it runs the loop and talks to you. The work of each step goes to a subagent: Claude starts <code>factory run</code> in the background, and <code>factory run</code> runs the step headless with the coding agent named by the step's workflow agent, then the steps after it, until you are needed (a human step, a blocked task, the end).</p>
+<table>
+<thead>
+<tr><th>Coding agent</th><th>Command it runs</th></tr>
+</thead>
+<tbody>
+<tr><td><code>claude-code</code></td><td><code>claude -p --output-format stream-json --permission-mode auto</code></td></tr>
+<tr><td><code>opencode</code></td><td><code>opencode run --format json --auto --standalone</code></td></tr>
+<tr><td><code>codex</code></td><td><code>codex exec --json --sandbox workspace-write</code></td></tr>
+</tbody>
+</table>
+<p>Each workflow agent names its coding agent and model in its header (<code>coding_agent: claude-code</code>, <code>model: opus</code>); the project's <code>run</code> section can change them (see <a href="#configuration">Configuration</a>). You can mix them: a Claude orchestrator can have OpenCode write the code and Claude Code write the spec. The subagent runs in the task's main worktree, and nobody is there to approve its actions. Claude Code runs in auto mode, with access to all the task's worktrees: it checks each action and blocks the ones it judges risky; the subagent then does without, or asks you. This lowers the risk, it is not a sandbox. <code>permissions: bypass</code> in the <code>run</code> section turns the checks off. opencode approves everything (<code>--auto</code>). <code>FACTORY_CLAUDE_BIN</code>, <code>FACTORY_OPENCODE_BIN</code> and <code>FACTORY_CODEX_BIN</code> point to another binary; opencode is also looked for in <code>~/.opencode/bin</code>.</p>
+<ul>
+<li><strong>Sandbox.</strong> On macOS, a Claude Code or opencode subagent, with every program it starts, writes only in the task's worktrees and what it needs to run: the git folders of the task's repos, factory's state, temporary folders, and the folders of coding agents and package managers (<code>~/.claude</code>, <code>~/.npm</code>, <code>~/.cache</code>…). The original repos' files, the other tasks' worktrees and your Claude Code settings are read-only. If a tool needs another folder, add it to <code>run.writable</code>; <code>run.sandbox: false</code> turns the sandbox off. Reading and the network are not limited, and the workflow's scripts (control, setup, reviews) run outside it. codex uses its own sandbox, which also cuts the network by default. On Linux, only codex is sandboxed.</li>
+<li><strong>Force push.</strong> Claude Code and opencode refuse <code>git push --force</code> and its usual variants. The rule reads the command's text, so protect your shared branches on the git host too.</li>
+<li><strong>Background work.</strong> A Claude Code subagent may start agents and commands in the background. When it ends its turn, <code>claude -p</code> waits for them one hour (10 minutes without factory), then stops them: set <code>CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS</code> to change it (<code>0</code> waits forever). When it stopped some, the run counts as failed even if the subagent went on afterwards, since the work that was cut may be missing; a review's report from that run is dropped. Only a <code>pr</code> step the subagent already closed stays closed. Subagents cannot schedule a wakeup for themselves (<code>ScheduleWakeup</code>, <code>CronCreate</code>): the step would sit idle until then.</li>
+<li><strong>Updates.</strong> The first <code>factory run</code> of a task updates the coding agents its workflow uses (<code>claude update</code>, <code>opencode upgrade</code>, <code>codex update</code>), so that a model alias such as <code>opus</code> means the latest model. The update stays on the release channel you installed: Homebrew's <code>claude-code</code> follows the stable channel, days behind <code>claude-code@latest</code>. A failed update is reported and the task goes on; nothing is updated while a subagent of another task runs, nor when a <code>FACTORY_*_BIN</code> variable names the binary. Set <code>FACTORY_AGENT_UPDATE=off</code> to turn it off.</li>
+<li><strong>Progress.</strong> The subagent's output goes to a log, in <code>~/.factory/runs/&lt;project&gt;/&lt;branch&gt;/</code>. <code>factory log</code> shows its last lines as readable text and, in <code>silent_for</code>, how long the subagent has written nothing: a long command, or a stall. When several reviewers work, it shows each of them, and <code>silent_for</code> is the longest silence. factory never stops a silent subagent by itself. The dashboard shows the log live.</li>
+<li><strong>Questions.</strong> When a subagent needs you, it runs <code>factory ask &quot;&lt;question&gt;&quot;</code>, which waits for your answer. Claude sees the question (<code>factory wait</code> wakes up) and asks you; it passes your answer on with <code>factory answer &quot;&lt;answer&gt;&quot;</code>. You can also answer in the dashboard. <code>factory ask</code> hands back every 90 seconds without an answer, under the 2 minutes coding agents give a shell command: the subagent then runs it again, and the question stays pending until you answer. If you answer between two calls, the next one hands the answer over.</li>
+<li><strong>Failure.</strong> When a subagent fails, or its background work was cut, <code>factory run</code> stops with the end of its log; the step stays open. When one of several reviewers fails, those at work finish first, no other starts, and the retry runs only the reviews that have no report. Claude tells you, then runs it again or carries out the step itself.</li>
+</ul>
+<p>In Codex, <code>factory</code> commands must run outside its sandbox: factory writes in <code>~/.factory</code> and starts other coding agents. Codex asks you to approve them.</p>
+<p>Without <code>factory run</code>, the loop still works as before: Claude carries out each step itself and runs <code>factory done</code>.</p>
+<h2 id="local-dashboard">Local dashboard</h2>
+<pre><code class="language-bash">factory ui
+</code></pre>
+<p>Opens a dashboard in your browser, served on <code>127.0.0.1:4317</code> and nowhere else. The home page lists your open sessions, those that wait for you first: the step at work, in orange with what is expected of you when it is your turn, then the title and the progress; hover a session to see its project and branch. The list at the top keeps one project's. To start a session, a button opens a coding agent in the folder of that project (the last one used when all are listed): Claude Code, Codex or OpenCode, as a desktop app or, marked CLI, in a terminal. The desktop apps and Claude Code open with <code>/factory</code> (<code>$factory</code> in Codex) typed and not sent; in the Codex and OpenCode CLIs, type it yourself. Only the agents installed on your machine have a button; Claude Code gets its own after its first use. On Linux, the CLIs open in <code>$TERMINAL</code>, else in <code>x-terminal-emulator</code>. The cross on a session removes it from the list, after a confirmation, for example when you deleted its coding agent session: factory forgets the task and its history, and keeps its branch and worktrees. A task that <code>factory run</code> is still working on cannot be removed. Open one to see its workflow as a tree: the steps done, the step at work, who does each one (a coding agent, a script or you), and the way back when a check or a review fails. The tree shows how many review rounds ran, and how many times a step ran again; click a step to see its history. Under it, tabs hold the log of the step or the reviewers' verdicts, the documents, the plan tasks ticked by the builder, the changes in each worktree, the API cost and the history. A document opens in a popup, where you can also approve it or send it back. So does a review report, from the history or from a reviewer that has given its verdict; of a long script output, the popup shows the last 500 lines. The other open sessions stay at the bottom, one click away. The Cost tab shows the task's API cost, in total and per step, and the list of finished tasks shows the total of each: factory reads the token counts in the Claude Code transcripts (<code>~/.claude/projects/</code>) of the sessions that worked on the task, subagents included, and prices them at Anthropic's API list prices. On a Claude subscription, this is what the same work would cost on the API. The home page also lists the 5 most recently finished tasks, with a link to all finished tasks. The YOU card, at the top of a session, turns orange when the task waits for you; approve or send feedback from there: at each human step Claude waits for your answer with <code>factory wait</code> in the background, so it resumes by itself. The header says whether an update is available and has a button to check again. An open session that cannot be shown, for example because <code>~/.factory/config.yaml</code> is invalid, is listed at the top of the home page with the reason. <code>--port &lt;n&gt;</code> picks another port, <code>--no-open</code> does not open the browser.</p>
+<p>When a subagent started by <code>factory run</code> asks you something with <code>factory ask</code>, the YOU card shows its question, with a box to answer it there. While a subagent works, the log tab shows its coding agent, its model and the end of its log, newest line at the bottom. It says <code>live</code>, or <code>blocked</code> when the subagent has written nothing for more than 10 minutes: a stall, or a long command.</p>
+<p>Claude may also ask you something in Claude Code in the middle of a step, for example a question about the request while it writes the spec. factory adds hooks to your Claude Code settings (<code>~/.claude/settings.json</code>) that run <code>factory signal</code> when Claude asks a question, needs a permission or ends its turn, and again when you answer. The YOU card then shows Claude's question; answer it in Claude Code. The end of Claude's turn does not count while <code>factory run</code> works on the task in the background: nobody waits for you then. The hooks do nothing outside a factory task.</p>
+<h3 id="workflows-1">Workflows</h3>
+<p>The <strong>Workflows</strong> button, next to the project list, opens the workflows view, with three tabs. It covers every project factory knows (a project with a task, at the folder of its most recent task; of two clones with the same project name, only that one), whatever the project list shows. <strong>Defaults</strong> shows the machine's workflow, then one card per project: its workflow, its config file, and the workflow its new tasks start with, with where it comes from (project, machine or built-in). Each has a <strong>Change</strong> menu, listing the workflows it can take, and <strong>Not set</strong> to clear it, after a confirmation that names the file written. Tasks already started keep their workflow. When the workflow a project's new tasks would start with cannot be found, its card says so. <strong>Installed</strong> lists the default workflow, each project's own workflows (grouped by project) and the installed ones, each with its source (git remote or folder), its number of steps, its drawing on demand, a <code>machine default</code> badge and a <code>default of &lt;project&gt;</code> badge per project that uses it, and <strong>Uninstall</strong> (installed ones only). <strong>Use as default…</strong> opens a popup listing the machine and every project, to tick: a target that already has it is ticked and greyed, and one that cannot take it is greyed with the reason: a project's own workflow can only be its project's, an installed workflow with the same name as one of a project's own folders is shadowed in that project (by name, the project's folder runs), and a project whose folder or config cannot be read shows the error. Confirming checks the workflow once, writes each ticked target, and lists each with its file and whether it was written: one that fails (a read-only file, invalid YAML) shows its error, and the others are still written. <strong>Marketplace</strong> lists the marketplace's workflows, most stars first, with a filter: open one to see its steps, then <strong>Install</strong> it, or <strong>Install and use as default…</strong>, which opens the same popup first, after a confirmation that links its repo and lists the ticked targets. The list comes from the server, the same way as <code>factory workflow &lt;name&gt;</code> searches the marketplace, and is kept an hour in <code>~/.factory/cache/marketplace.json</code>; <strong>Refresh</strong> asks again, and is how a workflow published since shows up and can be installed. A repo named <code>default</code> cannot be installed, here or with <code>factory workflow &lt;git URL&gt;</code>: <code>default</code> always names the default workflow, so rename the repo. While an install or a refresh runs, the dashboard waits for it to end. When GitHub cannot be reached, the tab shows why, with the last list and its date. When a later page of a long list fails, the tab shows the workflows already fetched with why; they can be installed, and the next load asks for the whole list again. Without a known project, the project parts are hidden and the popup offers only the machine. The view does nothing the CLI cannot: <code>factory workflow &lt;name&gt; --default</code>, <code>--global</code> and <code>--uninstall</code>.</p>
+<h2 id="desktop-app">Desktop app</h2>
+<p>The same dashboard also runs as a desktop app, <strong>AI Factory</strong>, in a window of its own instead of a browser tab. The install script installs it; <code>factory update</code> keeps it up to date with the CLI. The app runs the installed CLI (<code>~/.local/bin/factory</code>, or <code>factory</code> on your <code>PATH</code>): it starts <code>factory ui</code> on a free port of <code>127.0.0.1</code> and shows the page it serves; quitting the app stops the server. The dashboard is therefore always the one of your CLI's version. Links to pull requests open in your browser. When a task starts waiting for you (a step to approve or test, a question from Claude, Claude's turn ended, a blocked task) and the window is not in front, the app sends a desktop notification; macOS asks once whether to allow them. The app exists for macOS on Apple Silicon and Linux x64; Windows is not supported yet. On Linux, the AppImage needs FUSE 2 (<code>libfuse2</code>).</p>
+<p>To run or build it from a clone of this repo, you need <a href="https://rustup.rs">Rust</a> 1.92 or later and, on Linux, the <a href="https://tauri.app/start/prerequisites/">Tauri system dependencies</a>:</p>
+<pre><code class="language-bash">bun install
+bun run desktop:dev     # opens the app from the sources, running src/cli.ts
+bun run desktop:build   # builds desktop/src-tauri/target/release/bundle/macos/AI Factory.app
+</code></pre>
+<p><code>FACTORY_CLI=&lt;path&gt;</code> makes the app run another CLI. Opened from the Finder or a menu, the app gets the system's default <code>PATH</code>, not your shell's: the CLI then runs <code>git</code> and your scripts with that <code>PATH</code>.</p>
+<h2 id="specs">Specs</h2>
+<p>factory follows your project's spec format: the <code>spec</code> agent reads the specs already in your specs folder and writes the same way. If the project has no spec yet, the agent uses the <code>factory-spec-format</code> skill, installed by <code>factory --init</code>:</p>
+<ul>
+<li>one folder per task, named after the branch: <code>feat/pdf-export</code> gives <code>specs/feat-pdf-export/</code>;</li>
+<li><code>spec.md</code> (problem, users, goals, non-goals, acceptance criteria <code>AC-1</code>, <code>AC-2</code>…, edge cases, open questions), <code>plan.md</code> (tasks and tests citing the ACs, with a traceability table) and <code>test-plan.md</code> (manual checks <code>TP-1</code>, <code>TP-2</code>… citing the ACs).</li>
+</ul>
+<p>Once the first spec is written, later tasks follow it like any project format.</p>
+<h2 id="clean-up-worktrees">Clean up worktrees</h2>
+<p>Each task keeps one worktree per repo under <code>~/.factory/worktrees/&lt;project&gt;/&lt;branch&gt;/</code>. When a new task starts, <code>factory start</code> (and <code>factory workflow &lt;name&gt; &quot;&lt;request&gt;&quot;</code>) looks for other tasks of the project whose worktrees can likely go: every PR of the task merged or closed (as <code>gh</code> reports it), or no activity for <code>cleanup_after_days</code> days (14 by default), whatever the task's status. Tasks that a <code>factory run</code> works on, and those whose worktrees are already gone, are left out. When there are some, the output gains <code>cleanup: &lt;n&gt;</code> in its header and a &quot;Worktrees to clean up&quot; section: per task, its branch, title, status, why it is proposed, its last activity, and per worktree the uncommitted files, the git-ignored files and the commits not pushed, with a <code>⚠ will lose …</code> warning when removal would lose work (a worktree whose changes git cannot read shows <code>unknown</code> and a warning to check it first). Ignored files are listed as <code>git ls-files --others --ignored --exclude-standard --directory</code> gives them (a wholly ignored folder is one entry, such as <code>data/</code>), with the first three paths shown; entries inside a regenerable folder are left out: <code>node_modules</code>, <code>dist</code>, <code>build</code>, <code>out</code>, <code>target</code>, <code>coverage</code>, <code>.next</code>, <code>.nuxt</code>, <code>.turbo</code>, <code>.cache</code>, <code>.parcel-cache</code>, <code>.venv</code>, <code>venv</code>, <code>__pycache__</code>, <code>.pytest_cache</code>, <code>.mypy_cache</code>, <code>.gradle</code>, at any depth. Without an upstream, a commit counts as not pushed when neither a remote branch nor the base branch holds it. Your agent asks you which to remove: nothing is removed without your choice. A PR <code>gh</code> cannot read (deleted repo, no access, not GitHub) skips the PR rule for that task only. When <code>gh</code> cannot be started, or a call runs out of time (the time spent in <code>gh</code> calls shares a 5-second budget), no other PR is asked. In both cases only inactivity counts for those tasks, and the section says so.</p>
+<p><code>factory clean</code> lists the same tasks. <code>factory clean &lt;branch&gt; [&lt;branch&gt;…]</code> removes the worktrees of the given tasks, candidates or not (<code>git worktree remove --force</code> in each repo, then the empty task folder): branches and task files stay, and the task records <code>worktrees_removed_at</code>. It refuses a task that a <code>factory run</code> works on, or the one your current directory is in. <code>factory clean</code> takes no option: name the branches as arguments (<code>factory clean --branch feat/x</code> fails without listing or removing anything). Each removed branch shows its changes summary taken just before removal, with the same <code>⚠ will lose …</code> warning. An error on one branch is reported as <code>Not removed</code> and the other branches are still handled; worktrees removed but not recorded in the task are reported as such. Either counts as failed (non-zero exit). A command that works in the worktree (<code>step</code>, <code>run</code>, <code>done</code>, <code>approve</code>, <code>feedback</code>) on a task whose worktree is gone fails with the command that brings it back: <code>git -C &lt;repo&gt; worktree prune &amp;&amp; git -C &lt;repo&gt; worktree add &lt;path&gt; &lt;branch&gt;</code> (<code>prune</code> first, so it also works for a folder deleted by hand).</p>
+<h2 id="where-files-live">Where files live</h2>
+<table>
+<thead>
+<tr><th>Path</th><th>Content</th></tr>
+</thead>
+<tbody>
+<tr><td><code>~/.factory/tasks/</code></td><td>One JSON file per task</td></tr>
+<tr><td><code>~/.factory/worktrees/&lt;project&gt;/&lt;branch&gt;/</code></td><td>The task's worktrees, one per repo</td></tr>
+<tr><td><code>~/.factory/reports/</code></td><td>Step reports: control output, reviews</td></tr>
+<tr><td><code>~/.factory/runs/</code></td><td>Logs of the subagents of <code>factory run</code></td></tr>
+<tr><td><code>~/.factory/workflows/</code></td><td>Workflows added from git</td></tr>
+<tr><td><code>~/.factory/config.yaml</code></td><td>The machine's workflow</td></tr>
+<tr><td><code>~/.factory/cache/marketplace.json</code></td><td>The marketplace list, kept an hour</td></tr>
+<tr><td><code>~/.claude/skills/factory/</code></td><td>The skill, for Claude Code and OpenCode</td></tr>
+<tr><td><code>~/.claude/skills/factory-spec-format/</code></td><td>The default spec format</td></tr>
+<tr><td><code>~/.claude/skills/factory-process/</code></td><td>The process builder</td></tr>
+<tr><td><code>~/.agents/skills/</code></td><td>The same three skills, for Codex</td></tr>
+<tr><td><code>~/.claude/settings.json</code></td><td>Hooks that run <code>factory signal</code></td></tr>
+<tr><td><code>~/.factory/signals/</code></td><td>What Claude waits for, per task</td></tr>
+<tr><td><code>~/.factory/open/</code></td><td>Scripts that open a CLI in a terminal</td></tr>
+</tbody>
+</table>
+<p>Set <code>FACTORY_HOME</code> to move <code>~/.factory</code>.</p>
+<h2 id="update-and-uninstall">Update and uninstall</h2>
+<p>When a new release or newer skills are out, every <code>factory</code> command says so on its first line, and Claude offers to update. To update yourself:</p>
+<pre><code class="language-bash">factory update
+</code></pre>
+<p>It downloads the latest release from GitHub, checks it, replaces the binary and updates the skills, the hooks and the desktop app if it is installed (<code>factory update --app</code> installs it). Restart AI Factory after an update. factory checks for a new release at most once a day; set <code>FACTORY_UPDATE_CHECK=off</code> to turn the check off.</p>
+<p>To uninstall:</p>
+<pre><code class="language-bash">rm ~/.local/bin/factory
+</code></pre>
+<pre><code class="language-bash">rm -rf ~/Applications/&quot;AI Factory.app&quot;   # macOS
+rm -rf ~/.local/share/ai-factory ~/.local/share/applications/ai-factory.desktop   # Linux
+</code></pre>
+<pre><code class="language-bash">rm -rf ~/.claude/skills/factory ~/.claude/skills/factory-spec-format ~/.claude/skills/factory-process ~/.agents/skills/factory ~/.agents/skills/factory-spec-format ~/.agents/skills/factory-process ~/.factory
+</code></pre>
+<p>Then remove the hooks whose command starts with <code>factory signal</code> from <code>~/.claude/settings.json</code>.</p>
+<p>The second command also deletes open tasks and their worktrees: remove worktrees first with <code>git worktree prune</code> in your repos if you remove <code>~/.factory</code> while tasks are open.</p>
+<h2 id="contributing">Contributing</h2>
+<p>Bug reports and ideas are welcome in the <a href="https://github.com/Better-call-Regis/ai-software-factory/issues">issues</a>. To work on the code, see <a href="https://github.com/Better-call-Regis/ai-software-factory/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
+<h2 id="licence">Licence</h2>
+<p><a href="https://github.com/Better-call-Regis/ai-software-factory/blob/main/LICENSE">Apache-2.0</a>, by Diag n'Grow.</p>
+</article></div>
+</main>
+<footer class="footer"><div class="wrap">
+<span class="m logo-foot"><span>&gt;</span> AI Software factory</span>
+<span><a href="https://github.com/Better-call-Regis/ai-software-factory">GitHub</a> · Apache-2.0 · by Bettercallregis</span>
+</div></footer>
+</body>
+</html>
